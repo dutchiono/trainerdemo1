@@ -25,6 +25,7 @@ const onboardingSchema = z.object({
   }),
   weekly: z.object({
     weekOf: z.string().date(),
+    averageWeight: z.number().min(0).max(1500),
     weekReflection: z.string().trim().min(1).max(4000),
     trainingWins: z.string().trim().min(1).max(3000),
     lifeWins: z.string().trim().min(1).max(3000),
@@ -57,15 +58,17 @@ export async function GET(request: Request) {
   const clientId = new URL(request.url).searchParams.get("clientId");
   if (!clientId || !(await permittedClient(session.user, clientId))) return NextResponse.json({ error: "Client not found" }, { status: 404 });
 
-  const [agreement, latestCheckIn, goals] = await Promise.all([
+  const [agreement, latestCheckIn, checkInHistory, goals] = await Promise.all([
     prisma.onboardingAgreement.findUnique({ where: { clientId } }),
     prisma.checkIn.findFirst({ where: { clientId, weekOf: { not: null } }, orderBy: { submittedAt: "desc" } }),
+    prisma.checkIn.findMany({ where: { clientId, weekOf: { not: null } }, orderBy: { weekOf: "desc" }, take: 52 }),
     prisma.athleteGoal.findMany({ where: { clientId, status: "ACTIVE" }, orderBy: [{ horizon: "asc" }, { sortOrder: "asc" }] }),
   ]);
 
   return NextResponse.json({
     agreement,
-    weekly: latestCheckIn ? { ...latestCheckIn, sleepHours: latestCheckIn.sleepHours?.toString() ?? null } : null,
+    weekly: latestCheckIn ? { ...latestCheckIn, sleepHours: latestCheckIn.sleepHours?.toString() ?? null, averageWeight: latestCheckIn.averageWeight?.toString() ?? null } : null,
+    checkInHistory: checkInHistory.map((item) => ({ ...item, sleepHours: item.sleepHours?.toString() ?? null, averageWeight: item.averageWeight?.toString() ?? null })),
     goals,
   });
 }
@@ -85,11 +88,11 @@ export async function POST(request: Request) {
       update: { ...agreement, acknowledgedAt: submittedAt },
       create: { clientId, ...agreement, acknowledgedAt: submittedAt },
     });
-    await tx.checkIn.create({
-      data: {
+    const checkInValues = {
         clientId,
         submittedAt,
         weekOf: new Date(`${weekly.weekOf}T12:00:00Z`),
+        averageWeight: weekly.averageWeight,
         weekReflection: weekly.weekReflection,
         trainingWins: weekly.trainingWins,
         lifeWins: weekly.lifeWins,
@@ -103,8 +106,10 @@ export async function POST(request: Request) {
         selfImage: weekly.selfImage,
         internalDialogue: weekly.internalDialogue,
         directionReflection: weekly.directionReflection,
-      },
-    });
+    };
+    const existingCheckIn = await tx.checkIn.findFirst({ where: { clientId, weekOf: checkInValues.weekOf }, orderBy: { submittedAt: "desc" }, select: { id: true } });
+    if (existingCheckIn) await tx.checkIn.update({ where: { id: existingCheckIn.id }, data: checkInValues });
+    else await tx.checkIn.create({ data: checkInValues });
     await tx.athleteGoal.updateMany({ where: { clientId, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
     await tx.athleteGoal.createMany({
       data: goals.map((goal) => ({
