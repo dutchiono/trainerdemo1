@@ -1,0 +1,89 @@
+{
+  "spreadsheetId": "1DTPBG47-BaMy5z_N-5PEm2-bCgIlSRy_b0Wy9Y4vlhY",
+  "timezone": "America/New_York",
+  "sheets": [
+    {
+      "sheetId": 1113246448,
+      "title": "OVERVIEW",
+      "usedRange": "A1:X35",
+      "kind": "phase_and_taxonomy",
+      "provides": ["athlete_phase", "weekly_focus_matrix", "session_focus_definitions", "intensity_definitions", "nutrition_guidance"]
+    },
+    {
+      "sheetId": 461415603,
+      "title": "TRAINING PROGRAM - PH1 WK1",
+      "usedRange": "B2:L49",
+      "kind": "workout_prescription",
+      "dependsOn": ["OVERVIEW"],
+      "columns": ["day", "session_focus", "movement", "sets", "reps", "rir_rpe_weight", "intensity", "intensity_description", "rest", "cues", "intent"]
+    },
+    {
+      "sheetId": 1122865329,
+      "title": "ATHLETE DASHBOARD",
+      "usedRange": "B2:J24",
+      "kind": "daily_tracking",
+      "metrics": ["protein", "carbohydrate", "fat", "derived_calories", "steps", "breathwork", "walks_10_min", "intentional_sunlight", "body_weight"]
+    },
+    {
+      "sheetId": 1318202663,
+      "title": "MEAL PLAN",
+      "usedRange": "B2:R30",
+      "kind": "meal_plan",
+      "dependsOn": ["Food & Supplement Listing"],
+      "shape": { "mealSlots": 6, "foodLinesPerMeal": 4 }
+    },
+    {
+      "sheetId": 767842367,
+      "title": "SUPPLEMENT SCHEDULE",
+      "usedRange": "B1:K52",
+      "kind": "supplement_schedule",
+      "dependsOn": ["Food & Supplement Listing"],
+      "knownBrokenReference": "Nutrition Database!M:O"
+    },
+    {
+      "sheetId": 1747009236,
+      "title": "NUTRITION SCHEDULE & STATS",
+      "usedRange": "B1:V24",
+      "kind": "weekly_nutrition_and_weight",
+      "dependsOn": ["Input Calculator & Macro Output"]
+    },
+    {
+      "sheetId": 1549394885,
+      "title": "Input Calculator & Macro Output",
+      "usedRange": "A1:U34",
+      "kind": "nutrition_calculation",
+      "outputs": ["deficit_macros", "refeed_maintenance_macros", "growth_macros", "per_meal_targets", "projected_duration"]
+    },
+    {
+      "sheetId": 1854124222,
+      "title": "APPENDIX / FAQ",
+      "usedRange": "B2:D13",
+      "kind": "education_content"
+    },
+    {
+      "sheetId": 1318659601,
+      "title": "MEAL PLAN OVERVIEW",
+      "usedRange": "B1:P21",
+      "kind": "nutrition_summary",
+      "hidden": true,
+      "dependsOn": ["NUTRITION SCHEDULE & STATS", "MEAL PLAN"]
+    },
+    {
+      "sheetId": 288708342,
+      "title": "Exercise Listing",
+      "usedRange": "A1:D412",
+      "kind": "exercise_catalog",
+      "recordCount": 409,
+      "columns": ["number", "name", "notes", "video_url"]
+    },
+    {
+      "sheetId": 0,
+      "title": "Food & Supplement Listing",
+      "usedRange": "B1:O154",
+      "kind": "nutrition_catalogs",
+      "hidden": true,
+      "foodRecordCount": 150,
+      "supplementRecordCount": 63
+    }
+  ]
+}
