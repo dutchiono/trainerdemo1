@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { trainingSnapshot } from "../src/data/training-snapshot";
+import { exerciseLibrarySeed } from "../src/data/exercise-library";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
@@ -11,6 +12,12 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(databaseUrl) });
 async function main() {
   const organization = await prisma.organization.findUniqueOrThrow({ where: { slug: "trainer-jon" } });
   const owner = await prisma.user.findFirstOrThrow({ where: { organizationId: organization.id, role: "OWNER" }, orderBy: { createdAt: "asc" } });
+  await prisma.$transaction(async (tx) => {
+    for (const [sortOrder, entry] of [...trainingSnapshot.sessionFocusGuide.map((item) => ({ ...item, type: "SESSION_FOCUS" as const })), ...trainingSnapshot.intensityGuide.map((item) => ({ ...item, type: "INTENSITY" as const }))].entries()) {
+      await tx.trainingReference.upsert({ where: { organizationId_type_name: { organizationId: organization.id, type: entry.type, name: entry.name } }, update: {}, create: { organizationId: organization.id, ...entry, sortOrder } });
+    }
+    await tx.exerciseLibraryEntry.createMany({ data: exerciseLibrarySeed.map((entry, sortOrder) => ({ organizationId: organization.id, ...entry, sortOrder })), skipDuplicates: true });
+  });
   const revisionKey = createHash("sha256").update(JSON.stringify(trainingSnapshot)).digest("hex");
   const program = await prisma.program.upsert({
     where: { organizationId_sourceKey: { organizationId: organization.id, sourceKey: "dwc-clean-slate" } },

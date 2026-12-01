@@ -6,10 +6,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 const optionalText = (max: number) => z.string().trim().max(max).optional();
-const guide = z.object({ type: z.enum(["SESSION_FOCUS", "INTENSITY"]), name: z.string().trim().min(1).max(80), intent: z.string().trim().min(1).max(1000), purpose: optionalText(500) });
 const exercise = z.object({ movement: z.string().trim().min(1).max(160), sets: optionalText(40), reps: optionalText(80), target: optionalText(80), intensity: optionalText(80), intensityDescription: optionalText(500), rest: optionalText(80), cues: optionalText(2000), intent: optionalText(2000) });
 const workout = z.object({ name: z.string().trim().min(1).max(160), dayLabel: z.string().trim().min(1).max(80), scheduledDays: z.array(z.number().int().min(1).max(7)).min(1).max(7), sessionFocus: z.string().trim().min(1).max(80), bodyFocus: optionalText(160), purpose: optionalText(500), exercises: z.array(exercise).min(1).max(100) });
-const schema = z.object({ name: z.string().trim().min(1).max(120), description: optionalText(2000), durationWeeks: z.number().int().min(1).max(260), phaseName: z.string().trim().min(1).max(120), phaseOverview: optionalText(2000), phaseGoal: optionalText(2000), guideEntries: z.array(guide).max(30), workouts: z.array(workout).min(1).max(30) });
+const schema = z.object({ name: z.string().trim().min(1).max(120), description: optionalText(2000), durationWeeks: z.number().int().min(1).max(260), phaseName: z.string().trim().min(1).max(120), phaseOverview: optionalText(2000), phaseGoal: optionalText(2000), workouts: z.array(workout).min(1).max(30) });
 
 export async function POST(request: Request, context: { params: Promise<{ programId: string }> }) {
   const session = await getServerSession(authOptions);
@@ -36,7 +35,6 @@ export async function POST(request: Request, context: { params: Promise<{ progra
       sourceSheetId: current?.sourceSheetId,
       sourceRange: current?.sourceRange,
       active: true,
-      guideEntries: { create: payload.guideEntries.map((entry, sortOrder) => ({ ...entry, purpose: entry.purpose || null, sortOrder })) },
       templates: { create: payload.workouts.map((template, templateIndex) => ({ name: template.name, dayLabel: template.dayLabel, scheduledDays: [...new Set(template.scheduledDays)].sort(), sessionFocus: template.sessionFocus, bodyFocus: template.bodyFocus || null, purpose: template.purpose || null, sortOrder: templateIndex, exercises: { create: template.exercises.map((item, itemIndex) => ({ ...item, sets: item.sets || null, reps: item.reps || null, target: item.target || null, intensity: item.intensity || null, intensityDescription: item.intensityDescription || null, rest: item.rest || null, cues: item.cues || null, intent: item.intent || null, sortOrder: itemIndex })) } })) },
     } });
   });
