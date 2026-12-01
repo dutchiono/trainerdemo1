@@ -1,15 +1,73 @@
+import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientForm } from "@/components/ClientForm";
-import Link from "next/link";
 
-export default async function ClientsPage() {
+const clientStatuses = new Set(["LEAD", "ACTIVE", "PAUSED", "INACTIVE"]);
+
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
-  const clients = await prisma.client.findMany({ where: { organizationId: session.user.organizationId }, include: { assignedTrainer: { select: { name: true } }, _count: { select: { programAssignments: true, checkIns: true, invoices: true } } }, orderBy: [{ status: "asc" }, { lastName: "asc" }] });
-  return <><PageHeader eyebrow="COACHING" title="Clients" description="Open a client to manage their program, schedule, check-ins, and billing." /><ClientForm /><div className="overflow-x-auto rounded-2xl border border-[#dce4dc] bg-white"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-[#dce4dc] bg-[#f7f9f7] text-xs uppercase tracking-wide text-[#69736b]"><tr><th className="p-4">Client</th><th>Trainer</th><th>Status</th><th>Programs</th><th>Check-ins</th><th>Invoices</th></tr></thead><tbody>{clients.map((client) => <tr key={client.id} className="border-b border-[#edf1ed] last:border-0 hover:bg-[#f7faf7]"><td className="p-4"><Link href={`/clients/${client.id}`} className="font-black text-[#31551f] underline decoration-[#b8d5a4] underline-offset-4">{client.firstName} {client.lastName}</Link><small className="block text-[#748078]">{client.email || client.phone || "No contact supplied"}</small></td><td>{client.assignedTrainer?.name || "Unassigned"}</td><td>{client.status}</td><td>{client._count.programAssignments}</td><td>{client._count.checkIns}</td><td>{client._count.invoices}</td></tr>)}</tbody></table>{clients.length === 0 && <p className="p-6 text-sm text-[#6b756d]">No clients yet.</p>}</div></>;
+  const query = await searchParams;
+  const status = query.status?.toUpperCase();
+  const selectedStatus = status && clientStatuses.has(status) ? status as "LEAD" | "ACTIVE" | "PAUSED" | "INACTIVE" : null;
+  const clients = await prisma.client.findMany({
+    where: { organizationId: session.user.organizationId, ...(selectedStatus ? { status: selectedStatus } : {}) },
+    include: {
+      assignedTrainer: { select: { name: true } },
+      programAssignments: {
+        where: { status: "ACTIVE" },
+        include: {
+          program: {
+            select: {
+              id: true,
+              name: true,
+              workoutRevisions: { where: { active: true }, select: { phaseName: true }, take: 1 },
+              routines: { select: { items: { where: { type: "NUTRITION" }, select: { title: true, target: true }, orderBy: { sortOrder: "asc" }, take: 3 } } },
+            },
+          },
+        },
+        orderBy: { startsOn: "desc" },
+        take: 1,
+      },
+      subscriptions: { where: { status: { in: ["ACTIVE", "PAST_DUE", "PAUSED"] } }, include: { invoice: { include: { lineItems: { orderBy: { sortOrder: "asc" } } } } }, orderBy: { createdAt: "desc" }, take: 1 },
+      invoices: { include: { lineItems: { orderBy: { sortOrder: "asc" } } }, orderBy: { createdAt: "desc" }, take: 1 },
+      _count: { select: { checkIns: true } },
+    },
+    orderBy: [{ status: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
+  });
+  const activeRoster = selectedStatus === "ACTIVE";
+  return <>
+    <PageHeader eyebrow="COACHING" title={activeRoster ? "Active client roster" : selectedStatus ? `${selectedStatus.toLowerCase()} clients` : "Clients"} description={activeRoster ? "The client summary behind the Active Clients dashboard KPI." : "Open a client to manage their program, schedule, check-ins, and billing."} />
+    <div className="mb-5 flex flex-wrap gap-2">
+      <Link href="/clients" className={`rounded-lg border px-3 py-2 text-sm font-bold ${!selectedStatus ? "border-[#172019] bg-[#172019] text-white" : "border-[#b8c5b9] bg-white"}`}>All</Link>
+      {(["ACTIVE", "LEAD", "PAUSED", "INACTIVE"] as const).map((item) => <Link key={item} href={`/clients?status=${item}`} className={`rounded-lg border px-3 py-2 text-sm font-bold ${selectedStatus === item ? "border-[#172019] bg-[#172019] text-white" : "border-[#b8c5b9] bg-white"}`}>{item[0]}{item.slice(1).toLowerCase()}</Link>)}
+    </div>
+    {!selectedStatus && <ClientForm />}
+    <div className="overflow-x-auto rounded-2xl border border-[#dce4dc] bg-white">
+      <table className="w-full min-w-[1180px] text-left text-sm">
+        <thead className="border-b border-[#dce4dc] bg-[#f7f9f7] text-xs uppercase tracking-wide text-[#69736b]"><tr><th className="p-4">Client</th><th>Coach</th><th>Coaching package</th><th>Current workout</th><th>Nutrition</th><th>Billing</th><th>Check-ins</th></tr></thead>
+        <tbody>{clients.map((client) => {
+          const assignment = client.programAssignments[0];
+          const invoice = client.subscriptions[0]?.invoice || client.invoices[0];
+          const packageName = invoice?.lineItems.map((item) => item.description).join(", ") || "Not assigned";
+          const nutrition = assignment?.program.routines.flatMap((routine) => routine.items) || [];
+          return <tr key={client.id} className="border-b border-[#edf1ed] align-top last:border-0 hover:bg-[#f7faf7]">
+            <td className="p-4"><Link href={`/clients/${client.id}`} className="font-black text-[#31551f] underline decoration-[#b8d5a4] underline-offset-4">{client.firstName} {client.lastName}</Link><small className="mt-1 block text-[#748078]">{client.email || client.phone || "No contact supplied"}</small><span className="mt-2 inline-block rounded-full bg-[#edf3ed] px-2 py-1 text-xs font-bold">{client.status}</span></td>
+            <td className="py-4 pr-4 font-semibold">{client.assignedTrainer?.name || "Unassigned"}</td>
+            <td className="py-4 pr-4"><strong className="block">{packageName}</strong>{client.subscriptions[0] && <small className="text-[#68736b]">${(client.subscriptions[0].amountCents / 100).toFixed(2)} / {client.subscriptions[0].interval}</small>}</td>
+            <td className="py-4 pr-4">{assignment ? <><Link href={`/workouts/programs/${assignment.program.id}`} className="font-bold text-[#31551f] underline">{assignment.program.name}</Link><small className="mt-1 block text-[#68736b]">{assignment.program.workoutRevisions[0]?.phaseName || "Active program"}</small></> : "Not assigned"}</td>
+            <td className="py-4 pr-4">{nutrition.length ? <ul className="space-y-1">{nutrition.map((item, index) => <li key={`${item.title}-${index}`}><strong>{item.title}</strong>{item.target && <small className="block text-[#68736b]">{item.target}</small>}</li>)}</ul> : <span className="text-[#68736b]">Not recorded</span>}</td>
+            <td className="py-4 pr-4">{invoice ? <><strong className="block">{invoice.status}</strong><small className="text-[#68736b]">${(invoice.totalCents / 100).toFixed(2)} total · ${(invoice.amountPaidCents / 100).toFixed(2)} paid</small></> : <span className="text-[#68736b]">No invoices</span>}</td>
+            <td className="py-4 pr-4"><strong>{client._count.checkIns}</strong></td>
+          </tr>;
+        })}</tbody>
+      </table>
+      {!clients.length && <p className="p-6 text-sm text-[#6b756d]">No clients match this roster.</p>}
+    </div>
+  </>;
 }

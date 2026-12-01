@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
@@ -33,6 +34,12 @@ export default async function DashboardPage() {
   ]);
   const collected = invoices.reduce((sum, invoice) => sum + invoice.amountPaidCents, 0);
   const outstanding = invoices.filter((invoice) => ["OPEN", "PARTIAL", "PAST_DUE"].includes(invoice.status)).reduce((sum, invoice) => sum + invoice.totalCents - invoice.amountPaidCents, 0);
-  const cards = [["Active clients", clients], ["Team members", trainers], ["Upcoming events", upcoming], ["Collected", `$${(collected / 100).toFixed(2)}`], ["Outstanding", `$${(outstanding / 100).toFixed(2)}`]];
-  return <><PageHeader eyebrow="OVERVIEW" title="Business dashboard" description="Clients, staff, schedule and billing in one place." /><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{cards.map(([label, value]) => <article key={label} className="rounded-2xl border border-[#dce4dc] bg-white p-5"><p className="text-sm text-[#68736b]">{label}</p><strong className="mt-3 block text-2xl text-[#172019]">{value}</strong></article>)}</section></>;
+  const cards = [
+    { label: "Active clients", value: clients, href: "/clients?status=ACTIVE", detail: "Open active client roster" },
+    { label: "Team members", value: trainers, href: "/team?status=active", detail: "Open active team roster" },
+    { label: "Upcoming events", value: upcoming, href: "/calendar?scope=upcoming", detail: "Open upcoming schedule" },
+    { label: "Collected", value: `$${(collected / 100).toFixed(2)}`, href: "/billing?view=collected", detail: "Open collected payments" },
+    { label: "Outstanding", value: `$${(outstanding / 100).toFixed(2)}`, href: "/billing?view=outstanding", detail: "Open outstanding invoices" },
+  ];
+  return <><PageHeader eyebrow="OVERVIEW" title="Business dashboard" description="Clients, staff, schedule and billing in one place." /><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{cards.map((card) => <Link key={card.label} href={card.href} aria-label={`${card.label}: ${card.value}. ${card.detail}`} className="group rounded-2xl border border-[#dce4dc] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#82a56d] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47742c]"><p className="text-sm text-[#68736b]">{card.label}</p><strong className="mt-3 block text-2xl text-[#172019]">{card.value}</strong><span className="mt-3 block text-sm font-bold text-[#47742c] opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">View details</span></Link>)}</section></>;
 }
