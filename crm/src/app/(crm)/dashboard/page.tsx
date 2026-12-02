@@ -61,7 +61,7 @@ export default async function DashboardPage() {
           : latestCheckInWeek
             ? `Last submitted ${new Date(`${latestCheckInWeek}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} · Due Sunday`
             : "Due end of day Sunday",
-        href: "/onboarding?step=checkin",
+        href: "/check-ins",
         cta: checkedInThisWeek ? "View" : "Start Form",
         done: checkedInThisWeek,
         tone: (checkedInThisWeek ? "done" : "warn") as "done" | "warn",

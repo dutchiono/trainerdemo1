@@ -87,7 +87,7 @@ export default async function CoachingPage() {
       {/* Tasks */}
       <section>
         <Link
-          href="/onboarding?step=checkin"
+          href="/check-ins"
           className="block rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)] transition hover:border-[var(--c-accent)]"
         >
           <div className="flex items-baseline justify-between">

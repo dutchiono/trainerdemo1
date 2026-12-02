@@ -138,7 +138,7 @@ export function ClientProfileView({
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-black text-[var(--c-ink)]">Weekly Trends</h2>
-          <Link href="/onboarding?step=checkin" className="text-xs font-bold text-[var(--c-accent)]">
+          <Link href="/check-ins" className="text-xs font-bold text-[var(--c-accent)]">
             Log check-in ›
           </Link>
         </div>

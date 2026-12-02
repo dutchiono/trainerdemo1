@@ -78,9 +78,9 @@ const navItems = [
     ),
   },
   {
-    href: "/onboarding",
+    href: "/check-ins",
     label: "Check-in",
-    match: (path: string) => path.startsWith("/onboarding"),
+    match: (path: string) => path.startsWith("/check-ins"),
     icon: (active: boolean) => (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-6">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />

@@ -252,7 +252,7 @@ export function ClientTodayView({
           <h2 className="text-base font-black text-[var(--c-ink)]">
             Tasks ({completedTasks}/{tasks.length})
           </h2>
-          <Link href="/onboarding" className="text-xs font-bold text-[var(--c-accent)]">
+          <Link href="/check-ins" className="text-xs font-bold text-[var(--c-accent)]">
             View all
           </Link>
         </div>

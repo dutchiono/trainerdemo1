@@ -13,10 +13,12 @@ function dateKey(value: Date, timeZone: string) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   const view = await getViewMode(session.user.role);
+  const query = await searchParams;
+  const initialStep = query.step === "goals" ? 2 : query.step === "review" ? 3 : 0;
   const [organization, clients, template] = await Promise.all([
     prisma.organization.findUniqueOrThrow({ where: { id: session.user.organizationId }, select: { timezone: true } }),
     prisma.client.findMany({
@@ -45,11 +47,12 @@ export default async function OnboardingPage() {
           clients={clients.map((client) => ({ id: client.id, name: `${client.firstName} ${client.lastName}` }))}
           today={dateKey(new Date(), organization.timezone)}
           lockedClient
+          initialStep={initialStep}
           template={template ? normalizeOnboardingTemplate(template.content) : defaultOnboardingTemplate}
         />
       </div>
     );
   }
 
-  return <><PageHeader eyebrow="CLIENT RECORDS" title="Client onboarding" description="Apply the shared expectations and maintain each athlete’s goals." /><OnboardingFlow clients={clients.map((client) => ({ id: client.id, name: `${client.firstName} ${client.lastName}` }))} today={dateKey(new Date(), organization.timezone)} lockedClient={false} template={template ? normalizeOnboardingTemplate(template.content) : defaultOnboardingTemplate} /></>;
+  return <><PageHeader eyebrow="CLIENT RECORDS" title="Client onboarding" description="Apply the shared expectations and maintain each athlete’s goals." /><OnboardingFlow clients={clients.map((client) => ({ id: client.id, name: `${client.firstName} ${client.lastName}` }))} today={dateKey(new Date(), organization.timezone)} lockedClient={false} initialStep={initialStep} template={template ? normalizeOnboardingTemplate(template.content) : defaultOnboardingTemplate} /></>;
 }

@@ -63,9 +63,9 @@ function Question({ number, title, hint, children }: { number: string; title: st
   return <section className="rounded-2xl border border-[#dce4dc] bg-white p-5 text-[#172019]"><div className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e5f5d9] text-sm font-black text-[#315f20]">{number}</span><div><h3 className="font-black">{title}</h3>{hint && <p className="mt-1 text-sm text-[#667269]">{hint}</p>}</div></div><div className="mt-4">{children}</div></section>;
 }
 
-export function OnboardingFlow({ clients, today, lockedClient = false, template, checkInOnly = false }: { clients: ClientOption[]; today: string; lockedClient?: boolean; template: OnboardingTemplateContent; checkInOnly?: boolean }) {
+export function OnboardingFlow({ clients, today, lockedClient = false, template, checkInOnly = false, initialStep = 0 }: { clients: ClientOption[]; today: string; lockedClient?: boolean; template: OnboardingTemplateContent; checkInOnly?: boolean; initialStep?: number }) {
   const [clientId, setClientId] = useState(clients[0]?.id || "");
-  const [step, setStep] = useState(checkInOnly ? 1 : 0);
+  const [step, setStep] = useState(checkInOnly ? 1 : initialStep);
   const [agreement, setAgreement] = useState<AgreementState>(initialAgreement);
   const [weekly, setWeekly] = useState<WeeklyState>(() => blankWeekly(today));
   const [goals, setGoals] = useState<GoalDraft[]>(initialGoals);
