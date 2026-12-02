@@ -5,14 +5,11 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { WorkoutAssignmentForm } from "@/components/WorkoutAssignmentForm";
-import { WorkoutTracker } from "@/components/WorkoutTracker";
+import { ClientTrainingWeek } from "@/components/client/ClientTrainingWeek";
 import { getViewMode } from "@/lib/view-mode";
+import { buildWeekSlots, getClientWorkspaceData } from "@/lib/client-experience";
 
-function PhaseSummary({ overview, goal }: { overview: string | null; goal: string | null }) {
-  return <section className="grid overflow-hidden rounded-2xl border border-[#dce4dc] bg-white md:grid-cols-2"><div className="border-b border-[#dce4dc] p-5 md:border-b-0 md:border-r"><p className="text-xs font-black tracking-widest text-[#5b8c3a]">PHASE OVERVIEW</p><p className="mt-2">{overview || "Not set"}</p></div><div className="p-5"><p className="text-xs font-black tracking-widest text-[#5b8c3a]">PHASE GOAL</p><p className="mt-2">{goal || "Not set"}</p></div></section>;
-}
-
-export default async function WorkoutsPage({ searchParams }: { searchParams: Promise<{ view?: string; clientId?: string }> }) {
+export default async function WorkoutsPage({ searchParams }: { searchParams: Promise<{ view?: string; clientId?: string; week?: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   const organizationId = session.user.organizationId;
@@ -21,16 +18,64 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
   const clientPreview = session.user.role !== "CLIENT" && view.clientView;
 
   if (view.clientView) {
-    const assignment = await prisma.programAssignment.findFirst({
-      where: { status: "ACTIVE", client: { organizationId, ...(session.user.role === "CLIENT" ? { userId: session.user.id } : { id: view.previewClientId || "" }) }, program: { workoutRevisions: { some: { active: true } } } },
-      include: { client: { select: { id: true, firstName: true, lastName: true } }, program: { include: { workoutRevisions: { where: { active: true }, include: { templates: { include: { exercises: { orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } } }, take: 1 } } }, workoutSessions: { include: { results: true } } },
-      orderBy: { startsOn: "desc" },
+    const { todayKey, programData } = await getClientWorkspaceData({
+      organizationId,
+      userId: session.user.id,
+      role: session.user.role,
+      previewClientId: view.previewClientId,
     });
-    const revision = assignment?.program.workoutRevisions[0];
-    if (!assignment || !revision) return <><PageHeader eyebrow="WORKOUTS" title="No workout program assigned" description={clientPreview ? "Assign a workout program before previewing the client experience." : "Your coach has not assigned an active program yet."} />{clientPreview && <form action="/api/view-mode/trainer"><button className="font-bold text-[#47742c] underline">Return to trainer view</button></form>}</>;
-    const templates = revision.templates.map((template) => ({ id: template.id, name: template.name, dayLabel: template.dayLabel, purpose: template.purpose, exercises: template.exercises.map((exercise) => ({ id: exercise.id, movement: exercise.movement, sets: exercise.sets, reps: exercise.reps, target: exercise.target, intensity: exercise.intensity, rest: exercise.rest, cues: exercise.cues, intent: exercise.intent })) }));
-    const sessions = assignment.workoutSessions.map((workout) => ({ templateId: workout.workoutTemplateId, weekNumber: workout.weekNumber, status: workout.status, painLevel: workout.painLevel, notes: workout.notes || "", results: workout.results.map((result) => ({ exerciseId: result.workoutExerciseId, completed: result.completed, actualSets: result.actualSets || "", actualReps: result.actualReps || "", load: result.load || "", rpe: result.rpe?.toString() || "", rir: result.rir?.toString() || "", notes: result.notes || "" })) }));
-    return <>{clientPreview && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b8d5a4] bg-[#edf6e7] px-4 py-3 text-sm"><strong>Client preview · {assignment.client.firstName} {assignment.client.lastName}</strong><form action="/api/view-mode/trainer"><button className="font-bold underline">Back to trainer view</button></form></div>}<PageHeader eyebrow="MY WORKOUTS" title={assignment.program.name} description={`${revision.phaseName} · ${assignment.program.durationWeeks || 1} weeks`} /><div className="mb-7"><PhaseSummary overview={revision.phaseOverview} goal={revision.phaseGoal} /></div><WorkoutTracker assignmentId={assignment.id} durationWeeks={assignment.program.durationWeeks || 1} templates={templates} sessions={sessions} /></>;
+
+    if (!programData) {
+      return (
+        <div className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-6">
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--c-accent)]">Training</p>
+          <h1 className="mt-2 text-2xl font-black">No workout program assigned</h1>
+          <p className="mt-2 text-sm text-[var(--c-muted)]">
+            {clientPreview
+              ? "Assign a workout program before previewing the client experience."
+              : "Your coach has not assigned an active program yet."}
+          </p>
+          {clientPreview && (
+            <form action="/api/view-mode/trainer" className="mt-4">
+              <button className="rounded-full bg-[var(--c-accent-soft)] px-4 py-2 text-xs font-bold text-[var(--c-accent-text)]">
+                Return to trainer view
+              </button>
+            </form>
+          )}
+        </div>
+      );
+    }
+
+    const weeks = Array.from({ length: programData.durationWeeks }, (_, index) => {
+      const weekNumber = index + 1;
+      return {
+        weekNumber,
+        slots: buildWeekSlots({
+          startsOn: programData.startsOn,
+          weekNumber,
+          todayKey,
+          templates: programData.templates,
+          sessions: programData.sessions,
+        }),
+      };
+    });
+
+    const requestedWeek = query.week ? Number(query.week) : NaN;
+    const initialWeek =
+      Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= programData.durationWeeks
+        ? requestedWeek
+        : programData.currentWeek;
+
+    return (
+      <ClientTrainingWeek
+        programName={programData.programName}
+        phaseName={programData.phaseName}
+        phaseOverview={programData.phaseOverview}
+        phaseGoal={programData.phaseGoal}
+        initialWeek={initialWeek}
+        weeks={weeks}
+      />
+    );
   }
 
   const [programs, clients] = await Promise.all([

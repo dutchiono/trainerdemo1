@@ -375,6 +375,7 @@ model ExerciseLibraryEntry {
   focus          String
   role           String
   subcategory    String?
+  videoUrl       String?
   active         Boolean      @default(true)
   sortOrder      Int          @default(0)
   createdAt      DateTime     @default(now())
@@ -415,6 +416,7 @@ model WorkoutTemplateExercise {
   rest                 String?
   cues                 String?
   intent               String?
+  videoUrl             String?
   sortOrder            Int                     @default(0)
   sourceRow            Int?
   results              WorkoutExerciseResult[]
@@ -456,6 +458,7 @@ model WorkoutExerciseResult {
   rpe               Decimal?                @db.Decimal(3, 1)
   rir               Decimal?                @db.Decimal(3, 1)
   notes             String?
+  setLogs           Json?
   updatedAt         DateTime                @updatedAt
 
   @@unique([workoutSessionId, workoutExerciseId])
