@@ -23,23 +23,6 @@ const onboardingSchema = z.object({
     acknowledgedName: z.string().trim().min(2).max(120),
     questions: z.string().trim().max(2000).optional(),
   }),
-  weekly: z.object({
-    weekOf: z.string().date(),
-    averageWeight: z.number().min(0).max(1500),
-    weekReflection: z.string().trim().min(1).max(4000),
-    trainingWins: z.string().trim().min(1).max(3000),
-    lifeWins: z.string().trim().min(1).max(3000),
-    habitsSupported: z.string().trim().min(1).max(3000),
-    habitsSuppressed: z.string().trim().min(1).max(3000),
-    painLevel: z.number().int().min(1).max(10),
-    painReflection: z.string().trim().max(3000).optional(),
-    hungerLevel: z.number().int().min(1).max(5),
-    waterOunces: z.number().int().min(0).max(500),
-    totalSleepHours: z.number().min(0).max(168),
-    selfImage: z.string().trim().min(1).max(4000),
-    internalDialogue: z.string().trim().min(1).max(4000),
-    directionReflection: z.string().trim().min(1).max(4000),
-  }),
   goals: z.array(goalSchema).min(3).max(30),
 });
 
@@ -80,7 +63,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Complete every onboarding section" }, { status: 400 });
   if (!(await permittedClient(session.user, parsed.data.clientId))) return NextResponse.json({ error: "Client not found" }, { status: 404 });
 
-  const { clientId, agreement, weekly, goals } = parsed.data;
+  const { clientId, agreement, goals } = parsed.data;
   const submittedAt = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.onboardingAgreement.upsert({
@@ -88,28 +71,6 @@ export async function POST(request: Request) {
       update: { ...agreement, acknowledgedAt: submittedAt },
       create: { clientId, ...agreement, acknowledgedAt: submittedAt },
     });
-    const checkInValues = {
-        clientId,
-        submittedAt,
-        weekOf: new Date(`${weekly.weekOf}T12:00:00Z`),
-        averageWeight: weekly.averageWeight,
-        weekReflection: weekly.weekReflection,
-        trainingWins: weekly.trainingWins,
-        lifeWins: weekly.lifeWins,
-        habitsSupported: weekly.habitsSupported,
-        habitsSuppressed: weekly.habitsSuppressed,
-        painLevel: weekly.painLevel,
-        painReflection: weekly.painReflection || null,
-        hungerLevel: weekly.hungerLevel,
-        waterOunces: weekly.waterOunces,
-        sleepHours: weekly.totalSleepHours,
-        selfImage: weekly.selfImage,
-        internalDialogue: weekly.internalDialogue,
-        directionReflection: weekly.directionReflection,
-    };
-    const existingCheckIn = await tx.checkIn.findFirst({ where: { clientId, weekOf: checkInValues.weekOf }, orderBy: { submittedAt: "desc" }, select: { id: true } });
-    if (existingCheckIn) await tx.checkIn.update({ where: { id: existingCheckIn.id }, data: checkInValues });
-    else await tx.checkIn.create({ data: checkInValues });
     await tx.athleteGoal.updateMany({ where: { clientId, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
     await tx.athleteGoal.createMany({
       data: goals.map((goal) => ({

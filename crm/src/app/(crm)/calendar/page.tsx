@@ -13,6 +13,16 @@ const zonedDateKey = (value: Date, timeZone: string) => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
+function taskOccursOn(task: { scheduledFor: Date; recurrence: string; recurrenceEnd: Date | null }, day: Date) {
+  const startKey = utcDateKey(task.scheduledFor);
+  const dayValue = utcDateKey(day);
+  if (dayValue < startKey || (task.recurrenceEnd && dayValue > utcDateKey(task.recurrenceEnd))) return false;
+  if (task.recurrence === "NONE") return dayValue === startKey;
+  if (task.recurrence === "DAILY") return true;
+  if (task.recurrence === "WEEKLY") return day.getUTCDay() === task.scheduledFor.getUTCDay();
+  return day.getUTCDate() === task.scheduledFor.getUTCDate();
+}
+
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ week?: string; scope?: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
@@ -30,8 +40,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const end = new Date(start); end.setUTCDate(end.getUTCDate() + 7);
   const queryStart = new Date(start.getTime() - 86_400_000);
   const queryEnd = new Date(end.getTime() + 86_400_000);
-  const [events, clients, trainers] = await Promise.all([
+  const [events, tasks, clients, trainers] = await Promise.all([
     prisma.calendarEvent.findMany({ where: { organizationId, startsAt: { gte: queryStart, lt: queryEnd } }, include: { client: { select: { firstName: true, lastName: true } }, trainer: { select: { name: true } } }, orderBy: { startsAt: "asc" } }),
+    prisma.task.findMany({ where: { organizationId, status: { not: "CANCELLED" }, scheduledFor: { lt: end }, OR: [{ recurrence: "NONE", scheduledFor: { gte: start } }, { recurrence: { not: "NONE" }, AND: [{ OR: [{ recurrenceEnd: null }, { recurrenceEnd: { gte: start } }] }] }] }, include: { assignee: { select: { id: true, name: true } }, mentions: { include: { user: { select: { id: true, name: true } } } } }, orderBy: { createdAt: "asc" } }),
     prisma.client.findMany({ where: { organizationId, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true }, orderBy: { lastName: "asc" } }),
     prisma.user.findMany({ where: { organizationId, isActive: true, role: { in: ["OWNER", "ADMIN", "TRAINER", "ASSISTANT"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
@@ -47,5 +58,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     dateKey: zonedDateKey(item.startsAt, organization.timezone),
     timeLabel: item.startsAt.toLocaleTimeString("en-US", { timeZone: organization.timezone, hour: "numeric", minute: "2-digit" }),
   })).filter((item) => item.dateKey >= startKey && item.dateKey < endKey);
-  return <><PageHeader eyebrow="SCHEDULE" title="Calendar" description="Create sessions, assign trainers and clients, and mark work complete." /><CalendarManager weekStart={startKey} events={visibleEvents} clients={clients.map((item) => ({ id: item.id, name: `${item.firstName} ${item.lastName}` }))} trainers={trainers} /></>;
+  const weekDays = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setUTCDate(day.getUTCDate() + index); return day; });
+  const visibleTasks = tasks.flatMap((task) => weekDays.filter((day) => taskOccursOn(task, day)).map((day) => ({
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    status: task.status,
+    recurrence: task.recurrence,
+    recurrenceEnd: task.recurrenceEnd ? utcDateKey(task.recurrenceEnd) : null,
+    scheduledDate: utcDateKey(task.scheduledFor),
+    dateKey: utcDateKey(day),
+    assignee: task.assignee,
+    mentions: task.mentions.map((mention) => mention.user),
+  })));
+  return <><PageHeader eyebrow="SCHEDULE" title="Schedule board" description="Plan tasks and appointments. Drag tasks to another day, repeat them, assign an owner, and tag teammates." /><CalendarManager weekStart={startKey} events={visibleEvents} tasks={visibleTasks} clients={clients.map((item) => ({ id: item.id, name: `${item.firstName} ${item.lastName}` }))} trainers={trainers} /></>;
 }

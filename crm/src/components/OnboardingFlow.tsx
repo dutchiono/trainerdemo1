@@ -34,7 +34,7 @@ type WeeklyState = {
   directionReflection: string;
 };
 
-const steps = ["Expectations", "Weekly check-in", "Athlete goals", "Review"];
+const onboardingSteps = [{ id: 0, label: "Expectations" }, { id: 2, label: "Athlete goals" }, { id: 3, label: "Review" }];
 const answerClass = "mt-2 w-full rounded-xl border border-[#b8cbb3] bg-[#f4fff0] px-4 py-3 text-base text-[#1c4b2c] placeholder:text-[#72907a]";
 const initialAgreement: AgreementState = { communicationAcknowledged: false, checkInScheduleAcknowledged: false, photoConsistencyAcknowledged: false, officeHoursAcknowledged: false, replyStructureAcknowledged: false, acknowledgedName: "", questions: "" };
 const initialGoals = (): GoalDraft[] => [
@@ -63,9 +63,9 @@ function Question({ number, title, hint, children }: { number: string; title: st
   return <section className="rounded-2xl border border-[#dce4dc] bg-white p-5 text-[#172019]"><div className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e5f5d9] text-sm font-black text-[#315f20]">{number}</span><div><h3 className="font-black">{title}</h3>{hint && <p className="mt-1 text-sm text-[#667269]">{hint}</p>}</div></div><div className="mt-4">{children}</div></section>;
 }
 
-export function OnboardingFlow({ clients, today, lockedClient = false, initialStep = 0, template }: { clients: ClientOption[]; today: string; lockedClient?: boolean; initialStep?: number; template: OnboardingTemplateContent }) {
+export function OnboardingFlow({ clients, today, lockedClient = false, template, checkInOnly = false }: { clients: ClientOption[]; today: string; lockedClient?: boolean; template: OnboardingTemplateContent; checkInOnly?: boolean }) {
   const [clientId, setClientId] = useState(clients[0]?.id || "");
-  const [step, setStep] = useState(initialStep);
+  const [step, setStep] = useState(checkInOnly ? 1 : 0);
   const [agreement, setAgreement] = useState<AgreementState>(initialAgreement);
   const [weekly, setWeekly] = useState<WeeklyState>(() => blankWeekly(today));
   const [goals, setGoals] = useState<GoalDraft[]>(initialGoals);
@@ -79,7 +79,7 @@ export function OnboardingFlow({ clients, today, lockedClient = false, initialSt
 
   const selectedClient = clients.find((client) => client.id === clientId);
   const allAgreementChecks = agreement.communicationAcknowledged && agreement.checkInScheduleAcknowledged && agreement.photoConsistencyAcknowledged && agreement.officeHoursAcknowledged && agreement.replyStructureAcknowledged;
-  const canSubmit = allAgreementChecks && agreement.acknowledgedName.trim().length >= 2 && Object.entries(weekly).every(([key, value]) => ["painReflection"].includes(key) || String(value).trim() !== "") && (["LONG_TERM", "MEDIUM_TERM", "FIRST_28_DAYS"] as Horizon[]).every((horizon) => goals.some((goal) => goal.horizon === horizon && goal.title.trim()));
+  const canSubmit = allAgreementChecks && agreement.acknowledgedName.trim().length >= 2 && (["LONG_TERM", "MEDIUM_TERM", "FIRST_28_DAYS"] as Horizon[]).every((horizon) => goals.some((goal) => goal.horizon === horizon && goal.title.trim()));
   const prompt = (key: string, fallback: string) => template.checkInPrompts.find((item) => item.key === key) || { title: fallback, hint: "" };
 
   useEffect(() => {
@@ -105,6 +105,11 @@ export function OnboardingFlow({ clients, today, lockedClient = false, initialSt
         try {
           const parsed = JSON.parse(draft) as { agreement: AgreementState; weekly: WeeklyState; goals: GoalDraft[] };
           if (active) { setAgreement(parsed.agreement); setWeekly({ ...blankWeekly(today), ...parsed.weekly }); setGoals(parsed.goals); setLoadedClient(clientId); }
+          const historyResponse = await fetch(`/api/check-ins?clientId=${encodeURIComponent(clientId)}&weekOf=${encodeURIComponent(parsed.weekly?.weekOf || today)}`);
+          if (historyResponse.ok && active) {
+            const historyData = await historyResponse.json();
+            setHistory((historyData.history || []).map((item: Record<string, unknown>) => ({ id: String(item.id), weekOf: String(item.weekOf), averageWeight: item.averageWeight == null ? null : Number(item.averageWeight), hungerLevel: item.hungerLevel == null ? null : Number(item.hungerLevel), waterOunces: item.waterOunces == null ? null : Number(item.waterOunces), sleepHours: item.sleepHours == null ? null : Number(item.sleepHours), painLevel: item.painLevel == null ? null : Number(item.painLevel) })));
+          }
           return;
         } catch { window.localStorage.removeItem(`trainer-onboarding:${clientId}`); }
       }
@@ -143,7 +148,9 @@ export function OnboardingFlow({ clients, today, lockedClient = false, initialSt
     return () => window.clearTimeout(timer);
   }, [agreement, clientId, goals, loadedClient, success, weekly]);
 
-  const progress = useMemo(() => `${((step + 1) / steps.length) * 100}%`, [step]);
+  const visibleSteps = checkInOnly ? [{ id: 1, label: "Weekly check-in" }] : onboardingSteps;
+  const currentStepIndex = Math.max(0, visibleSteps.findIndex((item) => item.id === step));
+  const progress = useMemo(() => `${((currentStepIndex + 1) / visibleSteps.length) * 100}%`, [currentStepIndex, visibleSteps.length]);
   const updateWeekly = <K extends keyof WeeklyState>(key: K, value: WeeklyState[K]) => setWeekly((current) => ({ ...current, [key]: value }));
   const updateGoal = (id: string, patch: Partial<GoalDraft>) => setGoals((current) => current.map((goal) => goal.id === id ? { ...goal, ...patch } : goal));
   const addGoal = (horizon: Horizon, title = "") => setGoals((current) => [...current, { id: `${horizon}-${Date.now()}`, horizon, title, measurement: "", targetDate: "" }]);
@@ -178,12 +185,11 @@ export function OnboardingFlow({ clients, today, lockedClient = false, initialSt
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setError("");
-    if (!canSubmit) return setError("Complete the agreement, weekly answers and at least one goal in each time frame.");
+    if (!canSubmit) return setError("Complete the agreement and at least one goal in each time frame.");
     setSaving(true);
     const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
       clientId,
       agreement,
-      weekly: { ...weekly, averageWeight: Number(weekly.averageWeight), waterOunces: Number(weekly.waterOunces), totalSleepHours: Number(weekly.totalSleepHours) },
       goals: goals.filter((goal) => goal.title.trim()).map((goal, sortOrder) => ({ horizon: goal.horizon, title: goal.title, measurement: goal.measurement, targetDate: goal.targetDate, sortOrder })),
     }) });
     const data = await response.json(); setSaving(false);
@@ -196,14 +202,14 @@ export function OnboardingFlow({ clients, today, lockedClient = false, initialSt
 
   return <form onSubmit={submit} className="mx-auto max-w-5xl">
     <div className="mb-5 rounded-2xl border border-[#dce4dc] bg-white p-4 text-[#172019] md:flex md:items-center md:justify-between">
-      <div>{lockedClient ? <><p className="text-sm font-bold text-[#5b665e]">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-[#5b665e]">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { setClientId(event.target.value); setStep(0); }} className="mt-1 block min-w-64 rounded-lg border border-[#ccd6cd] bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
+      <div>{lockedClient ? <><p className="text-sm font-bold text-[#5b665e]">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-[#5b665e]">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-[#ccd6cd] bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
       <p className="mt-3 text-sm text-[#667269] md:mt-0">Drafts save automatically on this device.</p>
     </div>
 
-    <div className="mb-7">
-      <div className="mb-3 flex justify-between gap-2 text-xs font-bold uppercase tracking-wide">{steps.map((label, index) => <button key={label} type="button" onClick={() => setStep(index)} className={index === step ? "text-[#5b8c3a]" : "opacity-60"}>{index + 1}. {label}</button>)}</div>
+    {!checkInOnly && <div className="mb-7">
+      <div className="mb-3 flex justify-between gap-2 text-xs font-bold uppercase tracking-wide">{visibleSteps.map((item, index) => <button key={item.id} type="button" onClick={() => setStep(item.id)} className={item.id === step ? "text-[#5b8c3a]" : "opacity-60"}>{index + 1}. {item.label}</button>)}</div>
       <div className="h-2 overflow-hidden rounded-full bg-[#dfe7df]"><div className="h-full rounded-full bg-[#78a85a] transition-all" style={{ width: progress }} /></div>
-    </div>
+    </div>}
 
     {step === 0 && <div className="space-y-5">
       <header><p className="text-sm font-black uppercase tracking-[0.18em] text-[#5b8c3a]">Coach–Athlete Expectations</p><h1 className="mt-2 text-3xl font-black md:text-4xl">Start with a clear agreement.</h1><p className="mt-2 max-w-3xl opacity-75">This is a working relationship. These commitments define how both people communicate, follow through and handle the first week, month and year.</p></header>
@@ -239,15 +245,14 @@ export function OnboardingFlow({ clients, today, lockedClient = false, initialSt
     </div>}
 
     {step === 3 && <div className="space-y-5">
-      <header><p className="text-sm font-black uppercase tracking-[0.18em] text-[#5b8c3a]">Review</p><h1 className="mt-2 text-3xl font-black md:text-4xl">Make the plan real.</h1><p className="mt-2 opacity-75">Review the agreement, weekly baseline and goals before saving them to {selectedClient?.name}’s record.</p></header>
+      <header><p className="text-sm font-black uppercase tracking-[0.18em] text-[#5b8c3a]">Review</p><h1 className="mt-2 text-3xl font-black md:text-4xl">Make the plan real.</h1><p className="mt-2 opacity-75">Review the agreement and goals before saving them to {selectedClient?.name}’s onboarding record.</p></header>
       <section className="grid gap-4 md:grid-cols-3">{(["FIRST_28_DAYS", "MEDIUM_TERM", "LONG_TERM"] as Horizon[]).map((horizon) => <article key={horizon} className="rounded-2xl border border-[#dce4dc] bg-white p-5 text-[#172019]"><p className="text-sm font-black uppercase tracking-wide text-[#5b8c3a]">{goalMeta[horizon].title}</p><ul className="mt-3 space-y-2">{goals.filter((goal) => goal.horizon === horizon && goal.title.trim()).map((goal) => <li key={goal.id} className="font-bold">{goal.title}{goal.measurement && <span className="block text-sm font-normal text-[#667269]">{goal.measurement}</span>}</li>)}</ul><button type="button" onClick={() => setStep(2)} className="mt-4 text-sm font-bold text-[#315f20]">Edit goals</button></article>)}</section>
-      <section className="rounded-2xl border border-[#dce4dc] bg-white p-5 text-[#172019]"><div className="flex items-center justify-between"><div><p className="text-sm font-black uppercase tracking-wide text-[#5b8c3a]">Weekly baseline</p><h2 className="text-xl font-black">{weekly.averageWeight || "—"} lb · Pain {weekly.painLevel}/10 · Hunger {weekly.hungerLevel}/5 · {weekly.totalSleepHours || "—"} sleep hours</h2></div><button type="button" onClick={() => setStep(1)} className="text-sm font-bold text-[#315f20]">Edit check-in</button></div><p className="mt-3 text-[#667269]">{weekly.weekReflection || "Weekly reflection is not complete."}</p></section>
       <section className="rounded-2xl border border-[#dce4dc] bg-white p-5 text-[#172019]"><div className="flex items-center justify-between"><div><p className="text-sm font-black uppercase tracking-wide text-[#5b8c3a]">Agreement</p><h2 className="text-xl font-black">Acknowledged by {agreement.acknowledgedName || "—"}</h2></div><button type="button" onClick={() => setStep(0)} className="text-sm font-bold text-[#315f20]">Edit agreement</button></div></section>
       {!canSubmit && <p className="rounded-xl bg-[#fff3df] p-4 text-sm font-bold text-[#805a19]">Some required answers or commitments are still missing. Use the edit links above, then return here.</p>}
     </div>}
 
     {error && <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
     {success && <p role="status" className="mt-6 rounded-xl bg-[#e5f5d9] p-4 font-bold text-[#315f20]">{success}</p>}
-    <footer className={`sticky ${lockedClient ? "bottom-[72px] rounded-2xl border border-[#dce4dc] bg-white/95 px-4 shadow-md" : "bottom-0 border-t border-[#dce4dc] bg-[#f5f7f5]/95"} mt-8 flex items-center justify-between gap-3 py-3.5 backdrop-blur`}><button type="button" disabled={step === 0} onClick={() => setStep((current) => Math.max(0, current - 1))} className="rounded-lg border border-[#b8c5b9] bg-white px-4 py-2.5 font-bold text-[#172019] disabled:opacity-30">Back</button>{step < steps.length - 1 ? <button type="button" onClick={() => { setStep((current) => Math.min(steps.length - 1, current + 1)); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-[#172019] px-5 py-2.5 font-black text-white">Continue</button> : <button type="submit" disabled={saving || !canSubmit} className="rounded-lg bg-[#5b8c3a] px-5 py-2.5 font-black text-white disabled:opacity-40">{saving ? "Saving…" : "Submit onboarding"}</button>}</footer>
+    {!checkInOnly && <footer className={`sticky ${lockedClient ? "bottom-[72px] rounded-2xl border border-[#dce4dc] bg-white/95 px-4 shadow-md" : "bottom-0 border-t border-[#dce4dc] bg-[#f5f7f5]/95"} mt-8 flex items-center justify-between gap-3 py-3.5 backdrop-blur`}><button type="button" disabled={currentStepIndex === 0} onClick={() => setStep(visibleSteps[Math.max(0, currentStepIndex - 1)].id)} className="rounded-lg border border-[#b8c5b9] bg-white px-4 py-2.5 font-bold text-[#172019] disabled:opacity-30">Back</button>{currentStepIndex < visibleSteps.length - 1 ? <button type="button" onClick={() => { setStep(visibleSteps[currentStepIndex + 1].id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-[#172019] px-5 py-2.5 font-black text-white">Continue</button> : <button type="submit" disabled={saving || !canSubmit} className="rounded-lg bg-[#5b8c3a] px-5 py-2.5 font-black text-white disabled:opacity-40">{saving ? "Saving…" : "Submit onboarding"}</button>}</footer>}
   </form>;
 }

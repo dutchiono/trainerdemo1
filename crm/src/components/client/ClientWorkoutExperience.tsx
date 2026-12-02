@@ -592,6 +592,29 @@ export function ClientWorkoutExperience({
               .join(" · ") || "Log each working set below"}
           </p>
 
+          {(currentExercise.intensityDescription || currentExercise.cues || currentExercise.intent) && (
+            <div className="mt-3 space-y-2 rounded-2xl bg-[var(--c-accent-soft)] px-3.5 py-3 text-xs text-[var(--c-ink)]">
+              {currentExercise.intensityDescription && (
+                <p>
+                  <strong className="text-[var(--c-accent-text)]">Intensity reference: </strong>
+                  {currentExercise.intensityDescription}
+                </p>
+              )}
+              {currentExercise.cues && (
+                <p>
+                  <strong className="text-[var(--c-accent-text)]">Cues: </strong>
+                  {currentExercise.cues}
+                </p>
+              )}
+              {currentExercise.intent && (
+                <p>
+                  <strong className="text-[var(--c-accent-text)]">Intent: </strong>
+                  {currentExercise.intent}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Expandable Previous-Week History */}
           {showHistory && (
             <div className="mt-3 rounded-2xl bg-[var(--c-surface-muted)] px-3.5 py-2.5 text-xs">
@@ -621,21 +644,9 @@ export function ClientWorkoutExperience({
             </div>
           )}
 
-          {/* Expandable Cues, Intent, RPE/RIR & Note */}
+          {/* Expandable RPE/RIR & Note */}
           {showNotes && (
             <div className="mt-3 space-y-2.5 rounded-2xl bg-[var(--c-surface-muted)] p-3.5 text-xs">
-              {currentExercise.cues && (
-                <p className="text-[var(--c-ink)]">
-                  <strong className="text-[var(--c-accent)]">Cues: </strong>
-                  {currentExercise.cues}
-                </p>
-              )}
-              {currentExercise.intent && (
-                <p className="text-[var(--c-ink)]">
-                  <strong className="text-[var(--c-accent)]">Intent: </strong>
-                  {currentExercise.intent}
-                </p>
-              )}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <input
                   type="number"
@@ -1110,8 +1121,9 @@ export function ClientWorkoutExperience({
                       {(exercise.target || exercise.intensity || exercise.rest) && (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {exercise.intensity && (
-                            <span className="rounded-full bg-[var(--c-accent-soft)] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[var(--c-accent-text)]">
-                              {exercise.intensity}
+                            <span className="rounded-lg bg-[var(--c-accent-soft)] px-2 py-1 text-[10px] font-bold leading-snug text-[var(--c-accent-text)]">
+                              <strong className="uppercase tracking-wide">{exercise.intensity}</strong>
+                              {exercise.intensityDescription && ` — ${exercise.intensityDescription}`}
                             </span>
                           )}
                           {exercise.target && (

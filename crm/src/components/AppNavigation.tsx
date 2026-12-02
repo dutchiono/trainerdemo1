@@ -8,11 +8,11 @@ type NavSection = { label: string; items: NavItem[] };
 
 const staffSections: NavSection[] = [
   { label: "Workspace", items: [{ href: "/dashboard", label: "Dashboard" }] },
-  { label: "Coaching", items: [{ href: "/clients", label: "Clients" }, { href: "/workouts", label: "Workout programs" }, { href: "/training-library", label: "Training library" }, { href: "/calendar", label: "Schedule" }, { href: "/onboarding", label: "Onboarding" }] },
+  { label: "Coaching", items: [{ href: "/clients", label: "Clients" }, { href: "/workouts", label: "Workout programs" }, { href: "/training-library", label: "Training library" }, { href: "/calendar", label: "Schedule" }, { href: "/onboarding", label: "Onboarding" }, { href: "/check-ins", label: "Check-ins" }] },
   { label: "Business", items: [{ href: "/billing", label: "Billing" }, { href: "/team", label: "Team" }] },
   { label: "System", items: [{ href: "/onboarding/setup", label: "Onboarding setup" }, { href: "/data-sync", label: "Spreadsheet sync" }] },
 ];
-const clientSections: NavSection[] = [{ label: "My coaching", items: [{ href: "/dashboard", label: "Home" }, { href: "/onboarding", label: "Onboarding & check-in" }, { href: "/workouts", label: "My workouts" }] }];
+const clientSections: NavSection[] = [{ label: "My coaching", items: [{ href: "/dashboard", label: "Home" }, { href: "/onboarding", label: "Onboarding" }, { href: "/check-ins", label: "My check-ins" }, { href: "/workouts", label: "My workouts" }] }];
 
 function NavigationLinks({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
