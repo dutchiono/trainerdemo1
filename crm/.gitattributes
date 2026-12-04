@@ -1,2 +1,2 @@
-*.sh text eol=lf
+*.sh -text
 *.mjs text eol=lf
