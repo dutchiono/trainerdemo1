@@ -203,26 +203,34 @@ model User {
 }
 
 model ExternalDataSource {
-  id                      String           @id @default(cuid())
+  id                      String               @id @default(cuid())
   organizationId          String
-  organization            Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  provider                String           @default("GOOGLE_SHEETS")
+  organization            Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider                String               @default("GOOGLE_SHEETS")
   externalId              String
   title                   String
   url                     String
-  status                  DataSourceStatus @default(NOT_CONFIGURED)
+  purpose                 String?
+  sourceRole              String               @default("REFERENCE")
+  autoCheck               Boolean              @default(false)
+  driveFolderId           String?
+  mirrorOfId              String?
+  mirrorOf                ExternalDataSource?  @relation("SourceMirrors", fields: [mirrorOfId], references: [id], onDelete: SetNull)
+  mirrors                 ExternalDataSource[] @relation("SourceMirrors")
+  status                  DataSourceStatus     @default(NOT_CONFIGURED)
   manifestVersion         String
   lastCheckedAt           DateTime?
   lastSyncedAt            DateTime?
   lastObservedFingerprint String?
   lastAppliedFingerprint  String?
   lastError               String?
-  createdAt               DateTime         @default(now())
-  updatedAt               DateTime         @updatedAt
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
   importBatches           ImportBatch[]
 
   @@unique([organizationId, provider, externalId])
   @@index([organizationId, status])
+  @@index([mirrorOfId])
 }
 
 model ImportBatch {

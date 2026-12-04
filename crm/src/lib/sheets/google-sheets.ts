@@ -7,6 +7,8 @@ type ServiceAccount = { client_email: string; private_key: string; token_uri?: s
 type SheetProperties = { sheetId: number; title: string; hidden?: boolean; gridProperties?: { rowCount?: number; columnCount?: number } };
 type SpreadsheetMetadata = { spreadsheetId: string; properties?: { title?: string; timeZone?: string }; sheets?: { properties: SheetProperties }[] };
 type ValueRange = { range: string; majorDimension?: string; values?: unknown[][] };
+type ExpectedSheet = { id: number; title: string; range: string; kind: string; requiredColumnCount?: number };
+export type WorkbookDefinition = { id: string; title: string; url: string; manifestVersion: string; sheets?: readonly ExpectedSheet[] };
 
 function base64url(value: string | Buffer) {
   return Buffer.from(value).toString("base64url");
@@ -70,38 +72,46 @@ async function googleGet<T>(path: string, token: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function fetchTrainerWorkbookSnapshot() {
+export async function fetchWorkbookSnapshot(workbook: WorkbookDefinition) {
   const account = credentials();
   if (!account) throw new Error("Google Sheets credentials are not configured on the server");
   const token = await accessToken(account);
-  const metadata = await googleGet<SpreadsheetMetadata>(`spreadsheets/${trainerWorkbook.id}?includeGridData=false`, token);
-  const query = new URLSearchParams({ valueRenderOption: "FORMULA", dateTimeRenderOption: "SERIAL_NUMBER" });
-  for (const sheet of trainerWorkbook.sheets) query.append("ranges", `'${sheet.title.replaceAll("'", "''")}'!${sheet.range}`);
-  const values = await googleGet<{ spreadsheetId: string; valueRanges?: ValueRange[] }>(`spreadsheets/${trainerWorkbook.id}/values:batchGet?${query}`, token);
+  const metadata = await googleGet<SpreadsheetMetadata>(`spreadsheets/${workbook.id}?includeGridData=false`, token);
+  const expectedSheets = workbook.sheets || [];
+  let values: { spreadsheetId: string; valueRanges?: ValueRange[] } = { spreadsheetId: workbook.id, valueRanges: [] };
+  if (expectedSheets.length) {
+    const query = new URLSearchParams({ valueRenderOption: "FORMULA", dateTimeRenderOption: "SERIAL_NUMBER" });
+    for (const sheet of expectedSheets) query.append("ranges", `'${sheet.title.replaceAll("'", "''")}'!${sheet.range}`);
+    values = await googleGet<{ spreadsheetId: string; valueRanges?: ValueRange[] }>(`spreadsheets/${workbook.id}/values:batchGet?${query}`, token);
+  }
 
   const observed = new Map((metadata.sheets || []).map(({ properties }) => [properties.sheetId, properties]));
   const issues: WorkbookIssue[] = [];
-  for (const expected of trainerWorkbook.sheets) {
+  for (const expected of expectedSheets) {
     const actual = observed.get(expected.id);
     if (!actual) issues.push({ severity: "ERROR", code: "SHEET_MISSING", sheetId: expected.id, sheetName: expected.title, message: `Missing sheet: ${expected.title}` });
     else if (actual.title !== expected.title) issues.push({ severity: "ERROR", code: "SHEET_RENAMED", sheetId: expected.id, sheetName: actual.title, message: `${expected.title} was renamed to ${actual.title}` });
   }
   for (const actual of observed.values()) {
-    if (!trainerWorkbook.sheets.some((expected) => expected.id === actual.sheetId)) issues.push({ severity: "INFO", code: "SHEET_ADDED", sheetId: actual.sheetId, sheetName: actual.title, message: `New sheet detected: ${actual.title}` });
+    if (expectedSheets.length && !expectedSheets.some((expected) => expected.id === actual.sheetId)) issues.push({ severity: "INFO", code: "SHEET_ADDED", sheetId: actual.sheetId, sheetName: actual.title, message: `New sheet detected: ${actual.title}` });
   }
-  trainerWorkbook.sheets.forEach((expected, index) => {
-    if (!("requiredColumnCount" in expected)) return;
+  expectedSheets.forEach((expected, index) => {
+    if (!expected.requiredColumnCount) return;
     const firstRow = values.valueRanges?.[index]?.values?.[0] || [];
     if (firstRow.length < expected.requiredColumnCount) issues.push({ severity: "WARNING", code: "COLUMNS_MISSING", sheetId: expected.id, sheetName: expected.title, message: `${expected.title} has ${firstRow.length} configured columns; ${expected.requiredColumnCount} are expected for automatic exercise lookups.`, details: { observedColumnCount: firstRow.length, expectedColumnCount: expected.requiredColumnCount } });
   });
 
   const snapshot = {
     spreadsheetId: metadata.spreadsheetId,
-    title: metadata.properties?.title || trainerWorkbook.title,
+    title: metadata.properties?.title || workbook.title,
     timezone: metadata.properties?.timeZone || null,
     sheets: metadata.sheets?.map(({ properties }) => properties) || [],
     valueRanges: values.valueRanges || [],
   };
   const fingerprint = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
   return { snapshot, fingerprint, issues };
+}
+
+export function fetchTrainerWorkbookSnapshot() {
+  return fetchWorkbookSnapshot(trainerWorkbook);
 }

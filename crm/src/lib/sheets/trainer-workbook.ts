@@ -18,6 +18,14 @@ export const trainerWorkbook = {
   ],
 } as const;
 
+export const trainerWorkbookSource = {
+  id: "1TwigHlKSAy1aMZYSmT0zibl9YTuzjlVOwcHuuOXk-Uc",
+  title: "DWC Template_v1",
+  url: "https://docs.google.com/spreadsheets/d/1TwigHlKSAy1aMZYSmT0zibl9YTuzjlVOwcHuuOXk-Uc/edit",
+  manifestVersion: "dynamic",
+  folderId: "13_9E9mLzPvG7uTs3J32HpbgPPLQklAYA",
+} as const;
+
 export type WorkbookIssue = {
   severity: "INFO" | "WARNING" | "ERROR";
   code: string;
