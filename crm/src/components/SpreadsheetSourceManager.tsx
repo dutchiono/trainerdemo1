@@ -34,14 +34,14 @@ export function SpreadsheetSourceManager({ sources }: { sources: SourceOption[] 
     router.refresh();
   }
 
-  return <form action={addSource} className="grid gap-3 rounded-xl border border-[#dce4dc] bg-[#f7f9f7] p-4 lg:grid-cols-2">
-    <label className="text-sm font-bold">Google Sheets URL<input name="url" type="url" required placeholder="https://docs.google.com/spreadsheets/d/…/edit" className="mt-1 w-full rounded-lg border border-[#cdd8ce] bg-white px-3 py-2 font-normal" /></label>
-    <label className="text-sm font-bold">Name<input name="title" placeholder="Workout source" className="mt-1 w-full rounded-lg border border-[#cdd8ce] bg-white px-3 py-2 font-normal" /></label>
-    <label className="text-sm font-bold">Purpose<input name="purpose" placeholder="Programs, nutrition, client data…" className="mt-1 w-full rounded-lg border border-[#cdd8ce] bg-white px-3 py-2 font-normal" /></label>
-    <label className="text-sm font-bold">Role<select name="sourceRole" className="mt-1 w-full rounded-lg border border-[#cdd8ce] bg-white px-3 py-2 font-normal"><option value="SOURCE">Jon’s editable source</option><option value="HUMAN_MIRROR">Human-readable server mirror</option><option value="REFERENCE">Reference workbook</option></select></label>
-    <label className="text-sm font-bold">Upstream source<select name="mirrorOfId" className="mt-1 w-full rounded-lg border border-[#cdd8ce] bg-white px-3 py-2 font-normal"><option value="">Not a mirror</option>{sources.filter((source) => source.sourceRole === "SOURCE").map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}</select></label>
-    <label className="text-sm font-bold">Archive folder ID<input name="driveFolderId" placeholder="Google Drive folder ID" className="mt-1 w-full rounded-lg border border-[#cdd8ce] bg-white px-3 py-2 font-normal" /></label>
+  return <form action={addSource} className="grid gap-3 rounded-xl border border-[#D9D5CC] bg-[#F6F6F2] p-4 lg:grid-cols-2">
+    <label className="text-sm font-bold">Google Sheets URL<input name="url" type="url" required placeholder="https://docs.google.com/spreadsheets/d/…/edit" className="mt-1 w-full rounded-lg border border-[#CBC5B9] bg-white px-3 py-2 font-normal" /></label>
+    <label className="text-sm font-bold">Name<input name="title" placeholder="Workout source" className="mt-1 w-full rounded-lg border border-[#CBC5B9] bg-white px-3 py-2 font-normal" /></label>
+    <label className="text-sm font-bold">Purpose<input name="purpose" placeholder="Programs, nutrition, client data…" className="mt-1 w-full rounded-lg border border-[#CBC5B9] bg-white px-3 py-2 font-normal" /></label>
+    <label className="text-sm font-bold">Role<select name="sourceRole" className="mt-1 w-full rounded-lg border border-[#CBC5B9] bg-white px-3 py-2 font-normal"><option value="SOURCE">Jon’s editable source</option><option value="HUMAN_MIRROR">Human-readable server mirror</option><option value="REFERENCE">Reference workbook</option></select></label>
+    <label className="text-sm font-bold">Upstream source<select name="mirrorOfId" className="mt-1 w-full rounded-lg border border-[#CBC5B9] bg-white px-3 py-2 font-normal"><option value="">Not a mirror</option>{sources.filter((source) => source.sourceRole === "SOURCE").map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}</select></label>
+    <label className="text-sm font-bold">Archive folder ID<input name="driveFolderId" placeholder="Google Drive folder ID" className="mt-1 w-full rounded-lg border border-[#CBC5B9] bg-white px-3 py-2 font-normal" /></label>
     <label className="flex items-center gap-2 self-end pb-2 text-sm font-bold"><input name="autoCheck" type="checkbox" /> Check automatically</label>
-    <div className="lg:col-span-2"><button disabled={busy} className="rounded-lg bg-[#172019] px-4 py-2.5 text-sm font-black text-white disabled:opacity-60">{busy ? "Adding…" : "Add workbook"}</button>{message && <p role="status" className="mt-2 text-sm text-[#536057]">{message}</p>}</div>
+    <div className="lg:col-span-2"><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white disabled:opacity-60">{busy ? "Adding…" : "Add workbook"}</button>{message && <p role="status" className="mt-2 text-sm text-[#524E48]">{message}</p>}</div>
   </form>;
 }

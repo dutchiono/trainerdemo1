@@ -91,9 +91,9 @@ export default async function RoadmapPage() {
       <ThemeToggleButton compact />
     </header>
 
-    {current && <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#15271b] via-[#21402b] to-[#326340] p-6 text-white shadow-lg">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-black uppercase tracking-[0.15em] text-[#c9efad]">Current phase</p><h2 className="mt-2 text-3xl font-black">{current.revision?.phaseName || current.program.name}</h2><p className="mt-2 max-w-2xl text-base text-white/80">{current.revision?.phaseGoal || current.revision?.phaseOverview || current.program.description || "Keep building toward the next milestone."}</p></div><div className="rounded-2xl bg-white/10 px-4 py-3 text-right"><strong className="block text-2xl">{current.progress}%</strong><span className="text-sm text-white/70">of phase</span></div></div>
-      <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#c9efad]" style={{ width: `${current.progress}%` }} /></div>
+    {current && <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#2A2926] via-[#2A2926] to-[#2A2926] p-6 text-white shadow-lg">
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-black uppercase tracking-[0.15em] text-[#EEF0EA]">Current phase</p><h2 className="mt-2 text-3xl font-black">{current.revision?.phaseName || current.program.name}</h2><p className="mt-2 max-w-2xl text-base text-white/80">{current.revision?.phaseGoal || current.revision?.phaseOverview || current.program.description || "Keep building toward the next milestone."}</p></div><div className="rounded-2xl bg-white/10 px-4 py-3 text-right"><strong className="block text-2xl">{current.progress}%</strong><span className="text-sm text-white/70">of phase</span></div></div>
+      <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#EEF0EA]" style={{ width: `${current.progress}%` }} /></div>
       <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm text-white/75"><span>{displayDate(current.startsOn)} – {displayDate(current.end)}</span><span>{current.durationWeeks} weeks</span></div>
     </section>}
 

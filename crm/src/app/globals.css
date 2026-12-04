@@ -1,69 +1,195 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f7f5;
-  --foreground: #172019;
+  --mist: #eef0ea;
+  --graphite: #2a2926;
+  --warm-stone: #bdb2a1;
+  --soft-gray: #6b665e;
+  --background: #eef0ea;
+  --foreground: #2a2926;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-brand-body);
+  --font-mono: var(--font-brand-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: "Avenir Next", var(--font-brand-body), Arial, Helvetica, sans-serif;
 }
 
-button, a, input, select, textarea { outline-color: #5b8c3a; }
+h1,
+h2,
+h3 {
+  font-family: "Avenir Next", var(--font-brand-heading), Arial, Helvetica, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  outline-color: #6b665e;
+}
 
 .client-shell {
-  --c-bg: #f4f6f5;
-  --c-surface: #ffffff;
-  --c-surface-muted: #eef3ee;
-  --c-border: #e1e8e2;
-  --c-ink: #131d16;
-  --c-muted: #657369;
-  --c-accent: #4d7c32;
-  --c-accent-strong: #3c6525;
-  --c-accent-soft: #e7f4de;
-  --c-accent-text: #274b16;
-  --c-accent-on: #ffffff;
-  --c-nav-bg: rgba(255, 255, 255, 0.94);
-  --c-miss-bg: #fdf2f2;
-  --c-miss-border: #f3d2d2;
-  --c-miss-ink: #b93c3c;
-  --c-warn-bg: #fff8e7;
-  --c-warn-border: #eedaa8;
-  --c-warn-ink: #8a5c14;
-  --c-input-bg: #f6f9f6;
-  --c-shadow: 0 2px 10px rgba(19, 29, 22, 0.04);
+  --c-bg: #eef0ea;
+  --c-surface: rgba(255, 255, 255, 0.58);
+  --c-surface-muted: rgba(42, 41, 38, 0.055);
+  --c-border: rgba(42, 41, 38, 0.09);
+  --c-ink: #2a2926;
+  --c-muted: #6b665e;
+  --c-accent: #2a2926;
+  --c-accent-strong: #1e1d1b;
+  --c-accent-soft: #e6e2d9;
+  --c-accent-text: #2a2926;
+  --c-accent-on: #eef0ea;
+  --c-nav-bg: rgba(238, 240, 234, 0.62);
+  --c-miss-bg: #f8ecea;
+  --c-miss-border: #e5c6c1;
+  --c-miss-ink: #993932;
+  --c-warn-bg: #f5efe2;
+  --c-warn-border: #dfd0b1;
+  --c-warn-ink: #7d5b24;
+  --c-input-bg: #f6f7f3;
+  --c-shadow: 0 1px 0 rgba(255,255,255,0.7) inset, 0 8px 30px rgba(42, 41, 38, 0.06);
   background: var(--c-bg);
   color: var(--c-ink);
 }
 
 .client-shell[data-client-theme="dark"] {
-  --c-bg: #0d1410;
-  --c-surface: #151f19;
-  --c-surface-muted: #1e2b23;
-  --c-border: #2a3a30;
-  --c-ink: #f1f5f0;
-  --c-muted: #98a89c;
-  --c-accent: #b5e48c;
-  --c-accent-strong: #9fd96f;
-  --c-accent-soft: rgba(181, 228, 140, 0.14);
-  --c-accent-text: #c9efad;
-  --c-accent-on: #101b13;
-  --c-nav-bg: rgba(18, 27, 22, 0.94);
-  --c-miss-bg: rgba(239, 68, 68, 0.14);
-  --c-miss-border: rgba(239, 68, 68, 0.32);
-  --c-miss-ink: #fca5a5;
-  --c-warn-bg: rgba(245, 158, 11, 0.14);
-  --c-warn-border: rgba(245, 158, 11, 0.32);
-  --c-warn-ink: #fcd34d;
-  --c-input-bg: #101914;
-  --c-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+  --c-bg: #2a2926;
+  --c-surface: rgba(255, 255, 255, 0.07);
+  --c-surface-muted: rgba(255, 255, 255, 0.07);
+  --c-border: rgba(255, 255, 255, 0.1);
+  --c-ink: #eef0ea;
+  --c-muted: #bdb2a1;
+  --c-accent: #eef0ea;
+  --c-accent-strong: #bdb2a1;
+  --c-accent-soft: rgba(189, 178, 161, 0.16);
+  --c-accent-text: #eef0ea;
+  --c-accent-on: #2a2926;
+  --c-nav-bg: rgba(42, 41, 38, 0.55);
+  --c-miss-bg: rgba(196, 86, 76, 0.16);
+  --c-miss-border: rgba(196, 86, 76, 0.35);
+  --c-miss-ink: #f1b2ac;
+  --c-warn-bg: rgba(189, 178, 161, 0.18);
+  --c-warn-border: rgba(189, 178, 161, 0.36);
+  --c-warn-ink: #e5d8c0;
+  --c-input-bg: #21201d;
+  --c-shadow: 0 1px 0 rgba(255,255,255,0.08) inset, 0 12px 36px rgba(0, 0, 0, 0.32);
+}
+
+
+/* ---------- Liquid glass system ---------- */
+
+.client-shell {
+  background:
+    radial-gradient(900px 520px at 85% -8%, rgba(189, 178, 161, 0.42), transparent 60%),
+    radial-gradient(700px 480px at -10% 30%, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(800px 600px at 60% 110%, rgba(189, 178, 161, 0.28), transparent 60%),
+    var(--c-bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+.client-shell[data-client-theme="dark"] {
+  background:
+    radial-gradient(900px 520px at 85% -8%, rgba(189, 178, 161, 0.18), transparent 60%),
+    radial-gradient(700px 480px at -10% 30%, rgba(255, 255, 255, 0.05), transparent 60%),
+    radial-gradient(800px 600px at 60% 110%, rgba(189, 178, 161, 0.1), transparent 60%),
+    var(--c-bg);
+  background-attachment: fixed;
+}
+
+/* Every client surface becomes frosted glass with a soft specular edge */
+.client-shell [class*="bg-[var(--c-surface)]"] {
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border-color: var(--c-border);
+  box-shadow: var(--c-shadow);
+}
+
+.client-shell [class*="bg-[var(--c-surface-muted)]"] {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.client-shell input,
+.client-shell textarea,
+.client-shell select {
+  font-size: 16px; /* prevents iOS zoom on focus */
+}
+
+/* Tactile press feel for anything clickable */
+.client-shell button,
+.client-shell a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease,
+    opacity 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.client-shell button:active:not(:disabled),
+.client-shell a:active {
+  transform: scale(0.97);
+}
+
+.glass-pill {
+  background: var(--c-nav-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--c-border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 18px 50px rgba(42, 41, 38, 0.16);
+}
+
+.client-shell[data-client-theme="dark"] .glass-pill {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-in {
+  animation: rise-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in {
+    animation: none;
+  }
+  .client-shell button,
+  .client-shell a {
+    transition: none;
+  }
+}
+
+/* Trainer workspace: quieter, flatter surfaces */
+@supports (backdrop-filter: blur(1px)) {
+  .trainer-glass {
+    background: rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
 }

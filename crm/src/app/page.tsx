@@ -9,5 +9,9 @@ export default function Home() {
       : "/dashboard";
     window.location.replace(target);
   }, []);
-  return <main className="grid min-h-screen place-items-center bg-[#101512] text-white">Loading…</main>;
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#2A2926] text-[#EEF0EA]">
+      Loading…
+    </main>
+  );
 }

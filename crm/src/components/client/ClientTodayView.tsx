@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
+import { feedback } from "@/lib/tactile";
 import type { WeekDaySlot } from "@/lib/client-experience";
 
 type TodayTask = {
@@ -15,24 +16,27 @@ type TodayTask = {
   tone?: "default" | "warn" | "done";
 };
 
-type UpcomingEventItem = {
-  id: string;
-  title: string;
-  timeLabel: string;
-  type: string;
+type UpcomingEventItem = { id: string; title: string; timeLabel: string; type: string };
+type GoalItem = { id: string; title: string; horizon: string; measurement: string | null };
+export type TodayNutrition = {
+  calories: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+  water: number | null;
 };
 
-type GoalItem = {
-  id: string;
-  title: string;
-  horizon: string;
-  measurement: string | null;
-};
+function greeting(hour: number) {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 export function ClientTodayView({
   firstName,
   coachName,
   todayLabel,
+  hour,
   currentWeek,
   durationWeeks,
   phaseName,
@@ -45,10 +49,12 @@ export function ClientTodayView({
   goals,
   completedThisWeek,
   scheduledThisWeek,
+  nutrition,
 }: {
   firstName: string;
   coachName: string | null;
   todayLabel: string;
+  hour: number;
   currentWeek: number;
   durationWeeks: number;
   phaseName: string | null;
@@ -61,311 +67,251 @@ export function ClientTodayView({
   goals: GoalItem[];
   completedThisWeek: number;
   scheduledThisWeek: number;
+  nutrition: TodayNutrition | null;
 }) {
-  const [dismissedMissed, setDismissedMissed] = useState(false);
-
-  const completedTasks = tasks.filter((t) => t.done).length;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const pending = tasks.filter((t) => !t.done);
   const firstMissed = missedSlots[0] || null;
-  const missedDayNames: Record<string, string> = {
-    MON: "Monday",
-    TUE: "Tuesday",
-    WED: "Wednesday",
-    THU: "Thursday",
-    FRI: "Friday",
-    SAT: "Saturday",
-    SUN: "Sunday",
-  };
+  const template = todaySlot?.template || null;
+  const status = todaySlot?.status;
+  const weekPct = scheduledThisWeek > 0 ? Math.round((completedThisWeek / scheduledThisWeek) * 100) : 0;
+
+  const startHref = template
+    ? `/workouts/${template.id}?week=${currentWeek}&mode=log`
+    : "/workouts";
+  const startLabel =
+    status === "COMPLETED" ? "View workout" : status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
 
   return (
-    <div className="space-y-5">
-      {/* Top Bar */}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-10 place-items-center rounded-xl bg-[#132018] text-sm font-black tracking-tight text-[#c9efad] shadow-sm">
-            JT
-          </span>
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--c-accent)]">
-              {todayLabel}
-            </p>
-            <p className="text-xs text-[var(--c-muted)]">
-              {coachName ? `Coach ${coachName}` : "Athlete workspace"}
-            </p>
-          </div>
+    <div className="space-y-7 pb-4">
+      <header className="rise-in flex items-center justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--c-muted)]">
+            {todayLabel}
+          </p>
+          <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight text-[var(--c-ink)]">
+            {greeting(hour)}, {firstName}
+          </h1>
         </div>
-        <div className="flex items-center gap-2">
-          <ThemeToggleButton compact />
-          <Link
-            href="/roadmap"
-            aria-label="Open phase calendar"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--c-border)] bg-[var(--c-surface)] text-[var(--c-ink)] transition hover:border-[var(--c-accent)]"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
-              <rect x="3" y="4" width="18" height="18" rx="2" />
-              <path d="M16 2v4" />
-              <path d="M8 2v4" />
-              <path d="M3 10h18" />
-            </svg>
-          </Link>
-        </div>
+        <ThemeToggleButton compact />
       </header>
 
-      {/* Greeting */}
-      <div className="pt-1">
-        <h1 className="text-3xl font-black tracking-tight text-[var(--c-ink)]">
-          Hello, {firstName}!
-        </h1>
-        {phaseName && (
-          <p className="mt-1 text-sm text-[var(--c-muted)]">
-            {phaseName} · Week {currentWeek} of {durationWeeks}
-            {scheduledThisWeek > 0 ? ` · ${completedThisWeek}/${scheduledThisWeek} workouts done` : ""}
-          </p>
-        )}
-      </div>
-
-      {/* Hero Today Card */}
-      {todaySlot?.template ? (
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16281c] via-[#1f3b28] to-[#2e5739] p-6 text-white shadow-lg">
-          <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-[#c9efad]/10 blur-2xl" />
-          <div className="relative">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black uppercase tracking-[0.16em] text-[#c9efad]">
-                Today&apos;s Training · {todaySlot.template.sessionFocus}
+      {/* Primary action */}
+      <section className="rise-in" style={{ animationDelay: "60ms" }}>
+        {template ? (
+          <>
+            <div className="mb-4 flex items-center gap-2 text-xs text-[var(--c-muted)]">
+              <span className="rounded-full bg-[var(--c-surface-muted)] px-2.5 py-1 font-semibold">
+                Week {currentWeek} of {durationWeeks}
               </span>
-              {todaySlot.status === "COMPLETED" && (
-                <span className="rounded-full bg-[#c9efad] px-2.5 py-0.5 text-[11px] font-black text-[#122017]">
-                  Completed ✓
-                </span>
-              )}
-              {todaySlot.status === "IN_PROGRESS" && (
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  In progress
-                </span>
-              )}
+              {phaseName && <span className="truncate">{phaseName}</span>}
             </div>
-
-            <h2 className="mt-2.5 text-2xl font-black tracking-tight">
-              {todaySlot.template.name}
+            <h2 className="text-[34px] font-bold leading-[1.05] tracking-tight text-[var(--c-ink)]">
+              {template.name}
             </h2>
-            <p className="mt-1 text-sm text-white/75">
-              {todaySlot.template.exercises.length} exercise{todaySlot.template.exercises.length === 1 ? "" : "s"}
-              {todaySlot.template.purpose ? ` · ${todaySlot.template.purpose}` : ""}
+            <p className="mt-2 text-sm text-[var(--c-muted)]">
+              {template.sessionFocus} · {template.exercises.length} exercise
+              {template.exercises.length === 1 ? "" : "s"}
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <Link
-                href={`/workouts/${todaySlot.template.id}?week=${currentWeek}${todaySlot.status === "IN_PROGRESS" ? "&mode=log" : ""}`}
-                className="inline-flex items-center gap-2 rounded-full bg-[#c9efad] px-5 py-2.5 text-sm font-black text-[#122017] shadow-sm transition hover:bg-[#daf6c5]"
-              >
-                {todaySlot.status === "COMPLETED"
-                  ? "View Logged Workout"
-                  : todaySlot.status === "IN_PROGRESS"
-                    ? "Resume Workout"
-                    : "Start Workout"}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="size-4">
-                  <path d="M5 12h14" />
-                  <path d="m12 5 7 7-7 7" />
+            <Link
+              href={startHref}
+              onClick={() => feedback("select")}
+              data-no-tactile
+              className="mt-6 flex h-[68px] w-full items-center justify-between rounded-[26px] bg-[var(--c-ink)] px-7 text-[var(--c-bg)] shadow-[0_18px_40px_-12px_rgba(42,41,38,0.55)]"
+            >
+              <span className="text-lg font-semibold tracking-tight">{startLabel}</span>
+              <span className="grid size-10 place-items-center rounded-full bg-[var(--c-bg)]/15">
+                <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-4">
+                  <path d="M8 5.14v14l11-7-11-7z" />
                 </svg>
-              </Link>
-              <Link
-                href="/workouts"
-                className="rounded-full border border-white/20 px-4 py-2.5 text-xs font-bold text-white/85 transition hover:bg-white/10"
-              >
-                Full week
-              </Link>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#4d5c66] via-[#5d6e78] to-[#3c4b54] p-6 text-white shadow-lg">
-          <div className="pointer-events-none absolute -right-8 -top-8 size-36 rounded-full bg-white/10 blur-2xl" />
-          <div className="relative">
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-white/75">
-              {phaseName ? "Rest Day" : "Getting Started"}
-            </p>
-            <h2 className="mt-2 text-2xl font-black tracking-tight">
-              {phaseName ? "Today's checklist: Recover" : "Your program is on the way"}
+              </span>
+            </Link>
+          </>
+        ) : (
+          <div className="py-6">
+            <h2 className="text-[34px] font-bold leading-[1.05] tracking-tight text-[var(--c-ink)]">
+              {phaseName ? "Recovery day" : "Program on the way"}
             </h2>
-            <p className="mt-1.5 text-sm text-white/80">
-              {phaseGoal || "Take time to recharge, hydrate, and prepare for your next training session."}
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--c-muted)]">
+              {phaseGoal ||
+                (phaseName
+                  ? "No session today. Hydrate, walk, and sleep well."
+                  : "Your coach is finishing your program. It will appear here.")}
             </p>
             {phaseName && (
               <Link
                 href="/workouts"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur transition hover:bg-white/25"
+                className="mt-5 inline-flex rounded-full bg-[var(--c-surface-muted)] px-5 py-3 text-sm font-semibold text-[var(--c-ink)]"
               >
-                Browse this week&apos;s workouts →
+                Browse this week
               </Link>
             )}
+          </div>
+        )}
+      </section>
+
+      {/* Week progress */}
+      {scheduledThisWeek > 0 && (
+        <section className="rise-in" style={{ animationDelay: "120ms" }}>
+          <div className="flex items-baseline justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--c-muted)]">
+              This week
+            </span>
+            <span className="num text-sm font-semibold text-[var(--c-ink)]">
+              {completedThisWeek}/{scheduledThisWeek}
+            </span>
+          </div>
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--c-surface-muted)]">
+            <div
+              className="h-full rounded-full bg-[var(--c-ink)] transition-all duration-700"
+              style={{ width: `${weekPct}%` }}
+            />
           </div>
         </section>
       )}
 
-      {/* Missed Workout Catch-Up Banner */}
-      {!dismissedMissed && firstMissed?.template && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--c-miss-border)] bg-[var(--c-miss-bg)] px-4 py-3.5 text-sm text-[var(--c-ink)]">
-          <p className="leading-snug">
-            <span aria-hidden="true" className="mr-1.5">👉</span>
-            You missed{" "}
+      {/* Fuel */}
+      {nutrition?.calories && (
+        <section className="rise-in" style={{ animationDelay: "180ms" }}>
+          <div className="rounded-3xl bg-[var(--c-surface)] p-5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--c-muted)]">
+                Today&apos;s fuel
+              </span>
+              <span className="text-xs text-[var(--c-muted)]">Daily targets</span>
+            </div>
+            <div className="mt-3 flex items-end justify-between">
+              <div>
+                <span className="num text-4xl font-bold text-[var(--c-ink)]">{nutrition.calories}</span>
+                <span className="ml-1 text-sm text-[var(--c-muted)]">kcal</span>
+              </div>
+              <div className="flex gap-4 text-right">
+                {[
+                  ["P", nutrition.protein],
+                  ["C", nutrition.carbs],
+                  ["F", nutrition.fat],
+                ].map(([label, value]) => (
+                  <div key={String(label)}>
+                    <div className="num text-lg font-semibold text-[var(--c-ink)]">{value ?? "—"}</div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--c-muted)]">
+                      {label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Needs attention (only when something is pending) */}
+      {(firstMissed?.template || pending.length > 0 || latestCoachReply) && (
+        <section className="rise-in space-y-2.5" style={{ animationDelay: "240ms" }}>
+          {latestCoachReply && (
+            <div className="rounded-3xl bg-[var(--c-surface)] p-5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--c-muted)]">
+                  From {coachName || "your coach"}
+                </span>
+                <span className="text-xs text-[var(--c-muted)]">{latestCoachReply.dateLabel}</span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--c-ink)]">{latestCoachReply.reply}</p>
+            </div>
+          )}
+
+          {firstMissed?.template && (
             <Link
               href={
                 missedSlots.length === 1
                   ? `/workouts/${firstMissed.template.id}?week=${currentWeek}`
                   : "/workouts"
               }
-              className="font-bold text-[var(--c-miss-ink)] underline underline-offset-2"
+              className="flex items-center justify-between rounded-3xl bg-[var(--c-warn-bg)] px-5 py-4 text-sm text-[var(--c-warn-ink)]"
             >
-              {missedSlots.length === 1 ? "1 workout" : `${missedSlots.length} workouts`}
-            </Link>{" "}
-            from {missedDayNames[firstMissed.threeLetterDay] || firstMissed.threeLetterDay}
-          </p>
-          <button
-            type="button"
-            onClick={() => setDismissedMissed(true)}
-            aria-label="Dismiss missed workout notice"
-            className="shrink-0 rounded-full p-1 text-[var(--c-muted)] transition hover:bg-black/5 hover:text-[var(--c-ink)]"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="size-4">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
-        </div>
-      )}
+              <span className="font-medium">
+                {missedSlots.length === 1 ? "1 missed workout" : `${missedSlots.length} missed workouts`} this
+                week
+              </span>
+              <span className="font-semibold">Catch up</span>
+            </Link>
+          )}
 
-      {/* Coach Feedback Banner (when coach has replied to latest check-in) */}
-      {latestCoachReply && (
-        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black uppercase tracking-[0.14em] text-[var(--c-accent)]">
-              Coach feedback
-            </span>
-            <span className="text-xs text-[var(--c-muted)]">{latestCoachReply.dateLabel}</span>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--c-ink)]">{latestCoachReply.reply}</p>
-        </section>
-      )}
-
-      {/* Tasks Card */}
-      <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-black text-[var(--c-ink)]">
-            Tasks ({completedTasks}/{tasks.length})
-          </h2>
-          <Link href="/check-ins" className="text-xs font-bold text-[var(--c-accent)]">
-            View all
-          </Link>
-        </div>
-
-        <div className="mt-4 divide-y divide-[var(--c-border)]">
-          {tasks.map((task) => (
-            <div key={task.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-              <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className={`grid size-9 shrink-0 place-items-center rounded-xl ${
-                    task.done
-                      ? "bg-[var(--c-accent-soft)] text-[var(--c-accent-text)]"
-                      : "bg-[var(--c-surface-muted)] text-[var(--c-muted)]"
-                  }`}
-                >
-                  {task.done ? (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="size-4">
-                      <path d="M5 13l4 4L19 7" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
-                      <path d="M9 11l3 3L22 4" />
-                      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                    </svg>
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <strong className="block truncate text-sm font-bold text-[var(--c-ink)]">
-                    {task.title}
-                  </strong>
-                  <span
-                    className={`block text-xs ${
-                      task.tone === "warn" ? "font-semibold text-[var(--c-warn-ink)]" : "text-[var(--c-muted)]"
-                    }`}
-                  >
-                    {task.subtitle}
-                  </span>
-                </div>
+          {pending.map((task) => (
+            <Link
+              key={task.id}
+              href={task.href}
+              className="flex items-center justify-between gap-3 rounded-3xl bg-[var(--c-surface)] px-5 py-4"
+            >
+              <div className="min-w-0">
+                <strong className="block truncate text-sm font-semibold text-[var(--c-ink)]">
+                  {task.title}
+                </strong>
+                <span className="block truncate text-xs text-[var(--c-muted)]">{task.subtitle}</span>
               </div>
-              <Link
-                href={task.href}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
-                  task.done
-                    ? "bg-[var(--c-surface-muted)] text-[var(--c-muted)]"
-                    : "bg-[var(--c-accent-soft)] text-[var(--c-accent-text)] hover:opacity-85"
-                }`}
-              >
+              <span className="shrink-0 rounded-full bg-[var(--c-ink)] px-4 py-2 text-xs font-semibold text-[var(--c-bg)]">
                 {task.cta}
-              </Link>
-            </div>
+              </span>
+            </Link>
           ))}
-        </div>
-      </section>
-
-      {/* Upcoming Schedule (only shown if there are upcoming events) */}
-      {upcomingEvents.length > 0 && (
-        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-black text-[var(--c-ink)]">Upcoming schedule</h2>
-            <span className="text-xs font-semibold text-[var(--c-muted)]">
-              Next {upcomingEvents.length}
-            </span>
-          </div>
-          <div className="mt-3 divide-y divide-[var(--c-border)]">
-            {upcomingEvents.map((event) => (
-              <div key={event.id} className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0">
-                <div>
-                  <strong className="block text-sm font-bold text-[var(--c-ink)]">{event.title}</strong>
-                  <span className="text-xs text-[var(--c-muted)]">{event.timeLabel}</span>
-                </div>
-                <span className="rounded-full bg-[var(--c-surface-muted)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--c-muted)]">
-                  {event.type.replaceAll("_", " ")}
-                </span>
-              </div>
-            ))}
-          </div>
         </section>
       )}
 
-      {/* Active Goals Snapshot */}
-      <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-black text-[var(--c-ink)]">Active goals</h2>
-          <Link href="/onboarding?step=goals" className="text-xs font-bold text-[var(--c-accent)]">
-            Update
-          </Link>
-        </div>
-        {goals.length > 0 ? (
-          <ul className="mt-3 space-y-2.5">
-            {goals.slice(0, 3).map((goal) => (
-              <li
-                key={goal.id}
-                className="flex items-start gap-2.5 rounded-xl bg-[var(--c-surface-muted)] px-3.5 py-2.5 text-sm"
-              >
-                <span className="mt-1 size-2 shrink-0 rounded-full bg-[var(--c-accent)]" />
-                <div className="min-w-0">
-                  <strong className="block font-bold text-[var(--c-ink)]">{goal.title}</strong>
-                  <span className="text-xs text-[var(--c-muted)]">
-                    {goal.horizon === "FIRST_28_DAYS"
-                      ? "First 28 days"
-                      : goal.horizon === "MEDIUM_TERM"
-                        ? "2–3 months"
-                        : "Long-term"}
-                    {goal.measurement ? ` · ${goal.measurement}` : ""}
-                  </span>
+      {/* Everything else lives behind one quiet control */}
+      <section className="rise-in" style={{ animationDelay: "300ms" }}>
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          className="flex w-full items-center justify-between py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--c-muted)]"
+        >
+          <span>Schedule and goals</span>
+          <span className="text-base leading-none">{moreOpen ? "–" : "+"}</span>
+        </button>
+
+        {moreOpen && (
+          <div className="mt-3 space-y-5">
+            {upcomingEvents.length > 0 && (
+              <div>
+                <p className="mb-2 text-xs font-semibold text-[var(--c-muted)]">Upcoming</p>
+                <div className="divide-y divide-[var(--c-border)]">
+                  {upcomingEvents.map((event) => (
+                    <div key={event.id} className="flex items-baseline justify-between py-3">
+                      <strong className="text-sm font-semibold text-[var(--c-ink)]">{event.title}</strong>
+                      <span className="text-xs text-[var(--c-muted)]">{event.timeLabel}</span>
+                    </div>
+                  ))}
                 </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-[var(--c-muted)]">
-            Set your 28-day and long-term goals during onboarding so they stay front and center here.
-          </p>
+              </div>
+            )}
+
+            <div>
+              <div className="mb-2 flex items-baseline justify-between">
+                <p className="text-xs font-semibold text-[var(--c-muted)]">Goals</p>
+                <Link href="/onboarding?step=goals" className="text-xs font-semibold text-[var(--c-ink)]">
+                  Edit
+                </Link>
+              </div>
+              {goals.length > 0 ? (
+                <ul className="divide-y divide-[var(--c-border)]">
+                  {goals.slice(0, 4).map((goal) => (
+                    <li key={goal.id} className="py-3">
+                      <strong className="block text-sm font-semibold text-[var(--c-ink)]">{goal.title}</strong>
+                      <span className="text-xs text-[var(--c-muted)]">
+                        {goal.horizon === "FIRST_28_DAYS"
+                          ? "First 28 days"
+                          : goal.horizon === "MEDIUM_TERM"
+                            ? "2 to 3 months"
+                            : "Long term"}
+                        {goal.measurement ? ` · ${goal.measurement}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-[var(--c-muted)]">No goals set yet.</p>
+              )}
+            </div>
+          </div>
         )}
       </section>
     </div>

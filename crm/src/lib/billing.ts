@@ -91,33 +91,33 @@ export function computeInvoiceTotals(
 export function getInvoiceStatusTone(status: string): string {
   switch (status) {
     case "PAID":
-      return "bg-[#e7f4e4] text-[#285a24]";
+      return "bg-[#2A2926] text-[#EEF0EA]";
     case "PARTIAL":
-      return "bg-[#fef3c7] text-[#92400e]";
+      return "bg-[#f2eadb] text-[#785723]";
     case "PAST_DUE":
-      return "bg-[#fee2e2] text-[#991b1b]";
+      return "bg-[#f8ecea] text-[#993932]";
     case "VOID":
-      return "bg-[#f1f3f1] text-[#6b756d]";
+      return "bg-[#e7e8e3] text-[#6B665E]";
     default:
-      return "bg-[#edf2ff] text-[#2d4a9e]";
+      return "bg-[#e9e4da] text-[#2A2926]";
   }
 }
 
 export function getSubscriptionStatusTone(status: string, cancelAtPeriodEnd?: boolean): string {
   if (status === "ACTIVE" && cancelAtPeriodEnd) {
-    return "bg-[#fef3c7] text-[#92400e]";
+    return "bg-[#f2eadb] text-[#785723]";
   }
   switch (status) {
     case "ACTIVE":
-      return "bg-[#e7f4e4] text-[#285a24]";
+      return "bg-[#2A2926] text-[#EEF0EA]";
     case "PAST_DUE":
-      return "bg-[#fee2e2] text-[#991b1b]";
+      return "bg-[#f8ecea] text-[#993932]";
     case "PAUSED":
-      return "bg-[#fef3c7] text-[#92400e]";
+      return "bg-[#f2eadb] text-[#785723]";
     case "CANCELLED":
-      return "bg-[#f1f3f1] text-[#6b756d]";
+      return "bg-[#e7e8e3] text-[#6B665E]";
     default:
-      return "bg-[#edf2ff] text-[#2d4a9e]";
+      return "bg-[#e9e4da] text-[#2A2926]";
   }
 }
 

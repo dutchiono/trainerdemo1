@@ -42,7 +42,7 @@ export function ExerciseVideoThumb({
       type="button"
       onClick={onOpen}
       aria-label={`View demo and cues for ${exercise.movement}`}
-      className={`group relative ${dims} shrink-0 overflow-hidden rounded-xl border border-[var(--c-border)] bg-gradient-to-br from-[#1b2b21] to-[#2e4937] shadow-sm transition hover:scale-[1.02]`}
+      className={`group relative ${dims} shrink-0 overflow-hidden rounded-xl border border-[var(--c-border)] bg-gradient-to-br from-[#33312D] to-[#3D3B36] shadow-sm transition hover:scale-[1.02]`}
     >
       {ytId ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -53,13 +53,13 @@ export function ExerciseVideoThumb({
         />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center p-1 text-center">
-          <span className="text-[9px] font-black uppercase tracking-widest text-[#c9efad]/60">
+          <span className="text-[9px] font-black uppercase tracking-widest text-[#EEF0EA]/60">
             {exercise.intensity || "DEMO"}
           </span>
         </div>
       )}
       <span className="absolute inset-0 grid place-items-center bg-black/20">
-        <span className="grid size-8 place-items-center rounded-full bg-white/95 text-[#132018] shadow-md transition group-hover:scale-105">
+        <span className="grid size-8 place-items-center rounded-full bg-white/95 text-[#2A2926] shadow-md transition group-hover:scale-105">
           <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-3.5">
             <path d="M8 5.14v14l11-7-11-7z" />
           </svg>
@@ -115,7 +115,7 @@ export function ExerciseVideoModal({
         </div>
 
         {/* Video Stage or Scaffold */}
-        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--c-border)] bg-[#101914]">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--c-border)] bg-[#2A2926]">
           {ytId ? (
             <iframe
               src={`https://www.youtube-nocookie.com/embed/${ytId}?rel=0`}
@@ -141,14 +141,14 @@ export function ExerciseVideoModal({
                 href={exercise.videoUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-[#c9efad] px-5 py-2.5 text-sm font-black text-[#122017]"
+                className="rounded-full bg-[#EEF0EA] px-5 py-2.5 text-sm font-black text-[#2A2926]"
               >
                 Open demo video ↗
               </a>
             </div>
           ) : (
-            <div className="flex aspect-video flex-col items-center justify-center bg-gradient-to-br from-[#16251b] to-[#243c2c] p-6 text-center text-white">
-              <span className="grid size-14 place-items-center rounded-full border border-[#c9efad]/30 bg-[#c9efad]/15 text-[#c9efad]">
+            <div className="flex aspect-video flex-col items-center justify-center bg-gradient-to-br from-[#2A2926] to-[#33312D] p-6 text-center text-white">
+              <span className="grid size-14 place-items-center rounded-full border border-[#EEF0EA]/30 bg-[#EEF0EA]/15 text-[#EEF0EA]">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-6">
                   <path d="M8 5.14v14l11-7-11-7z" />
                 </svg>

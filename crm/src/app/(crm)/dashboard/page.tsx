@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientTodayView } from "@/components/client/ClientTodayView";
+import { AlertInbox } from "@/components/AlertInbox";
 import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData, zonedDateKey } from "@/lib/client-experience";
 
@@ -123,7 +124,25 @@ export default async function DashboardPage() {
       <ClientTodayView
         firstName={client.firstName}
         coachName={client.assignedTrainer?.name || null}
-        todayLabel={`Today, ${todayLabel}`}
+        todayLabel={todayLabel}
+        hour={Number(
+          new Intl.DateTimeFormat("en-US", {
+            timeZone: organization.timezone,
+            hour: "numeric",
+            hour12: false,
+          }).format(new Date()),
+        ) % 24}
+        nutrition={
+          client.nutritionPlan?.caloriesTarget
+            ? {
+                calories: client.nutritionPlan.caloriesTarget,
+                protein: client.nutritionPlan.proteinGrams,
+                carbs: client.nutritionPlan.carbsGrams,
+                fat: client.nutritionPlan.fatGrams,
+                water: client.nutritionPlan.waterOunces,
+              }
+            : null
+        }
         currentWeek={programData?.currentWeek || 1}
         durationWeeks={programData?.durationWeeks || 1}
         phaseName={programData?.phaseName || null}
@@ -146,11 +165,16 @@ export default async function DashboardPage() {
   }
 
   const organizationId = session.user.organizationId;
-  const [clients, trainers, upcoming, invoices] = await Promise.all([
+  const [clients, trainers, upcoming, invoices, openAlerts] = await Promise.all([
     prisma.client.count({ where: { organizationId, status: "ACTIVE" } }),
     prisma.user.count({ where: { organizationId, isActive: true, role: { in: ["OWNER", "ADMIN", "TRAINER", "ASSISTANT"] } } }),
     prisma.calendarEvent.count({ where: { organizationId, startsAt: { gte: new Date() }, status: "SCHEDULED" } }),
     prisma.invoice.findMany({ where: { organizationId }, select: { status: true, totalCents: true, amountPaidCents: true } }),
+    prisma.coachAlert.findMany({
+      where: { organizationId, status: { not: "RESOLVED" } },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    }),
   ]);
   const collected = invoices.reduce((sum, invoice) => sum + invoice.amountPaidCents, 0);
   const outstanding = invoices.filter((invoice) => ["OPEN", "PARTIAL", "PAST_DUE"].includes(invoice.status)).reduce((sum, invoice) => sum + invoice.totalCents - invoice.amountPaidCents, 0);
@@ -161,5 +185,5 @@ export default async function DashboardPage() {
     { label: "Collected", value: `$${(collected / 100).toFixed(2)}`, href: "/billing?view=collected", detail: "Open collected payments" },
     { label: "Outstanding", value: `$${(outstanding / 100).toFixed(2)}`, href: "/billing?view=outstanding", detail: "Open outstanding invoices" },
   ];
-  return <><PageHeader eyebrow="OVERVIEW" title="Business dashboard" description="Clients, staff, schedule and billing in one place." /><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{cards.map((card) => <Link key={card.label} href={card.href} aria-label={`${card.label}: ${card.value}. ${card.detail}`} className="group rounded-2xl border border-[#dce4dc] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#82a56d] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47742c]"><p className="text-sm text-[#68736b]">{card.label}</p><strong className="mt-3 block text-2xl text-[#172019]">{card.value}</strong><span className="mt-3 block text-sm font-bold text-[#47742c] opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">View details</span></Link>)}</section></>;
+  return <><PageHeader eyebrow="OVERVIEW" title="Business dashboard" description="Athlete alerts, clients, schedule and billing in one place." /><AlertInbox alerts={openAlerts.map((a) => ({ id: a.id, type: a.type, severity: a.severity, title: a.title, details: a.details, reason: a.reason, bodyArea: a.bodyArea, painLevel: a.painLevel, status: a.status, trainerNote: a.trainerNote, createdAt: a.createdAt.toISOString(), clientId: a.clientId, emailed: Boolean(a.emailedAt) }))} /><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{cards.map((card) => <Link key={card.label} href={card.href} aria-label={`${card.label}: ${card.value}. ${card.detail}`} className="group rounded-2xl border border-[#D9D5CC] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#6B665E] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A2926]"><p className="text-sm text-[#6B665E]">{card.label}</p><strong className="mt-3 block text-2xl text-[#2A2926]">{card.value}</strong><span className="mt-3 block text-sm font-bold text-[#2A2926] opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">View details</span></Link>)}</section></>;
 }

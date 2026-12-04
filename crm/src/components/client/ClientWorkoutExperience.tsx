@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { feedback } from "@/lib/tactile";
+import { FlagIssueSheet } from "@/components/client/FlagIssueSheet";
 import {
   ExerciseVideoModal,
   ExerciseVideoThumb,
@@ -150,6 +152,7 @@ export function ClientWorkoutExperience({
   const [expandedHistory, setExpandedHistory] = useState<Record<string, boolean>>({});
   const [numpadTarget, setNumpadTarget] = useState<NumpadTarget | null>(null);
   const [swapExerciseId, setSwapExerciseId] = useState<string | null>(null);
+  const [flagExerciseId, setFlagExerciseId] = useState<string | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
   const [painLevel, setPainLevel] = useState<number>(savedSession?.painLevel ?? 0);
   const [sessionNotes, setSessionNotes] = useState(savedSession?.notes || "");
@@ -161,6 +164,19 @@ export function ClientWorkoutExperience({
   const [restSecondsLeft, setRestSecondsLeft] = useState(0);
   const [restTotalSeconds, setRestTotalSeconds] = useState(90);
   const [restSheetOpen, setRestSheetOpen] = useState(false);
+
+  const restWasRunning = useRef(false);
+
+  useEffect(() => {
+    if (restSecondsLeft > 0) {
+      restWasRunning.current = true;
+      return;
+    }
+    if (restWasRunning.current) {
+      restWasRunning.current = false;
+      feedback("timer");
+    }
+  }, [restSecondsLeft]);
 
   useEffect(() => {
     if (restSecondsLeft <= 0) return;
@@ -238,6 +254,7 @@ export function ClientWorkoutExperience({
       return { ...current, [exerciseId]: { ...entry, setLogs: nextSets } };
     });
     if (patch.completed === true) {
+      feedback("set");
       startRestTimer(parseRestSeconds(restHint || null));
     }
   }
@@ -337,6 +354,7 @@ export function ClientWorkoutExperience({
     }
 
     setFinishOpen(false);
+    if (status === "COMPLETED") feedback("done");
     setToast(
       status === "COMPLETED"
         ? "Workout completed and saved!"
@@ -450,7 +468,7 @@ export function ClientWorkoutExperience({
         {/* Single-Exercise Focused Card (Image 3) */}
         <article className="overflow-hidden rounded-3xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
           {/* Large 16:9 Video Preview Stage */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#16251b] via-[#1f3526] to-[#111c15]">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#2A2926] via-[#2A2926] to-[#2A2926]">
             <button
               type="button"
               onClick={() => setVideoExercise(resolvedCurrent)}
@@ -466,7 +484,7 @@ export function ClientWorkoutExperience({
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center p-5 text-center">
-                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#c9efad]/70">
+                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#EEF0EA]/70">
                     {currentExercise.intensity || template.sessionFocus}
                   </span>
                   <span className="mt-14 text-xs font-semibold text-white/60">
@@ -572,10 +590,20 @@ export function ClientWorkoutExperience({
 
             <button
               type="button"
+              onClick={() => setFlagExerciseId(currentExercise.id)}
+              title="Report pain or a problem"
+              aria-label="Report pain or a problem"
+              className="ml-auto text-xs font-bold text-[var(--c-muted)] hover:text-[var(--c-ink)]"
+            >
+              Flag
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSwapExerciseId(currentExercise.id)}
               title="Swap exercise"
               aria-label="Swap exercise"
-              className="ml-auto text-xs font-bold text-[var(--c-accent)] hover:underline"
+              className="ml-4 text-xs font-bold text-[var(--c-accent)] hover:underline"
             >
               Swap
             </button>
@@ -907,12 +935,26 @@ export function ClientWorkoutExperience({
               : ""
           }
           library={exerciseLibrary}
-          onSelect={(option) => {
+          onSelect={(option, reason) => {
             if (!swapTargetExercise) return;
             updateMeta(swapTargetExercise.id, {
               substitutedName: option.name,
               substitutedVideoUrl: option.videoUrl,
             });
+            feedback("select");
+            const pain = /pain|injur/i.test(reason);
+            void fetch("/api/alerts", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                type: pain ? "INJURY_PAIN" : "EXERCISE_SUBSTITUTED",
+                workoutTemplateId: template.id,
+                weekNumber,
+                originalMovement: swapTargetExercise.movement,
+                substitutedMovement: option.name,
+                reason,
+              }),
+            }).then(() => setToast("Coach notified of your swap."));
           }}
           onReset={() => {
             if (!swapTargetExercise) return;
@@ -922,6 +964,21 @@ export function ClientWorkoutExperience({
             });
           }}
           onClose={() => setSwapExerciseId(null)}
+        />
+
+        {/* Flag pain or a problem to the coach */}
+        <FlagIssueSheet
+          open={Boolean(flagExerciseId)}
+          movement={
+            (flagExerciseId &&
+              (drafts[flagExerciseId]?.substitutedName ||
+                template.exercises.find((e) => e.id === flagExerciseId)?.movement)) ||
+            ""
+          }
+          templateId={template.id}
+          weekNumber={weekNumber}
+          onClose={() => setFlagExerciseId(null)}
+          onSent={() => setToast("Sent to your coach.")}
         />
 
         {/* Finish Workout Sheet */}
@@ -1023,7 +1080,7 @@ export function ClientWorkoutExperience({
   return (
     <div className="space-y-5">
       {/* Bold Workout Banner Header */}
-      <section className="relative -mx-4 -mt-5 overflow-hidden bg-gradient-to-br from-[#18281e] via-[#21382a] to-[#121e17] px-5 pb-6 pt-5 text-white">
+      <section className="relative -mx-4 -mt-5 overflow-hidden bg-gradient-to-br from-[#33312D] via-[#2A2926] to-[#2A2926] px-5 pb-6 pt-5 text-white">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-1 select-none text-center text-6xl font-black uppercase tracking-[0.14em] text-white/[0.06]"
@@ -1042,13 +1099,13 @@ export function ClientWorkoutExperience({
             </svg>
           </Link>
 
-          <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-[#c9efad]">
+          <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-[#EEF0EA]">
             Week {weekNumber} of {durationWeeks} · {template.dayLabel}
           </span>
         </div>
 
         <div className="relative mt-5">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#c9efad]">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#EEF0EA]">
             {phaseName} · {template.sessionFocus}
           </p>
           <h1 className="mt-1 text-2xl font-black tracking-tight">{template.name}</h1>
@@ -1058,7 +1115,7 @@ export function ClientWorkoutExperience({
               {template.exercises.length} exercises
             </span>
             {savedSession?.status === "COMPLETED" && (
-              <span className="rounded-full bg-[#c9efad] px-3 py-1 text-[#122017]">
+              <span className="rounded-full bg-[#EEF0EA] px-3 py-1 text-[#2A2926]">
                 Completed ✓
               </span>
             )}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { BrandWordmark } from "@/components/BrandLogo";
 
 type NavItem = { href: string; label: string; exact?: boolean; icon: ReactNode };
 type NavSection = { label: string; items: NavItem[] };
@@ -140,13 +141,13 @@ const clientSections: NavSection[] = [
   },
 ];
 
-function NavigationLinks({ sections }: { sections: NavSection[] }) {
+function NavigationLinks({ sections, alertCount = 0 }: { sections: NavSection[]; alertCount?: number }) {
   const pathname = usePathname();
   return (
     <nav className="space-y-5">
       {sections.map((section) => (
         <section key={section.label}>
-          <p className="mb-1.5 px-3 text-[11px] font-black uppercase tracking-[.16em] text-white/35">
+          <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[.16em] text-[#BDB2A1]/70">
             {section.label}
           </p>
           <div className="grid gap-1">
@@ -160,12 +161,17 @@ function NavigationLinks({ sections }: { sections: NavSection[] }) {
                   href={item.href}
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
                     active
-                      ? "bg-[#c9efad] text-[#132018]"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
+                      ? "bg-[#EEF0EA] text-[#2A2926]"
+                      : "text-[#EEF0EA]/75 hover:bg-[#EEF0EA]/10 hover:text-[#EEF0EA]"
                   }`}
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                  {item.href === "/dashboard" && alertCount > 0 && (
+                    <span className="ml-auto rounded-full bg-[#BDB2A1] px-2 py-0.5 text-[10px] font-bold text-[#2A2926]">
+                      {alertCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -176,41 +182,43 @@ function NavigationLinks({ sections }: { sections: NavSection[] }) {
   );
 }
 
-export function AppNavigation({ isClient, userName, role }: { isClient: boolean; userName: string; role: string }) {
+export function AppNavigation({
+  isClient,
+  userName,
+  role,
+  alertCount = 0,
+}: {
+  isClient: boolean;
+  userName: string;
+  role: string;
+  alertCount?: number;
+}) {
   const sections = isClient ? clientSections : staffSections;
-  const brand = (
-    <div className="flex items-center gap-3">
-      <span className="grid size-10 place-items-center rounded-xl bg-[#c9efad] font-black text-[#132018]">JT</span>
-      <div>
-        <strong className="block">Trainer CRM</strong>
-        <small className="text-white/50">{isClient ? "Athlete workspace" : "Coach workspace"}</small>
-      </div>
-    </div>
-  );
+  const brand = <BrandWordmark variant="on-dark" subtitle="@delo_lifts" size={38} />;
 
   return (
     <>
-      <header className="bg-[#101914] px-4 py-3 text-white md:hidden">
+      <header className="border-b border-[#BDB2A1]/20 bg-[#2A2926] px-4 py-3 text-[#EEF0EA] md:hidden">
         <div className="flex items-center justify-between gap-4">
           {brand}
           <details className="relative">
-            <summary className="cursor-pointer list-none rounded-lg border border-white/20 px-3 py-2 font-bold">
+            <summary className="cursor-pointer list-none rounded-lg border border-[#BDB2A1]/30 px-3 py-2 text-sm font-bold text-[#EEF0EA]">
               Menu
             </summary>
-            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-white/10 bg-[#101914] p-4 shadow-2xl">
-              <NavigationLinks sections={sections} />
+            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#BDB2A1]/20 bg-[#2A2926] p-4 shadow-2xl">
+              <NavigationLinks sections={sections} alertCount={alertCount} />
             </div>
           </details>
         </div>
       </header>
-      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-white/10 bg-[#101914] px-5 py-5 text-white md:flex">
+      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-[#BDB2A1]/20 bg-[#2A2926] px-5 py-5 text-[#EEF0EA] md:flex">
         <div className="mb-7">{brand}</div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <NavigationLinks sections={sections} />
+          <NavigationLinks sections={sections} alertCount={alertCount} />
         </div>
-        <div className="border-t border-white/10 pt-4 text-sm">
-          <strong className="block truncate">{userName}</strong>
-          <span className="text-white/50">{role.toLowerCase()}</span>
+        <div className="border-t border-[#BDB2A1]/20 pt-4 text-sm">
+          <strong className="block truncate text-[#EEF0EA]">{userName}</strong>
+          <span className="text-[#BDB2A1]">{role.toLowerCase()}</span>
         </div>
       </aside>
     </>

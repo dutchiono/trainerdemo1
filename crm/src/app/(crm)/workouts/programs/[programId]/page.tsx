@@ -42,13 +42,13 @@ export default async function EditWorkoutProgramPage({ params }: { params: Promi
   };
 
   return <>
-    <div className="mb-5"><Link href="/workouts" className="text-sm font-bold text-[#47742c] underline">Workout programs</Link></div>
+    <div className="mb-5"><Link href="/workouts" className="text-sm font-bold text-[#2A2926] underline">Workout programs</Link></div>
     <PageHeader eyebrow="PROGRAM DETAIL" title={program.name} description={`${program.durationWeeks || 1} weeks · ${revision.templates.length} workout templates`} />
-    <section className="mb-6 grid overflow-hidden rounded-2xl border border-[#dce4dc] bg-white md:grid-cols-2">
-      <div className="border-b border-[#dce4dc] p-5 md:border-b-0 md:border-r"><p className="text-xs font-black tracking-widest text-[#5b8c3a]">PHASE OVERVIEW</p><p className="mt-2">{revision.phaseOverview || "Not set"}</p></div>
-      <div className="p-5"><p className="text-xs font-black tracking-widest text-[#5b8c3a]">PHASE GOAL</p><p className="mt-2">{revision.phaseGoal || "Not set"}</p></div>
+    <section className="mb-6 grid overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white md:grid-cols-2">
+      <div className="border-b border-[#D9D5CC] p-5 md:border-b-0 md:border-r"><p className="text-xs font-black tracking-widest text-[#2A2926]">PHASE OVERVIEW</p><p className="mt-2">{revision.phaseOverview || "Not set"}</p></div>
+      <div className="p-5"><p className="text-xs font-black tracking-widest text-[#2A2926]">PHASE GOAL</p><p className="mt-2">{revision.phaseGoal || "Not set"}</p></div>
     </section>
-    <div className="mb-6 flex justify-end"><Link href="/training-library" className="rounded-lg border border-[#91a494] bg-white px-3 py-2 text-sm font-black">Manage training library</Link></div>
+    <div className="mb-6 flex justify-end"><Link href="/training-library" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-black">Manage training library</Link></div>
     <WorkoutProgramEditor
       programId={program.id}
       initial={initial}

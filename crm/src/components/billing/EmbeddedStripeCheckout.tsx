@@ -24,20 +24,19 @@ export function EmbeddedStripeCheckout({
   paymentState,
   modeLabel,
 }: Props) {
-  const [stage, setStage] = useState<"idle" | "loading" | "embedded" | "confirming" | "confirmed" | "cancelled">(
-    () => {
-      if (sessionId) return "confirming";
-      if (paymentState === "cancelled") return "cancelled";
-      if (paymentState === "success") return "confirming";
-      return "idle";
-    },
-  );
+  const [stage, setStage] = useState<
+    "idle" | "loading" | "embedded" | "confirming" | "confirmed" | "cancelled"
+  >(() => {
+    if (sessionId) return "confirming";
+    if (paymentState === "cancelled") return "cancelled";
+    if (paymentState === "success") return "confirming";
+    return "idle";
+  });
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const mountRef = useRef<HTMLDivElement | null>(null);
   const checkoutInstanceRef = useRef<StripeEmbeddedCheckout | null>(null);
 
-  // Poll status endpoint when returning from Stripe checkout
   useEffect(() => {
     if (stage !== "confirming") return;
     let active = true;
@@ -64,7 +63,7 @@ export function EmbeddedStripeCheckout({
           setStatusMessage(
             data.status === "PAID" || data.status === "ACTIVE"
               ? "Payment confirmed and recorded on your account."
-              : "Payment received by Stripe — your account is updating now.",
+              : "Payment received by Stripe. Your account is updating now.",
           );
           return;
         }
@@ -73,14 +72,12 @@ export function EmbeddedStripeCheckout({
           setTimeout(() => void checkStatus(), 1500);
         } else if (active) {
           setStage("confirmed");
-          setStatusMessage(
-            "Payment submitted — your receipt and updated status will appear shortly.",
-          );
+          setStatusMessage("Payment submitted. Your receipt and updated status will appear shortly.");
         }
       } catch {
         if (active) {
           setStage("confirmed");
-          setStatusMessage("Payment submitted — please check back in a moment for confirmation.");
+          setStatusMessage("Payment submitted. Refresh shortly to view your updated receipt.");
         }
       }
     }
@@ -91,7 +88,6 @@ export function EmbeddedStripeCheckout({
     };
   }, [stage, sessionId, statusEndpoint]);
 
-  // Clean up embedded checkout on unmount
   useEffect(() => {
     return () => {
       if (checkoutInstanceRef.current) {
@@ -114,7 +110,7 @@ export function EmbeddedStripeCheckout({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to start secure checkout");
+        setError(data.error || "Unable to start secure checkout.");
         setStage("idle");
         return;
       }
@@ -123,12 +119,11 @@ export function EmbeddedStripeCheckout({
         setStage("embedded");
         const stripe = await loadStripe(publishableKey);
         if (!stripe) {
-          setError("Could not load Stripe.js. Please refresh and try again.");
+          setError("Could not load Stripe.js. Refresh and try again.");
           setStage("idle");
           return;
         }
 
-        // Wait a frame so mountRef is mounted
         await new Promise((resolve) => requestAnimationFrame(resolve));
         if (!mountRef.current) return;
 
@@ -153,17 +148,17 @@ export function EmbeddedStripeCheckout({
       setError("Checkout session did not return a payment form.");
       setStage("idle");
     } catch {
-      setError("Network error starting checkout. Please try again.");
+      setError("Network error starting checkout. Try again.");
       setStage("idle");
     }
   }
 
   if (stage === "confirming") {
     return (
-      <div className="rounded-2xl border border-[#c9efad]/30 bg-[#c9efad]/10 p-5 text-sm text-[#e7f7dc]">
-        <p className="font-bold">Confirming your payment…</p>
-        <p className="mt-1 text-white/70">
-          Please keep this tab open for a moment while Stripe verifies the transaction.
+      <div className="rounded-2xl border border-[#BDB2A1]/30 bg-[#2A2926]/80 p-5 text-sm text-[#EEF0EA]">
+        <p className="font-bold">Confirming payment…</p>
+        <p className="mt-1 text-[#BDB2A1]">
+          Keep this tab open briefly while Stripe verifies the transaction.
         </p>
       </div>
     );
@@ -171,13 +166,13 @@ export function EmbeddedStripeCheckout({
 
   if (stage === "confirmed") {
     return (
-      <div className="rounded-2xl border border-[#72c45a]/40 bg-[#1f3b22] p-5 text-sm text-[#d9f7cf]">
-        <p className="text-base font-black">Payment received</p>
-        <p className="mt-1 text-[#c6e8bc]">{statusMessage}</p>
+      <div className="rounded-2xl border border-[#BDB2A1]/40 bg-[#2A2926] p-5 text-sm text-[#EEF0EA]">
+        <p className="text-base font-bold">Payment recorded</p>
+        <p className="mt-1 text-[#BDB2A1]">{statusMessage}</p>
         <button
           type="button"
           onClick={() => window.location.replace(window.location.pathname)}
-          className="mt-4 rounded-xl border border-[#c9efad]/30 px-3.5 py-2 text-xs font-bold text-[#e7f7dc] hover:bg-white/5"
+          className="mt-4 rounded-full border border-[#BDB2A1]/40 px-4 py-2 text-xs font-bold text-[#EEF0EA] hover:bg-[#EEF0EA]/10"
         >
           Refresh receipt
         </button>
@@ -187,11 +182,11 @@ export function EmbeddedStripeCheckout({
 
   if (!stripeConfigured) {
     return (
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/75">
-        <p className="font-bold text-white">Online card payment setup in progress</p>
-        <p className="mt-1">
-          Stripe isn&apos;t connected yet. Please reach out to your coach to complete payment or check
-          back once online checkout is enabled.
+      <div className="rounded-2xl border border-[#BDB2A1]/25 bg-[#2A2926]/70 p-5 text-sm text-[#EEF0EA]/80">
+        <p className="font-bold text-[#EEF0EA]">Online card checkout pending setup</p>
+        <p className="mt-1 text-[#BDB2A1]">
+          Stripe is not connected yet. Contact your coach directly for payment instructions or check
+          back once online checkout is active.
         </p>
       </div>
     );
@@ -200,15 +195,15 @@ export function EmbeddedStripeCheckout({
   return (
     <div className="space-y-4">
       {stage === "cancelled" && (
-        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-sm text-amber-100">
-          Checkout was cancelled — no charge was made. You can try again below anytime.
+        <div className="rounded-xl border border-[#BDB2A1]/35 bg-[#BDB2A1]/10 p-3.5 text-sm text-[#EEF0EA]">
+          Checkout was cancelled. No charge was made.
         </div>
       )}
 
       {stage === "embedded" ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-white/60">
-            <span>Secure embedded checkout powered by Stripe</span>
+          <div className="flex items-center justify-between text-xs text-[#BDB2A1]">
+            <span>Embedded checkout · Stripe</span>
             <button
               type="button"
               onClick={() => {
@@ -216,7 +211,7 @@ export function EmbeddedStripeCheckout({
                 checkoutInstanceRef.current = null;
                 setStage("idle");
               }}
-              className="underline hover:text-white"
+              className="underline hover:text-[#EEF0EA]"
             >
               Close form
             </button>
@@ -231,22 +226,22 @@ export function EmbeddedStripeCheckout({
           type="button"
           onClick={() => void startCheckout()}
           disabled={stage === "loading"}
-          className="w-full rounded-2xl bg-[#c9efad] px-5 py-4 text-base font-black text-[#111712] transition hover:bg-[#d8f5c2] disabled:opacity-60"
+          className="w-full rounded-full bg-[#EEF0EA] px-5 py-4 text-base font-bold text-[#2A2926] transition hover:bg-[#e1e4dc] disabled:opacity-60"
         >
-          {stage === "loading" ? "Opening secure Stripe checkout…" : ctaLabel}
+          {stage === "loading" ? "Opening Stripe checkout…" : ctaLabel}
         </button>
       )}
 
       {error && (
-        <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+        <p className="rounded-xl border border-[#e5a29c]/35 bg-[#993932]/25 px-4 py-3 text-sm text-[#f7cbc7]">
           {error}
         </p>
       )}
 
-      <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
+      <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#BDB2A1]">
         <span>256-bit TLS encrypted · Card details go directly to Stripe</span>
         {modeLabel && (
-          <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/65">
+          <span className="rounded-full border border-[#BDB2A1]/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#EEF0EA]/80">
             {modeLabel}
           </span>
         )}

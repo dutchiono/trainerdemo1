@@ -204,6 +204,7 @@ export async function getClientWorkspaceData(args: {
     },
     include: {
       assignedTrainer: { select: { name: true, email: true } },
+      nutritionPlan: true,
       onboardingAgreement: { select: { acknowledgedAt: true, acknowledgedName: true } },
       athleteGoals: { where: { status: "ACTIVE" }, orderBy: [{ horizon: "asc" }, { sortOrder: "asc" }] },
       checkIns: {

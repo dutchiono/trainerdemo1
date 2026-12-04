@@ -1,0 +1,412 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { computeYearlyPricing, formatCurrency } from "@/lib/billing";
+import {
+  resolveOnboardingProgramServices,
+  type OnboardingBillingConfig,
+} from "@/data/onboarding-template";
+import { EmbeddedStripeCheckout } from "@/components/billing/EmbeddedStripeCheckout";
+
+export type OnboardingServiceOption = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  yearlyPriceCents: number | null;
+  yearlyDiscountPercent: number | null;
+  recurring: boolean;
+};
+
+export type OnboardingBillingContext = {
+  assignedProgram: { id: string; name: string } | null;
+  activeSubscriptions: Array<{
+    id: string;
+    planName: string;
+    interval: string;
+    amountCents: number;
+    currentPeriodEnd: string | null;
+  }>;
+  pendingSubscriptions: Array<{
+    id: string;
+    planName: string;
+    interval: string;
+    amountCents: number;
+    baseAmountCents: number;
+    discountPercent: number | null;
+    discountLabel: string | null;
+    publicToken: string;
+  }>;
+  openInvoices: Array<{
+    id: string;
+    number: string;
+    totalCents: number;
+    balanceCents: number;
+    discountCents: number;
+    discountLabel: string | null;
+    publicToken: string;
+    summary: string;
+  }>;
+};
+
+type ActiveCheckoutTarget = {
+  kind: "subscription" | "invoice";
+  planName: string;
+  amountCents: number;
+  interval?: string;
+  checkoutEndpoint: string;
+  statusEndpoint: string;
+};
+
+export function OnboardingBillingStep({
+  clientId,
+  clientName,
+  config,
+  services,
+  billingContext,
+  stripeConfigured,
+  stripePublishableKey,
+  stripeMode,
+}: {
+  clientId: string;
+  clientName: string;
+  config: OnboardingBillingConfig;
+  services: OnboardingServiceOption[];
+  billingContext: OnboardingBillingContext | null;
+  stripeConfigured: boolean;
+  stripePublishableKey: string | null;
+  stripeMode: "live" | "test" | "none";
+}) {
+  const [interval, setInterval] = useState<"month" | "year">("month");
+  const [selectedServiceId, setSelectedServiceId] = useState<string>("");
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+  const [activeTarget, setActiveTarget] = useState<ActiveCheckoutTarget | null>(null);
+
+  const resolved = useMemo(
+    () => resolveOnboardingProgramServices(config, billingContext?.assignedProgram?.id),
+    [config, billingContext?.assignedProgram?.id],
+  );
+
+  const offeredServices = useMemo(() => {
+    if (resolved.skip) return [];
+    if (!resolved.serviceIds) return services;
+    const allowed = new Set(resolved.serviceIds);
+    return services.filter((s) => allowed.has(s.id));
+  }, [resolved, services]);
+
+  const hasRecurringOption = offeredServices.some((s) => s.recurring);
+  const maxYearlyDiscountPct = offeredServices.reduce((best, s) => {
+    if (!s.recurring) return best;
+    const y = computeYearlyPricing(s.priceCents, s.yearlyPriceCents, s.yearlyDiscountPercent);
+    return Math.max(best, y.discountPercent);
+  }, 0);
+
+  const pendingSub = billingContext?.pendingSubscriptions[0] || null;
+  const openInvoice = billingContext?.openInvoices[0] || null;
+  const activeSub = billingContext?.activeSubscriptions[0] || null;
+
+  const effectiveSelectedId =
+    selectedServiceId && offeredServices.some((s) => s.id === selectedServiceId)
+      ? selectedServiceId
+      : offeredServices[0]?.id || "";
+
+  async function startSelectedPlan() {
+    if (!effectiveSelectedId) return;
+    setError("");
+    setStarting(true);
+    try {
+      const res = await fetch("/api/onboarding/billing/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          serviceId: effectiveSelectedId,
+          interval,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not prepare checkout");
+        setStarting(false);
+        return;
+      }
+      setActiveTarget({
+        kind: data.kind,
+        planName: data.planName,
+        amountCents: data.amountCents,
+        interval: data.interval,
+        checkoutEndpoint: data.checkoutEndpoint,
+        statusEndpoint: data.statusEndpoint,
+      });
+    } catch {
+      setError("Network error preparing checkout. Please try again.");
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  // Case 1: Already active subscription and no open invoices
+  if (activeSub && !openInvoice && !pendingSub) {
+    return (
+      <div className="space-y-4">
+        <header>
+          <p className="text-sm font-black uppercase tracking-[0.18em] text-[#6B665E]">
+            Plan &amp; Billing
+          </p>
+          <h1 className="mt-2 text-3xl font-black md:text-4xl">Your plan is active.</h1>
+        </header>
+        <section className="rounded-2xl border border-[#BDB2A1] bg-[#EAE6DD] p-6 text-[#2A2926]">
+          <p className="text-lg font-black">{activeSub.planName}</p>
+          <p className="mt-1 text-sm">
+            {formatCurrency(activeSub.amountCents)}/{activeSub.interval === "year" ? "year" : "month"}
+            {activeSub.currentPeriodEnd
+              ? ` · Next renewal ${new Date(activeSub.currentPeriodEnd).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}`
+              : ""}
+          </p>
+          <p className="mt-2 text-xs text-[#2A2926]">
+            You&apos;re all set — you can manage your payment method anytime from your Profile page.
+          </p>
+        </section>
+      </div>
+    );
+  }
+
+  // Case 2: Pre-assigned pending subscription or open invoice (when mode !== "select_plan")
+  const assignedCheckout: ActiveCheckoutTarget | null =
+    config.mode !== "select_plan"
+      ? pendingSub
+        ? {
+            kind: "subscription",
+            planName: pendingSub.planName,
+            amountCents: pendingSub.amountCents,
+            interval: pendingSub.interval,
+            checkoutEndpoint: `/api/pay/sub/${pendingSub.publicToken}/checkout`,
+            statusEndpoint: `/api/pay/sub/${pendingSub.publicToken}/status`,
+          }
+        : openInvoice
+          ? {
+              kind: "invoice",
+              planName: `${openInvoice.number} — ${openInvoice.summary}`,
+              amountCents: openInvoice.balanceCents,
+              checkoutEndpoint: `/api/pay/${openInvoice.publicToken}/checkout`,
+              statusEndpoint: `/api/pay/${openInvoice.publicToken}/status`,
+            }
+          : null
+      : null;
+
+  const checkoutToShow = activeTarget || assignedCheckout;
+
+  return (
+    <div className="space-y-5">
+      <header>
+        <p className="text-sm font-black uppercase tracking-[0.18em] text-[#6B665E]">
+          Plan &amp; Payment
+        </p>
+        <h1 className="mt-2 text-3xl font-black md:text-4xl">{config.heading}</h1>
+        <p className="mt-2 max-w-3xl opacity-75">{config.description}</p>
+        {billingContext?.assignedProgram && (
+          <p className="mt-2 inline-block rounded-full bg-[#EAE6DD] px-3 py-1 text-xs font-bold text-[#2A2926]">
+            Program: {billingContext.assignedProgram.name}
+          </p>
+        )}
+      </header>
+
+      {checkoutToShow ? (
+        <section className="rounded-3xl border border-white/10 bg-[#2A2926] p-6 text-white shadow-xl">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#EEF0EA]">
+                {checkoutToShow.kind === "subscription" ? "Recurring Coaching Plan" : "Invoice"}
+              </p>
+              <h2 className="mt-1 text-2xl font-black">{checkoutToShow.planName}</h2>
+              <p className="mt-0.5 text-sm text-white/65">For {clientName}</p>
+            </div>
+            <div className="text-right">
+              <strong className="text-2xl font-black">
+                {formatCurrency(checkoutToShow.amountCents)}
+              </strong>
+              {checkoutToShow.interval && (
+                <span className="ml-1 text-sm text-white/65">
+                  /{checkoutToShow.interval === "year" ? "yr" : "mo"}
+                </span>
+              )}
+              {activeTarget && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTarget(null)}
+                  className="mt-1 block text-xs text-[#EEF0EA] underline"
+                >
+                  Change plan
+                </button>
+              )}
+            </div>
+          </div>
+
+          <EmbeddedStripeCheckout
+            checkoutEndpoint={checkoutToShow.checkoutEndpoint}
+            statusEndpoint={checkoutToShow.statusEndpoint}
+            ctaLabel={
+              checkoutToShow.kind === "subscription"
+                ? `Start plan — ${formatCurrency(checkoutToShow.amountCents)}/${
+                    checkoutToShow.interval === "year" ? "yr" : "mo"
+                  }`
+                : `Pay ${formatCurrency(checkoutToShow.amountCents)} securely`
+            }
+            stripeConfigured={stripeConfigured}
+            publishableKey={stripePublishableKey}
+            modeLabel={
+              stripeMode === "test"
+                ? "Stripe Test Mode"
+                : stripePublishableKey
+                  ? "Embedded Checkout"
+                  : undefined
+            }
+          />
+        </section>
+      ) : config.mode === "assigned_only" ? (
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-6 text-[#2A2926]">
+          <h2 className="text-lg font-black">No invoice or plan assigned yet</h2>
+          <p className="mt-1 text-sm text-[#6B665E]">
+            Your coach will send your customized billing plan once onboarding is reviewed. You can
+            finish submitting your onboarding now.
+          </p>
+        </section>
+      ) : offeredServices.length === 0 ? (
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-6 text-[#2A2926]">
+          <h2 className="text-lg font-black">No plans configured for this program</h2>
+          <p className="mt-1 text-sm text-[#6B665E]">
+            Your coach hasn&apos;t attached selectable plans yet. You can complete onboarding now and
+            handle billing directly with your coach.
+          </p>
+        </section>
+      ) : (
+        <div className="space-y-4">
+          {hasRecurringOption && config.allowYearlyToggle && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9D5CC] bg-white p-4">
+              <span className="text-sm font-bold text-[#2A2926]">Billing cycle</span>
+              <div className="flex gap-1 rounded-xl bg-[#ECECE6] p-1">
+                <button
+                  type="button"
+                  onClick={() => setInterval("month")}
+                  className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+                    interval === "month"
+                      ? "bg-[#2A2926] text-white"
+                      : "text-[#524E48] hover:text-[#2A2926]"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInterval("year")}
+                  className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+                    interval === "year"
+                      ? "bg-[#2A2926] text-white"
+                      : "text-[#524E48] hover:text-[#2A2926]"
+                  }`}
+                >
+                  <span>Yearly</span>
+                  {maxYearlyDiscountPct > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                        interval === "year"
+                          ? "bg-[#EEF0EA] text-[#2A2926]"
+                          : "bg-[#E6E2D8] text-[#2A2926]"
+                      }`}
+                    >
+                      Save up to {maxYearlyDiscountPct}%
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {offeredServices.map((svc) => {
+              const selected = effectiveSelectedId === svc.id;
+              const yearly = svc.recurring
+                ? computeYearlyPricing(
+                    svc.priceCents,
+                    svc.yearlyPriceCents,
+                    svc.yearlyDiscountPercent,
+                  )
+                : null;
+              const showYearly = svc.recurring && config.allowYearlyToggle && interval === "year" && yearly;
+              const displayCents = showYearly ? yearly.yearlyCents : svc.priceCents;
+
+              return (
+                <button
+                  key={svc.id}
+                  type="button"
+                  onClick={() => setSelectedServiceId(svc.id)}
+                  className={`flex flex-col justify-between rounded-2xl border p-5 text-left transition ${
+                    selected
+                      ? "border-[#2A2926] bg-[#F4F3EF] ring-2 ring-[#2A2926]/30"
+                      : "border-[#D9D5CC] bg-white hover:border-[#BDB2A1]"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-[#EAE6DD] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#2A2926]">
+                        {svc.recurring ? (showYearly ? "Yearly Plan" : "Monthly Plan") : "One-time"}
+                      </span>
+                      {showYearly && yearly.discountPercent > 0 && (
+                        <span className="rounded-full bg-[#2A2926] px-2.5 py-0.5 text-[11px] font-black text-[#EEF0EA]">
+                          Save {yearly.discountPercent}%
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-3 text-lg font-black text-[#2A2926]">{svc.name}</h3>
+                    {svc.description && (
+                      <p className="mt-1 text-sm text-[#6B665E]">{svc.description}</p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 border-t border-[#DFDCD4] pt-3">
+                    <strong className="text-2xl font-black text-[#2A2926]">
+                      {formatCurrency(displayCents)}
+                    </strong>
+                    {svc.recurring && (
+                      <span className="ml-1 text-sm text-[#6B665E]">
+                        /{showYearly ? "year" : "month"}
+                      </span>
+                    )}
+                    {showYearly && (
+                      <p className="mt-0.5 text-xs text-[#2A2926]">
+                        {formatCurrency(yearly.effectiveMonthlyCents)}/mo billed annually
+                        {yearly.savingsCents > 0
+                          ? ` · Save ${formatCurrency(yearly.savingsCents)}`
+                          : ""}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {error && (
+            <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={!effectiveSelectedId || starting}
+              onClick={() => void startSelectedPlan()}
+              className="rounded-xl bg-[#2A2926] px-6 py-3 text-sm font-black text-white transition hover:bg-[#3B3935] disabled:opacity-50"
+            >
+              {starting ? "Preparing secure checkout…" : "Continue to payment"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

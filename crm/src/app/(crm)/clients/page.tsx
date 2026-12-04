@@ -44,30 +44,30 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return <>
     <PageHeader eyebrow="COACHING" title={activeRoster ? "Active client roster" : selectedStatus ? `${selectedStatus.toLowerCase()} clients` : "Clients"} description={activeRoster ? "The client summary behind the Active Clients dashboard KPI." : "Open a client to manage their program, schedule, check-ins, and billing."} />
     <div className="mb-5 flex flex-wrap gap-2">
-      <Link href="/clients" className={`rounded-lg border px-3 py-2 text-sm font-bold ${!selectedStatus ? "border-[#172019] bg-[#172019] text-white" : "border-[#b8c5b9] bg-white"}`}>All</Link>
-      {(["ACTIVE", "LEAD", "PAUSED", "INACTIVE"] as const).map((item) => <Link key={item} href={`/clients?status=${item}`} className={`rounded-lg border px-3 py-2 text-sm font-bold ${selectedStatus === item ? "border-[#172019] bg-[#172019] text-white" : "border-[#b8c5b9] bg-white"}`}>{item[0]}{item.slice(1).toLowerCase()}</Link>)}
+      <Link href="/clients" className={`rounded-lg border px-3 py-2 text-sm font-bold ${!selectedStatus ? "border-[#2A2926] bg-[#2A2926] text-white" : "border-[#BDB2A1] bg-white"}`}>All</Link>
+      {(["ACTIVE", "LEAD", "PAUSED", "INACTIVE"] as const).map((item) => <Link key={item} href={`/clients?status=${item}`} className={`rounded-lg border px-3 py-2 text-sm font-bold ${selectedStatus === item ? "border-[#2A2926] bg-[#2A2926] text-white" : "border-[#BDB2A1] bg-white"}`}>{item[0]}{item.slice(1).toLowerCase()}</Link>)}
     </div>
     {!selectedStatus && <ClientForm />}
-    <div className="overflow-x-auto rounded-2xl border border-[#dce4dc] bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white">
       <table className="w-full min-w-[1180px] text-left text-sm">
-        <thead className="border-b border-[#dce4dc] bg-[#f7f9f7] text-xs uppercase tracking-wide text-[#69736b]"><tr><th className="p-4">Client</th><th>Coach</th><th>Coaching package</th><th>Current workout</th><th>Nutrition</th><th>Billing</th><th>Check-ins</th></tr></thead>
+        <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase tracking-wide text-[#6B665E]"><tr><th className="p-4">Client</th><th>Coach</th><th>Coaching package</th><th>Current workout</th><th>Nutrition</th><th>Billing</th><th>Check-ins</th></tr></thead>
         <tbody>{clients.map((client) => {
           const assignment = client.programAssignments[0];
           const invoice = client.subscriptions[0]?.invoice || client.invoices[0];
           const packageName = invoice?.lineItems.map((item) => item.description).join(", ") || "Not assigned";
           const nutrition = assignment?.program.routines.flatMap((routine) => routine.items) || [];
-          return <tr key={client.id} className="border-b border-[#edf1ed] align-top last:border-0 hover:bg-[#f7faf7]">
-            <td className="p-4"><Link href={`/clients/${client.id}`} className="font-black text-[#31551f] underline decoration-[#b8d5a4] underline-offset-4">{client.firstName} {client.lastName}</Link><small className="mt-1 block text-[#748078]">{client.email || client.phone || "No contact supplied"}</small><span className="mt-2 inline-block rounded-full bg-[#edf3ed] px-2 py-1 text-xs font-bold">{client.status}</span></td>
+          return <tr key={client.id} className="border-b border-[#E7E4DC] align-top last:border-0 hover:bg-[#F6F6F2]">
+            <td className="p-4"><Link href={`/clients/${client.id}`} className="font-black text-[#2A2926] underline decoration-[#BDB2A1] underline-offset-4">{client.firstName} {client.lastName}</Link><small className="mt-1 block text-[#6B665E]">{client.email || client.phone || "No contact supplied"}</small><span className="mt-2 inline-block rounded-full bg-[#E7E4DC] px-2 py-1 text-xs font-bold">{client.status}</span></td>
             <td className="py-4 pr-4 font-semibold">{client.assignedTrainer?.name || "Unassigned"}</td>
-            <td className="py-4 pr-4"><strong className="block">{packageName}</strong>{client.subscriptions[0] && <small className="text-[#68736b]">${(client.subscriptions[0].amountCents / 100).toFixed(2)} / {client.subscriptions[0].interval}</small>}</td>
-            <td className="py-4 pr-4">{assignment ? <><Link href={`/workouts/programs/${assignment.program.id}`} className="font-bold text-[#31551f] underline">{assignment.program.name}</Link><small className="mt-1 block text-[#68736b]">{assignment.program.workoutRevisions[0]?.phaseName || "Active program"}</small></> : "Not assigned"}</td>
-            <td className="py-4 pr-4">{nutrition.length ? <ul className="space-y-1">{nutrition.map((item, index) => <li key={`${item.title}-${index}`}><strong>{item.title}</strong>{item.target && <small className="block text-[#68736b]">{item.target}</small>}</li>)}</ul> : <span className="text-[#68736b]">Not recorded</span>}</td>
-            <td className="py-4 pr-4">{invoice ? <><strong className="block">{invoice.status}</strong><small className="text-[#68736b]">${(invoice.totalCents / 100).toFixed(2)} total · ${(invoice.amountPaidCents / 100).toFixed(2)} paid</small></> : <span className="text-[#68736b]">No invoices</span>}</td>
+            <td className="py-4 pr-4"><strong className="block">{packageName}</strong>{client.subscriptions[0] && <small className="text-[#6B665E]">${(client.subscriptions[0].amountCents / 100).toFixed(2)} / {client.subscriptions[0].interval}</small>}</td>
+            <td className="py-4 pr-4">{assignment ? <><Link href={`/workouts/programs/${assignment.program.id}`} className="font-bold text-[#2A2926] underline">{assignment.program.name}</Link><small className="mt-1 block text-[#6B665E]">{assignment.program.workoutRevisions[0]?.phaseName || "Active program"}</small></> : "Not assigned"}</td>
+            <td className="py-4 pr-4">{nutrition.length ? <ul className="space-y-1">{nutrition.map((item, index) => <li key={`${item.title}-${index}`}><strong>{item.title}</strong>{item.target && <small className="block text-[#6B665E]">{item.target}</small>}</li>)}</ul> : <span className="text-[#6B665E]">Not recorded</span>}</td>
+            <td className="py-4 pr-4">{invoice ? <><strong className="block">{invoice.status}</strong><small className="text-[#6B665E]">${(invoice.totalCents / 100).toFixed(2)} total · ${(invoice.amountPaidCents / 100).toFixed(2)} paid</small></> : <span className="text-[#6B665E]">No invoices</span>}</td>
             <td className="py-4 pr-4"><strong>{client._count.checkIns}</strong></td>
           </tr>;
         })}</tbody>
       </table>
-      {!clients.length && <p className="p-6 text-sm text-[#6b756d]">No clients match this roster.</p>}
+      {!clients.length && <p className="p-6 text-sm text-[#6B665E]">No clients match this roster.</p>}
     </div>
   </>;
 }

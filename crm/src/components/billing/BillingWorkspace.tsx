@@ -203,21 +203,21 @@ export function BillingWorkspace({
 
   const stripeBadge =
     stripeStatus.mode === "live" && stripeStatus.embeddedReady && stripeStatus.webhookConfigured
-      ? { label: "Stripe Live · Embedded", tone: "bg-[#e7f4e4] text-[#235220] border-[#c4e3be]" }
+      ? { label: "Stripe Live · Embedded", tone: "bg-[#EAE6DD] text-[#2A2926] border-[#BDB2A1]" }
       : stripeStatus.mode === "test"
-        ? { label: "Stripe Test Mode", tone: "bg-[#fef3c7] text-[#92400e] border-[#f6d98a]" }
-        : { label: "Stripe Setup Pending", tone: "bg-[#f3f5f3] text-[#4a554c] border-[#d4ddd5]" };
+        ? { label: "Stripe Test Mode", tone: "bg-[#F3ECE0] text-[#785723] border-[#D8C8A9]" }
+        : { label: "Stripe Setup Pending", tone: "bg-[#EFEFE9] text-[#423F3A] border-[#D2CDC2]" };
 
   return (
     <div className="space-y-6">
       {/* Header row with primary actions + Stripe status */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1.5 text-xs font-black uppercase tracking-[.18em] text-[#5b8c3a]">
+          <p className="mb-1.5 text-xs font-black uppercase tracking-[.18em] text-[#6B665E]">
             MONEY
           </p>
-          <h1 className="text-3xl font-black tracking-tight text-[#172019]">Billing</h1>
-          <p className="mt-1.5 text-sm text-[#667068]">
+          <h1 className="text-3xl font-black tracking-tight text-[#2A2926]">Billing</h1>
+          <p className="mt-1.5 text-sm text-[#6B665E]">
             Manage coaching plans, yearly discounts, recurring subscriptions, and one-time invoices.
           </p>
         </div>
@@ -233,14 +233,14 @@ export function BillingWorkspace({
           <button
             type="button"
             onClick={() => setShowNewSubscription(true)}
-            className="rounded-xl border border-[#ccd6cd] bg-white px-4 py-2.5 text-sm font-bold text-[#172019] transition hover:bg-[#f6f9f6]"
+            className="rounded-xl border border-[#C7C0B3] bg-white px-4 py-2.5 text-sm font-bold text-[#2A2926] transition hover:bg-[#F6F6F2]"
           >
             + New Subscription
           </button>
           <button
             type="button"
             onClick={() => setShowNewInvoice(true)}
-            className="rounded-xl bg-[#172019] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#243227]"
+            className="rounded-xl bg-[#2A2926] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#3B3935]"
           >
             + New Invoice
           </button>
@@ -249,38 +249,38 @@ export function BillingWorkspace({
 
       {/* KPI Strip */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-2xl border border-[#dce4dc] bg-white p-5">
-          <small className="text-xs font-bold uppercase tracking-wider text-[#6d776f]">
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <small className="text-xs font-bold uppercase tracking-wider text-[#6B665E]">
             Collected
           </small>
-          <strong className="mt-2 block text-2xl font-black text-[#172019]">
+          <strong className="mt-2 block text-2xl font-black text-[#2A2926]">
             {formatCurrency(collectedCents)}
           </strong>
         </article>
-        <article className="rounded-2xl border border-[#dce4dc] bg-white p-5">
-          <small className="text-xs font-bold uppercase tracking-wider text-[#6d776f]">
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <small className="text-xs font-bold uppercase tracking-wider text-[#6B665E]">
             Outstanding
           </small>
-          <strong className="mt-2 block text-2xl font-black text-[#172019]">
+          <strong className="mt-2 block text-2xl font-black text-[#2A2926]">
             {formatCurrency(outstandingCents)}
           </strong>
         </article>
-        <article className="rounded-2xl border border-[#dce4dc] bg-white p-5">
-          <small className="text-xs font-bold uppercase tracking-wider text-[#6d776f]">
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <small className="text-xs font-bold uppercase tracking-wider text-[#6B665E]">
             Est. Monthly Recurring
           </small>
-          <strong className="mt-2 block text-2xl font-black text-[#172019]">
+          <strong className="mt-2 block text-2xl font-black text-[#2A2926]">
             {formatCurrency(mrrCents)}
-            <span className="ml-1 text-xs font-semibold text-[#6d776f]">/mo</span>
+            <span className="ml-1 text-xs font-semibold text-[#6B665E]">/mo</span>
           </strong>
         </article>
-        <article className="rounded-2xl border border-[#dce4dc] bg-white p-5">
-          <small className="text-xs font-bold uppercase tracking-wider text-[#6d776f]">
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <small className="text-xs font-bold uppercase tracking-wider text-[#6B665E]">
             Active Subscriptions
           </small>
-          <strong className="mt-2 block text-2xl font-black text-[#172019]">
+          <strong className="mt-2 block text-2xl font-black text-[#2A2926]">
             {activeSubscriptions.length}
-            <span className="ml-1.5 text-xs font-semibold text-[#6d776f]">
+            <span className="ml-1.5 text-xs font-semibold text-[#6B665E]">
               ({subscriptions.filter((s) => s.status === "INCOMPLETE").length} pending)
             </span>
           </strong>
@@ -301,7 +301,7 @@ export function BillingWorkspace({
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dce4dc]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9D5CC]">
         <div className="flex gap-1">
           {(
             [
@@ -316,22 +316,22 @@ export function BillingWorkspace({
               onClick={() => setTab(item.id)}
               className={`relative px-4 py-3 text-sm font-bold transition ${
                 tab === item.id
-                  ? "text-[#172019]"
-                  : "text-[#6c766e] hover:text-[#172019]"
+                  ? "text-[#2A2926]"
+                  : "text-[#6B665E] hover:text-[#2A2926]"
               }`}
             >
               {item.label}
               <span
                 className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${
                   tab === item.id
-                    ? "bg-[#172019] text-white"
-                    : "bg-[#edf2ed] text-[#556157]"
+                    ? "bg-[#2A2926] text-white"
+                    : "bg-[#E7E4DC] text-[#524E48]"
                 }`}
               >
                 {item.count}
               </span>
               {tab === item.id && (
-                <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#172019]" />
+                <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#2A2926]" />
               )}
             </button>
           ))}
@@ -346,8 +346,8 @@ export function BillingWorkspace({
                 onClick={() => setInvoiceFilter(f)}
                 className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                   invoiceFilter === f
-                    ? "bg-[#172019] text-white"
-                    : "bg-[#f2f5f2] text-[#58635a] hover:bg-[#e7ede7]"
+                    ? "bg-[#2A2926] text-white"
+                    : "bg-[#EFEFE9] text-[#524E48] hover:bg-[#E4E1D9]"
                 }`}
               >
                 {f === "ALL" ? "All" : f === "OPEN" ? "Unpaid" : f === "PAID" ? "Paid" : "Void"}
@@ -361,7 +361,7 @@ export function BillingWorkspace({
             <button
               type="button"
               onClick={() => setEditingService("new")}
-              className="rounded-xl bg-[#172019] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#243227]"
+              className="rounded-xl bg-[#2A2926] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#3B3935]"
             >
               + Add Service or Plan
             </button>
@@ -371,9 +371,9 @@ export function BillingWorkspace({
 
       {/* TAB 1: INVOICES */}
       {tab === "invoices" && (
-        <div className="overflow-x-auto rounded-2xl border border-[#dce4dc] bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white">
           <table className="w-full min-w-[920px] text-left text-sm">
-            <thead className="border-b border-[#dce4dc] bg-[#f7f9f7] text-[11px] font-bold uppercase tracking-wider text-[#69736b]">
+            <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-[11px] font-bold uppercase tracking-wider text-[#6B665E]">
               <tr>
                 <th className="p-4">Invoice</th>
                 <th className="p-4">Client</th>
@@ -389,11 +389,11 @@ export function BillingWorkspace({
                 const balance = Math.max(0, inv.totalCents - inv.amountPaidCents);
                 const isPayable = !["PAID", "VOID"].includes(inv.status) && balance > 0;
                 return (
-                  <tr key={inv.id} className="border-b border-[#edf1ed] last:border-0">
+                  <tr key={inv.id} className="border-b border-[#E7E4DC] last:border-0">
                     <td className="p-4">
-                      <strong className="block font-bold text-[#172019]">{inv.number}</strong>
+                      <strong className="block font-bold text-[#2A2926]">{inv.number}</strong>
                       {inv.dueAt && (
-                        <span className="text-xs text-[#737d75]">
+                        <span className="text-xs text-[#6B665E]">
                           Due{" "}
                           {new Date(inv.dueAt).toLocaleDateString("en-US", {
                             month: "short",
@@ -402,25 +402,25 @@ export function BillingWorkspace({
                         </span>
                       )}
                     </td>
-                    <td className="p-4 font-medium text-[#172019]">{inv.clientName}</td>
-                    <td className="p-4 text-[#4a554c]">
+                    <td className="p-4 font-medium text-[#2A2926]">{inv.clientName}</td>
+                    <td className="p-4 text-[#423F3A]">
                       <span className="block">{inv.lineSummary}</span>
                       {inv.discountCents > 0 && (
-                        <span className="mt-0.5 inline-block rounded-full bg-[#e8f4e5] px-2 py-0.5 text-[11px] font-bold text-[#265722]">
+                        <span className="mt-0.5 inline-block rounded-full bg-[#EAE6DD] px-2 py-0.5 text-[11px] font-bold text-[#2A2926]">
                           −{formatCurrency(inv.discountCents, inv.currency)}
                           {inv.discountLabel ? ` · ${inv.discountLabel}` : " discount"}
                         </span>
                       )}
                     </td>
-                    <td className="p-4 font-bold text-[#172019]">
+                    <td className="p-4 font-bold text-[#2A2926]">
                       {formatCurrency(inv.totalCents, inv.currency)}
                       {inv.amountPaidCents > 0 && inv.status !== "PAID" && (
-                        <span className="block text-xs font-normal text-[#6d776f]">
+                        <span className="block text-xs font-normal text-[#6B665E]">
                           Paid {formatCurrency(inv.amountPaidCents, inv.currency)}
                         </span>
                       )}
                     </td>
-                    <td className="p-4 font-semibold text-[#172019]">
+                    <td className="p-4 font-semibold text-[#2A2926]">
                       {formatCurrency(balance, inv.currency)}
                     </td>
                     <td className="p-4">
@@ -432,7 +432,7 @@ export function BillingWorkspace({
                         {inv.status}
                       </span>
                       {inv.paymentMethods.length > 0 && (
-                        <span className="mt-1 block text-[11px] text-[#737d75]">
+                        <span className="mt-1 block text-[11px] text-[#6B665E]">
                           via {inv.paymentMethods.join(", ")}
                         </span>
                       )}
@@ -445,16 +445,16 @@ export function BillingWorkspace({
                               href={`/pay/${inv.publicToken}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="rounded-lg border border-[#ccd6cd] px-2.5 py-1.5 text-xs font-bold text-[#172019] hover:bg-[#f5f8f5]"
+                              className="rounded-lg border border-[#C7C0B3] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#F3F4EF]"
                             >
                               Open
                             </a>
                             <button
                               type="button"
                               onClick={() => void copyUrl(inv.id, `/pay/${inv.publicToken}`)}
-                              className="rounded-lg border border-[#ccd6cd] px-2.5 py-1.5 text-xs font-bold text-[#172019] hover:bg-[#f5f8f5]"
+                              className="rounded-lg border border-[#C7C0B3] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#F3F4EF]"
                             >
-                              {copiedId === inv.id ? "Copied!" : "Copy link"}
+                              {copiedId === inv.id ? "Copied" : "Copy link"}
                             </button>
                           </>
                         )}
@@ -462,7 +462,7 @@ export function BillingWorkspace({
                           <button
                             type="button"
                             onClick={() => setRecordingPaymentFor(inv)}
-                            className="rounded-lg border border-[#b9d9b4] bg-[#eef7ec] px-2.5 py-1.5 text-xs font-bold text-[#22511e] hover:bg-[#e1f1de]"
+                            className="rounded-lg border border-[#BDB2A1] bg-[#ECE9E2] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#E6E2D8]"
                           >
                             Record paid
                           </button>
@@ -472,7 +472,7 @@ export function BillingWorkspace({
                             type="button"
                             disabled={busyId === inv.id}
                             onClick={() => void handleInvoiceAction(inv.id, "void")}
-                            className="rounded-lg border border-[#e3d2d2] px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                            className="rounded-lg border border-[#DEC7C4] px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
                           >
                             Void
                           </button>
@@ -482,7 +482,7 @@ export function BillingWorkspace({
                             type="button"
                             disabled={busyId === inv.id}
                             onClick={() => void handleInvoiceAction(inv.id, "reopen")}
-                            className="rounded-lg border border-[#ccd6cd] px-2.5 py-1.5 text-xs font-bold text-[#172019] hover:bg-[#f5f8f5] disabled:opacity-40"
+                            className="rounded-lg border border-[#C7C0B3] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#F3F4EF] disabled:opacity-40"
                           >
                             Reopen
                           </button>
@@ -497,8 +497,8 @@ export function BillingWorkspace({
 
           {filteredInvoices.length === 0 && (
             <div className="p-10 text-center">
-              <p className="text-sm font-bold text-[#172019]">No invoices in this view</p>
-              <p className="mt-1 text-xs text-[#6d776f]">
+              <p className="text-sm font-bold text-[#2A2926]">No invoices in this view</p>
+              <p className="mt-1 text-xs text-[#6B665E]">
                 Click &ldquo;+ New Invoice&rdquo; to build a custom invoice with editable prices and discounts.
               </p>
             </div>
@@ -508,9 +508,9 @@ export function BillingWorkspace({
 
       {/* TAB 2: SUBSCRIPTIONS */}
       {tab === "subscriptions" && (
-        <div className="overflow-x-auto rounded-2xl border border-[#dce4dc] bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white">
           <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="border-b border-[#dce4dc] bg-[#f7f9f7] text-[11px] font-bold uppercase tracking-wider text-[#69736b]">
+            <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-[11px] font-bold uppercase tracking-wider text-[#6B665E]">
               <tr>
                 <th className="p-4">Client</th>
                 <th className="p-4">Plan</th>
@@ -526,33 +526,33 @@ export function BillingWorkspace({
                 const isYearly = sub.interval === "year";
                 const savings = Math.max(0, sub.baseAmountCents - sub.amountCents);
                 return (
-                  <tr key={sub.id} className="border-b border-[#edf1ed] last:border-0">
-                    <td className="p-4 font-bold text-[#172019]">{sub.clientName}</td>
+                  <tr key={sub.id} className="border-b border-[#E7E4DC] last:border-0">
+                    <td className="p-4 font-bold text-[#2A2926]">{sub.clientName}</td>
                     <td className="p-4">
-                      <span className="block font-semibold text-[#172019]">{sub.planName}</span>
+                      <span className="block font-semibold text-[#2A2926]">{sub.planName}</span>
                       {savings > 0 && (
-                        <span className="mt-0.5 inline-block rounded-full bg-[#e8f4e5] px-2 py-0.5 text-[11px] font-bold text-[#265722]">
+                        <span className="mt-0.5 inline-block rounded-full bg-[#EAE6DD] px-2 py-0.5 text-[11px] font-bold text-[#2A2926]">
                           {sub.discountLabel ||
                             (sub.discountPercent ? `Save ${sub.discountPercent}%` : "Discounted")}
                         </span>
                       )}
                     </td>
                     <td className="p-4">
-                      <span className="rounded-full bg-[#f1f5f1] px-2.5 py-1 text-xs font-bold text-[#334036]">
+                      <span className="rounded-full bg-[#ECECE6] px-2.5 py-1 text-xs font-bold text-[#3B3834]">
                         {isYearly ? "Yearly" : "Monthly"}
                       </span>
                     </td>
                     <td className="p-4">
-                      <strong className="font-bold text-[#172019]">
+                      <strong className="font-bold text-[#2A2926]">
                         {formatCurrency(sub.amountCents, sub.currency)}/{isYearly ? "yr" : "mo"}
                       </strong>
                       {isYearly && (
-                        <span className="block text-xs text-[#6e7971]">
+                        <span className="block text-xs text-[#6B665E]">
                           {formatCurrency(Math.round(sub.amountCents / 12), sub.currency)}/mo eq.
                         </span>
                       )}
                     </td>
-                    <td className="p-4 text-[#4c574f]">
+                    <td className="p-4 text-[#423F3A]">
                       {sub.currentPeriodEnd
                         ? new Date(sub.currentPeriodEnd).toLocaleDateString("en-US", {
                             month: "short",
@@ -579,16 +579,16 @@ export function BillingWorkspace({
                               href={`/pay/sub/${sub.publicToken}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="rounded-lg border border-[#ccd6cd] px-2.5 py-1.5 text-xs font-bold text-[#172019] hover:bg-[#f5f8f5]"
+                              className="rounded-lg border border-[#C7C0B3] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#F3F4EF]"
                             >
                               Open
                             </a>
                             <button
                               type="button"
                               onClick={() => void copyUrl(sub.id, `/pay/sub/${sub.publicToken}`)}
-                              className="rounded-lg border border-[#ccd6cd] px-2.5 py-1.5 text-xs font-bold text-[#172019] hover:bg-[#f5f8f5]"
+                              className="rounded-lg border border-[#C7C0B3] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#F3F4EF]"
                             >
-                              {copiedId === sub.id ? "Copied!" : "Copy checkout link"}
+                              {copiedId === sub.id ? "Copied" : "Copy checkout link"}
                             </button>
                           </>
                         )}
@@ -600,7 +600,7 @@ export function BillingWorkspace({
                             onClick={() =>
                               void handleSubscriptionAction(sub.id, "cancel_at_period_end")
                             }
-                            className="rounded-lg border border-[#e3d2d2] px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                            className="rounded-lg border border-[#DEC7C4] px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
                           >
                             Cancel at renewal
                           </button>
@@ -611,7 +611,7 @@ export function BillingWorkspace({
                             type="button"
                             disabled={busyId === sub.id}
                             onClick={() => void handleSubscriptionAction(sub.id, "resume")}
-                            className="rounded-lg border border-[#b9d9b4] bg-[#eef7ec] px-2.5 py-1.5 text-xs font-bold text-[#22511e] hover:bg-[#e1f1de] disabled:opacity-40"
+                            className="rounded-lg border border-[#BDB2A1] bg-[#ECE9E2] px-2.5 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#E6E2D8] disabled:opacity-40"
                           >
                             Resume plan
                           </button>
@@ -622,7 +622,7 @@ export function BillingWorkspace({
                             type="button"
                             disabled={busyId === sub.id}
                             onClick={() => void handleSubscriptionAction(sub.id, "cancel_now")}
-                            className="rounded-lg border border-[#e3d2d2] px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                            className="rounded-lg border border-[#DEC7C4] px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
                           >
                             Cancel
                           </button>
@@ -637,15 +637,15 @@ export function BillingWorkspace({
 
           {subscriptions.length === 0 && (
             <div className="p-10 text-center">
-              <p className="text-sm font-bold text-[#172019]">No recurring subscriptions yet</p>
-              <p className="mt-1 text-xs text-[#6d776f]">
+              <p className="text-sm font-bold text-[#2A2926]">No recurring subscriptions yet</p>
+              <p className="mt-1 text-xs text-[#6B665E]">
                 Create a monthly or yearly autopay plan for a client and send them a secure embedded
                 Stripe checkout link.
               </p>
               <button
                 type="button"
                 onClick={() => setShowNewSubscription(true)}
-                className="mt-4 rounded-xl bg-[#172019] px-4 py-2 text-xs font-bold text-white"
+                className="mt-4 rounded-xl bg-[#2A2926] px-4 py-2 text-xs font-bold text-white"
               >
                 + Create first subscription
               </button>
@@ -665,7 +665,7 @@ export function BillingWorkspace({
               <article
                 key={svc.id}
                 className={`flex flex-col justify-between rounded-2xl border bg-white p-5 transition ${
-                  svc.active ? "border-[#dce4dc]" : "border-[#e7ece7] opacity-65"
+                  svc.active ? "border-[#D9D5CC]" : "border-[#E4E1D9] opacity-65"
                 }`}
               >
                 <div>
@@ -673,55 +673,55 @@ export function BillingWorkspace({
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                         svc.recurring
-                          ? "bg-[#e7f4e4] text-[#245320]"
-                          : "bg-[#f1f4f1] text-[#4e5a51]"
+                          ? "bg-[#EAE6DD] text-[#2A2926]"
+                          : "bg-[#ECECE6] text-[#423F3A]"
                       }`}
                     >
                       {svc.recurring ? "Recurring Plan" : "One-time"}
                     </span>
                     {!svc.active && (
-                      <span className="rounded-full bg-[#f1f3f1] px-2 py-0.5 text-[10px] font-bold uppercase text-[#6e7870]">
+                      <span className="rounded-full bg-[#ECECE6] px-2 py-0.5 text-[10px] font-bold uppercase text-[#6B665E]">
                         Archived
                       </span>
                     )}
                   </div>
 
-                  <h3 className="mt-3 text-lg font-black text-[#172019]">{svc.name}</h3>
+                  <h3 className="mt-3 text-lg font-black text-[#2A2926]">{svc.name}</h3>
                   {svc.description && (
-                    <p className="mt-1 text-sm text-[#647067]">{svc.description}</p>
+                    <p className="mt-1 text-sm text-[#6B665E]">{svc.description}</p>
                   )}
 
-                  <div className="mt-4 rounded-xl bg-[#f7faf7] p-3.5">
+                  <div className="mt-4 rounded-xl bg-[#F6F6F2] p-3.5">
                     <div className="flex items-baseline justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#6a756c]">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#6B665E]">
                         {svc.recurring ? "Monthly" : "Standard rate"}
                       </span>
-                      <strong className="text-xl font-black text-[#172019]">
+                      <strong className="text-xl font-black text-[#2A2926]">
                         {formatCurrency(svc.priceCents)}
                         {svc.recurring && (
-                          <span className="text-xs font-semibold text-[#6a756c]">/mo</span>
+                          <span className="text-xs font-semibold text-[#6B665E]">/mo</span>
                         )}
                       </strong>
                     </div>
 
                     {yearly && (
-                      <div className="mt-2.5 flex items-baseline justify-between border-t border-[#e3eae3] pt-2.5">
+                      <div className="mt-2.5 flex items-baseline justify-between border-t border-[#DFDCD4] pt-2.5">
                         <div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-[#6a756c]">
+                          <span className="text-xs font-bold uppercase tracking-wider text-[#6B665E]">
                             Yearly
                           </span>
                           {yearly.discountPercent > 0 && (
-                            <span className="ml-1.5 rounded-full bg-[#dff2d8] px-2 py-0.5 text-[10px] font-black text-[#245320]">
+                            <span className="ml-1.5 rounded-full bg-[#E6E2D8] px-2 py-0.5 text-[10px] font-black text-[#2A2926]">
                               Save {yearly.discountPercent}%
                             </span>
                           )}
                         </div>
                         <div className="text-right">
-                          <strong className="text-base font-black text-[#172019]">
+                          <strong className="text-base font-black text-[#2A2926]">
                             {formatCurrency(yearly.yearlyCents)}
-                            <span className="text-xs font-semibold text-[#6a756c]">/yr</span>
+                            <span className="text-xs font-semibold text-[#6B665E]">/yr</span>
                           </strong>
-                          <span className="block text-[11px] text-[#6a756c]">
+                          <span className="block text-[11px] text-[#6B665E]">
                             {formatCurrency(yearly.effectiveMonthlyCents)}/mo
                           </span>
                         </div>
@@ -730,19 +730,19 @@ export function BillingWorkspace({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#edf1ed] pt-3.5">
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E7E4DC] pt-3.5">
                   <button
                     type="button"
                     disabled={busyId === svc.id}
                     onClick={() => void toggleServiceActive(svc)}
-                    className="text-xs font-bold text-[#647067] hover:text-[#172019] disabled:opacity-40"
+                    className="text-xs font-bold text-[#6B665E] hover:text-[#2A2926] disabled:opacity-40"
                   >
                     {svc.active ? "Archive" : "Restore"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditingService(svc)}
-                    className="rounded-lg border border-[#ccd6cd] px-3 py-1.5 text-xs font-bold text-[#172019] hover:bg-[#f5f8f5]"
+                    className="rounded-lg border border-[#C7C0B3] px-3 py-1.5 text-xs font-bold text-[#2A2926] hover:bg-[#F3F4EF]"
                   >
                     Edit pricing
                   </button>
@@ -754,14 +754,14 @@ export function BillingWorkspace({
           <button
             type="button"
             onClick={() => setEditingService("new")}
-            className="grid min-h-[210px] place-items-center rounded-2xl border-2 border-dashed border-[#cdd7ce] bg-[#fafcfa] p-6 text-center transition hover:border-[#5b8c3a] hover:bg-[#f3f9f2]"
+            className="grid min-h-[210px] place-items-center rounded-2xl border-2 border-dashed border-[#CBC5B9] bg-[#FAF9F6] p-6 text-center transition hover:border-[#2A2926] hover:bg-[#F4F3EF]"
           >
             <div>
-              <span className="block text-2xl font-black text-[#5b8c3a]">+</span>
-              <span className="mt-1 block text-sm font-bold text-[#172019]">
+              <span className="block text-2xl font-black text-[#2A2926]">+</span>
+              <span className="mt-1 block text-sm font-bold text-[#2A2926]">
                 Add service or coaching plan
               </span>
-              <span className="mt-0.5 block text-xs text-[#6d776f]">
+              <span className="mt-0.5 block text-xs text-[#6B665E]">
                 Set monthly &amp; yearly prices or one-time packages
               </span>
             </div>
@@ -826,18 +826,18 @@ export function BillingWorkspace({
 
       {showStripeChecklist && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-lg rounded-3xl border border-[#dce4dc] bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-3xl border border-[#D9D5CC] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-[11px] font-black uppercase tracking-[.16em] text-[#5b8c3a]">
+                <p className="text-[11px] font-black uppercase tracking-[.18em] text-[#6B665E]">
                   Stripe Connection
                 </p>
-                <h2 className="mt-1 text-xl font-black text-[#172019]">Payment setup checklist</h2>
+                <h2 className="mt-1 text-xl font-black text-[#2A2926]">Payment setup checklist</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowStripeChecklist(false)}
-                className="rounded-lg border border-[#dce4dc] px-2.5 py-1 text-xs font-bold text-[#5a655d]"
+                className="rounded-lg border border-[#D9D5CC] px-2.5 py-1 text-xs font-bold text-[#524E48]"
               >
                 Close
               </button>
@@ -879,25 +879,25 @@ export function BillingWorkspace({
               ].map((row) => (
                 <li
                   key={row.label}
-                  className="flex items-start gap-3 rounded-xl border border-[#e5ebe5] bg-[#fafcfa] p-3"
+                  className="flex items-start gap-3 rounded-xl border border-[#E2DFD7] bg-[#FAF9F6] p-3"
                 >
                   <span
                     className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-xs font-black ${
-                      row.ok ? "bg-[#dff2d8] text-[#22511e]" : "bg-[#f3e8d2] text-[#8a5600]"
+                      row.ok ? "bg-[#E6E2D8] text-[#2A2926]" : "bg-[#EFE6D5] text-[#785723]"
                     }`}
                   >
                     {row.ok ? "✓" : "!"}
                   </span>
                   <div>
-                    <code className="text-xs font-bold text-[#172019]">{row.label}</code>
-                    <p className="text-xs text-[#647067]">{row.detail}</p>
+                    <code className="text-xs font-bold text-[#2A2926]">{row.label}</code>
+                    <p className="text-xs text-[#6B665E]">{row.detail}</p>
                   </div>
                 </li>
               ))}
             </ul>
 
-            <div className="mt-4 rounded-xl bg-[#f4f7f4] p-3.5 text-xs text-[#4b564d]">
-              <p className="font-bold text-[#172019]">Webhook events to enable in Stripe:</p>
+            <div className="mt-4 rounded-xl bg-[#F3F4EF] p-3.5 text-xs text-[#423F3A]">
+              <p className="font-bold text-[#2A2926]">Webhook events to enable in Stripe:</p>
               <p className="mt-1 font-mono text-[11px] leading-relaxed">
                 checkout.session.completed, invoice.paid, invoice.payment_failed,
                 customer.subscription.updated, customer.subscription.deleted,

@@ -144,18 +144,18 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[2px]">
-      <div className="my-6 w-full max-w-xl rounded-3xl border border-[#dce4dc] bg-white p-6 shadow-2xl">
+      <div className="my-6 w-full max-w-xl rounded-3xl border border-[#D9D5CC] bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[.16em] text-[#5b8c3a]">
+            <p className="text-[11px] font-black uppercase tracking-[.18em] text-[#6B665E]">
               Recurring Autopay
             </p>
-            <h2 className="mt-1 text-xl font-black text-[#172019]">New recurring subscription</h2>
+            <h2 className="mt-1 text-xl font-black text-[#2A2926]">New recurring subscription</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#dce4dc] px-2.5 py-1 text-xs font-bold text-[#5a655d] hover:bg-[#f5f8f5]"
+            className="rounded-lg border border-[#D9D5CC] px-2.5 py-1 text-xs font-bold text-[#524E48] hover:bg-[#F3F4EF]"
           >
             Close
           </button>
@@ -163,13 +163,13 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#5a655d]">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#524E48]">
               Client
               <select
                 required
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#ccd6cd] bg-white px-3.5 py-2.5 text-sm font-medium text-[#172019] focus:border-[#5b8c3a] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#C7C0B3] bg-white px-3.5 py-2.5 text-sm font-medium text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
               >
                 <option value="">Select client…</option>
                 {clients.map((c) => (
@@ -180,12 +180,12 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
               </select>
             </label>
 
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#5a655d]">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#524E48]">
               Coaching Plan
               <select
                 value={serviceId}
                 onChange={(e) => selectPlan(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#ccd6cd] bg-white px-3.5 py-2.5 text-sm font-medium text-[#172019] focus:border-[#5b8c3a] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#C7C0B3] bg-white px-3.5 py-2.5 text-sm font-medium text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
               >
                 {recurringServices.map((svc) => (
                   <option key={svc.id} value={svc.id}>
@@ -199,7 +199,7 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
 
           {/* Monthly vs Yearly Visual Toggle */}
           <div>
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#5a655d]">
+            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#524E48]">
               Billing Cycle
             </span>
             <div className="grid grid-cols-2 gap-3">
@@ -208,8 +208,8 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
                 onClick={() => selectInterval("month")}
                 className={`rounded-2xl border p-3.5 text-left transition ${
                   interval === "month"
-                    ? "border-[#172019] bg-[#172019] text-white"
-                    : "border-[#d4ded5] bg-[#f8faf8] text-[#172019] hover:border-[#8fa391]"
+                    ? "border-[#2A2926] bg-[#2A2926] text-white"
+                    : "border-[#D2CDC2] bg-[#F6F6F2] text-[#2A2926] hover:border-[#BDB2A1]"
                 }`}
               >
                 <p className="text-xs font-bold uppercase tracking-wider opacity-75">Monthly</p>
@@ -224,8 +224,8 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
                 onClick={() => selectInterval("year")}
                 className={`rounded-2xl border p-3.5 text-left transition ${
                   interval === "year"
-                    ? "border-[#172019] bg-[#172019] text-white"
-                    : "border-[#d4ded5] bg-[#f8faf8] text-[#172019] hover:border-[#8fa391]"
+                    ? "border-[#2A2926] bg-[#2A2926] text-white"
+                    : "border-[#D2CDC2] bg-[#F6F6F2] text-[#2A2926] hover:border-[#BDB2A1]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -234,8 +234,8 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
                         interval === "year"
-                          ? "bg-[#c9efad] text-[#111712]"
-                          : "bg-[#dff2d8] text-[#245320]"
+                          ? "bg-[#EEF0EA] text-[#2A2926]"
+                          : "bg-[#E6E2D8] text-[#2A2926]"
                       }`}
                     >
                       Save {yearlyInfo.discountPercent}%
@@ -255,23 +255,23 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
           </div>
 
           {/* Editable plan name + custom rate/discount override */}
-          <div className="rounded-2xl border border-[#e3eae3] bg-[#f8faf8] p-4 space-y-3">
-            <label className="block text-xs font-bold text-[#414c44]">
+          <div className="rounded-2xl border border-[#DFDCD4] bg-[#F6F6F2] p-4 space-y-3">
+            <label className="block text-xs font-bold text-[#423F3A]">
               Plan Name Shown to Client
               <input
                 type="text"
                 required
                 value={planName}
                 onChange={(e) => setPlanName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#ccd6cd] bg-white px-3 py-2 text-sm text-[#172019] focus:border-[#5b8c3a] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#C7C0B3] bg-white px-3 py-2 text-sm text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
               />
             </label>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-bold text-[#414c44]">
+              <label className="block text-xs font-bold text-[#423F3A]">
                 Rate per {interval === "year" ? "Year" : "Month"} (USD)
                 <div className="relative mt-1">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6c766e]">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
                     $
                   </span>
                   <input
@@ -281,12 +281,12 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
                     required
                     value={priceText}
                     onChange={(e) => setPriceText(e.target.value)}
-                    className="w-full rounded-xl border border-[#ccd6cd] bg-white py-2 pl-6 pr-3 text-sm font-semibold focus:border-[#5b8c3a] focus:outline-none"
+                    className="w-full rounded-xl border border-[#C7C0B3] bg-white py-2 pl-6 pr-3 text-sm font-semibold focus:border-[#2A2926] focus:outline-none"
                   />
                 </div>
               </label>
 
-              <label className="block text-xs font-bold text-[#414c44]">
+              <label className="block text-xs font-bold text-[#423F3A]">
                 Extra Client Discount (%)
                 <div className="relative mt-1">
                   <input
@@ -296,9 +296,9 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
                     step="1"
                     value={extraDiscountPct}
                     onChange={(e) => setExtraDiscountPct(e.target.value)}
-                    className="w-full rounded-xl border border-[#ccd6cd] bg-white py-2 pl-3 pr-7 text-sm font-semibold focus:border-[#5b8c3a] focus:outline-none"
+                    className="w-full rounded-xl border border-[#C7C0B3] bg-white py-2 pl-3 pr-7 text-sm font-semibold focus:border-[#2A2926] focus:outline-none"
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6c766e]">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
                     %
                   </span>
                 </div>
@@ -306,20 +306,20 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
             </div>
 
             {totalSavingsCents > 0 && (
-              <label className="block text-xs font-bold text-[#414c44]">
+              <label className="block text-xs font-bold text-[#423F3A]">
                 Savings Badge Label
                 <input
                   type="text"
                   value={discountLabel}
                   onChange={(e) => setDiscountLabel(e.target.value)}
                   placeholder={`e.g. Save ${totalDiscountPct}% with annual billing`}
-                  className="mt-1 w-full rounded-xl border border-[#ccd6cd] bg-white px-3 py-2 text-sm focus:border-[#5b8c3a] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#C7C0B3] bg-white px-3 py-2 text-sm focus:border-[#2A2926] focus:outline-none"
                 />
               </label>
             )}
           </div>
 
-          <div className="rounded-2xl bg-[#eef6ec] px-4 py-3 text-sm text-[#1e3f21]">
+          <div className="rounded-2xl bg-[#ECE9E2] px-4 py-3 text-sm text-[#2A2926]">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-semibold">Client will be billed</span>
               <strong className="text-lg font-black">
@@ -327,7 +327,7 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
               </strong>
             </div>
             {totalSavingsCents > 0 && (
-              <p className="mt-0.5 text-xs text-[#2d6229]">
+              <p className="mt-0.5 text-xs text-[#2A2926]">
                 Saves {formatCurrency(totalSavingsCents)} ({totalDiscountPct}% off standard rate)
               </p>
             )}
@@ -343,14 +343,14 @@ export function NewSubscriptionModal({ clients, services, onClose, onCreated }: 
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#ccd6cd] px-4 py-2.5 text-sm font-bold text-[#424d45] hover:bg-[#f5f8f5]"
+              className="rounded-xl border border-[#C7C0B3] px-4 py-2.5 text-sm font-bold text-[#423F3A] hover:bg-[#F3F4EF]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#172019] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#243127] disabled:opacity-60"
+              className="rounded-xl bg-[#2A2926] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#3B3935] disabled:opacity-60"
             >
               {saving ? "Creating…" : "Create checkout link"}
             </button>

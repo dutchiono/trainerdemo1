@@ -31,14 +31,14 @@ export function SpreadsheetSyncControls({ hasMain }: { hasMain: boolean }) {
   }
 
   return (
-    <section className="mb-6 rounded-2xl border border-[#b8d5a4] bg-[#edf6e7] p-5">
-      <p className="text-xs font-black uppercase tracking-[0.16em] text-[#47742c]">
+    <section className="mb-6 rounded-2xl border border-[#BDB2A1] bg-[#EAE6DD] p-5">
+      <p className="text-xs font-black uppercase tracking-[0.18em] text-[#6B665E]">
         Two-way sync · Working Copy Only
       </p>
-      <h2 className="mt-1 text-xl font-black text-[#172019]">
+      <h2 className="mt-1 text-xl font-black text-[#2A2926]">
         Jon&apos;s Main (read-only) → Working Copy ⇄ App Library
       </h2>
-      <p className="mt-1 text-sm text-[#435247]">
+      <p className="mt-1 text-sm text-[#423F3A]">
         Our app never writes to Jon&apos;s Main template. Changes flow from Jon&apos;s Main into our Copy sheet and SQL, and app edits push back to our Copy sheet only.
       </p>
 
@@ -48,7 +48,7 @@ export function SpreadsheetSyncControls({ hasMain }: { hasMain: boolean }) {
             type="button"
             disabled={busy !== null}
             onClick={() => void run("sync_main_to_copy_and_app")}
-            className="rounded-lg bg-[#172019] px-4 py-2.5 text-sm font-black text-white disabled:opacity-50"
+            className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white disabled:opacity-50"
           >
             {busy === "sync_main_to_copy_and_app" ? "Syncing Main → Copy & App…" : "Sync Main → Copy & App"}
           </button>
@@ -57,7 +57,7 @@ export function SpreadsheetSyncControls({ hasMain }: { hasMain: boolean }) {
           type="button"
           disabled={busy !== null}
           onClick={() => void run("import_copy_to_app")}
-          className="rounded-lg bg-[#4d7c32] px-4 py-2.5 text-sm font-black text-white disabled:opacity-50"
+          className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white disabled:opacity-50"
         >
           {busy === "import_copy_to_app" ? "Importing Copy → App…" : "Import Copy → App"}
         </button>
@@ -65,14 +65,14 @@ export function SpreadsheetSyncControls({ hasMain }: { hasMain: boolean }) {
           type="button"
           disabled={busy !== null}
           onClick={() => void run("push_app_to_copy")}
-          className="rounded-lg border border-[#7ea368] bg-white px-4 py-2.5 text-sm font-black text-[#264b16] disabled:opacity-50"
+          className="rounded-lg border border-[#6B665E] bg-white px-4 py-2.5 text-sm font-black text-[#2A2926] disabled:opacity-50"
         >
           {busy === "push_app_to_copy" ? "Pushing App → Copy…" : "Push App → Copy"}
         </button>
       </div>
 
       {message && (
-        <p role="status" className="mt-3 rounded-lg bg-white px-3.5 py-2.5 text-sm font-bold text-[#274b16]">
+        <p role="status" className="mt-3 rounded-lg bg-white px-3.5 py-2.5 text-sm font-bold text-[#2A2926]">
           {message}
         </p>
       )}

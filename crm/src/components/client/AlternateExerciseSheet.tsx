@@ -44,11 +44,12 @@ export function AlternateExerciseSheet({
   originalMovement: string;
   activeMovement: string;
   library: LibraryOption[];
-  onSelect: (option: LibraryOption) => void;
+  onSelect: (option: LibraryOption, reason: string) => void;
   onReset: () => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [reason, setReason] = useState("Preference");
 
   const currentMeta = useMemo(
     () => library.find((item) => item.name.toLowerCase() === originalMovement.toLowerCase()),
@@ -114,6 +115,23 @@ export function AlternateExerciseSheet({
             className="mt-3 w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input-bg)] px-3.5 py-2.5 text-sm text-[var(--c-ink)] placeholder:text-[var(--c-muted)]"
           />
 
+          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Reason for swap">
+            {["Pain or injury", "Equipment", "Can't perform", "Preference"].map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setReason(r)}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                  reason === r
+                    ? "bg-[var(--c-ink)] text-[var(--c-bg)]"
+                    : "bg-[var(--c-surface-muted)] text-[var(--c-ink)]"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+
           {isSwapped && (
             <button
               type="button"
@@ -138,13 +156,13 @@ export function AlternateExerciseSheet({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      onSelect(item);
+                      onSelect(item, reason);
                       onClose();
                     }}
                     className="flex w-full items-center gap-3.5 rounded-2xl p-2 text-left transition hover:bg-[var(--c-surface-muted)]"
                   >
                     {ytId ? (
-                      <span className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl bg-[#16241b]">
+                      <span className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl bg-[#2A2926]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`}
@@ -152,7 +170,7 @@ export function AlternateExerciseSheet({
                           className="h-full w-full object-cover opacity-90"
                         />
                         <span className="absolute inset-0 grid place-items-center bg-black/20">
-                          <span className="grid size-6 place-items-center rounded-full bg-white/95 text-[#132018]">
+                          <span className="grid size-6 place-items-center rounded-full bg-white/95 text-[#2A2926]">
                             <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-3">
                               <path d="M8 5.14v14l11-7-11-7z" />
                             </svg>

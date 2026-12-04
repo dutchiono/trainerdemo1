@@ -24,5 +24,5 @@ export function SpreadsheetCheckButton({ sourceId, label = "Read Google sheet no
     }
   }
 
-  return <div className="flex flex-col items-start gap-2"><button type="button" onClick={check} disabled={busy} className="rounded-lg bg-[#172019] px-4 py-2 font-bold text-white disabled:cursor-wait disabled:opacity-60">{busy ? "Reading…" : label}</button>{message && <p role="status" className="max-w-xl text-sm text-[#536057]">{message}</p>}</div>;
+  return <div className="flex flex-col items-start gap-2"><button type="button" onClick={check} disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white disabled:cursor-wait disabled:opacity-60">{busy ? "Reading…" : label}</button>{message && <p role="status" className="max-w-xl text-sm text-[#524E48]">{message}</p>}</div>;
 }

@@ -50,7 +50,7 @@ const navItems = [
     label: "Today",
     match: (path: string) => path === "/dashboard",
     icon: (active: boolean) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-6">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-[22px]">
         <rect x="4" y="4" width="16" height="16" rx="3" />
         <path d="M8 9h2" />
         <path d="M13 9h3" />
@@ -66,7 +66,7 @@ const navItems = [
     label: "Coaching",
     match: (path: string) => path.startsWith("/coaching") || path.startsWith("/workouts") || path.startsWith("/roadmap"),
     icon: (active: boolean) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-6">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-[22px]">
         <path d="M6.5 6.5 17.5 17.5" />
         <path d="m21 21-1-1" />
         <path d="m3 3 1 1" />
@@ -82,7 +82,7 @@ const navItems = [
     label: "Check-in",
     match: (path: string) => path.startsWith("/check-ins"),
     icon: (active: boolean) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-6">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-[22px]">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         <path d="M8 10h8" />
         <path d="M8 14h5" />
@@ -94,7 +94,7 @@ const navItems = [
     label: "You",
     match: (path: string) => path.startsWith("/profile"),
     icon: (active: boolean) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-6">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-[22px]">
         <circle cx="12" cy="12" r="9" />
         <circle cx="12" cy="9.5" r="2.75" />
         <path d="M6.8 18.2a5.8 5.8 0 0 1 10.4 0" />
@@ -185,9 +185,9 @@ export function ClientAppShell({
         {!hideBottomNav && (
           <nav
             aria-label="Athlete navigation"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--c-border)] bg-[var(--c-nav-bg)] backdrop-blur-md"
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           >
-            <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+            <div className="glass-pill pointer-events-auto mx-auto grid max-w-sm grid-cols-4 rounded-full p-1.5">
               {navItems.map((item) => {
                 const active = item.match(pathname);
                 return (
@@ -195,9 +195,9 @@ export function ClientAppShell({
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold transition ${
+                    className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10.5px] font-semibold tracking-wide transition ${
                       active
-                        ? "text-[var(--c-accent)]"
+                        ? "bg-[var(--c-ink)] text-[var(--c-bg)] shadow-md"
                         : "text-[var(--c-muted)] hover:text-[var(--c-ink)]"
                     }`}
                   >

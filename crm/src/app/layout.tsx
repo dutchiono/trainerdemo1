@@ -1,30 +1,50 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Montserrat, JetBrains_Mono } from "next/font/google";
+import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const brandBody = Inter({
+  variable: "--font-brand-body",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const brandHeading = Montserrat({
+  variable: "--font-brand-heading",
+  subsets: ["latin"],
+  weight: ["600", "700", "800", "900"],
+});
+
+const brandMono = JetBrains_Mono({
+  variable: "--font-brand-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Trainer CRM",
-  description: "Client, program, scheduling and billing management for coaching teams.",
+  title: "JMDeLoCoaching — Coaching Workspace",
+  description: "Client, training program, scheduling, and billing workspace for JMDeLoCoaching (@delo_lifts).",
+  applicationName: "JMDeLoCoaching",
+  appleWebApp: { capable: true, title: "JMDeLo", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#2A2926",
+  viewportFit: "cover",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${brandBody.variable} ${brandHeading.variable} ${brandMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <PwaRegister />
+      </body>
     </html>
   );
 }

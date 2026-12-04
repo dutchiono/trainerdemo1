@@ -30,9 +30,13 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
     );
   }
 
+  const alertCount = await prisma.coachAlert.count({
+    where: { organizationId: session.user.organizationId, status: "UNREAD" },
+  });
+
   return (
-    <div className="min-h-screen bg-[#f5f7f5]">
-      <AppNavigation isClient={false} userName={session.user.name || "Coach"} role={session.user.role} />
+    <div className="min-h-screen bg-[#EEF0EA] text-[#2A2926]">
+      <AppNavigation isClient={false} userName={session.user.name || "Coach"} role={session.user.role} alertCount={alertCount} />
       <main className="min-w-0 px-4 py-6 md:ml-64 md:px-8 md:py-8 xl:px-10">
         <ViewModeSwitch clientView={false} />
         {children}

@@ -14,5 +14,5 @@ export function SpreadsheetArchiveButton({ sourceId }: { sourceId: string }) {
     setBusy(false); setMessage(response.ok ? `Archived: ${result.title}` : result.error || "Archive failed.");
     if (response.ok) router.refresh();
   }
-  return <div><button type="button" onClick={archive} disabled={busy} className="rounded-lg border border-[#91a494] px-4 py-2 text-sm font-black disabled:opacity-60">{busy ? "Archiving…" : "Archive mirror now"}</button>{message && <p role="status" className="mt-2 max-w-xl text-sm text-[#536057]">{message}</p>}</div>;
+  return <div><button type="button" onClick={archive} disabled={busy} className="rounded-lg border border-[#BDB2A1] px-4 py-2 text-sm font-black disabled:opacity-60">{busy ? "Archiving…" : "Archive mirror now"}</button>{message && <p role="status" className="mt-2 max-w-xl text-sm text-[#524E48]">{message}</p>}</div>;
 }

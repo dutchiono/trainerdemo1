@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import type { CheckInTrendRecord } from "@/components/CheckInTrends";
 import { formatCurrency, formatSubscriptionStatus } from "@/lib/billing";
+import { feedback, setTactileEnabled, tactileEnabled } from "@/lib/tactile";
 
 type WorkoutHistoryItem = {
   id: string;
@@ -130,6 +131,25 @@ export function ClientProfileView({
 }) {
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState("");
+  const tactileOn = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener("storage", notify);
+      window.addEventListener("jmdelo:tactile", notify);
+      return () => {
+        window.removeEventListener("storage", notify);
+        window.removeEventListener("jmdelo:tactile", notify);
+      };
+    },
+    tactileEnabled,
+    () => true,
+  );
+
+  function toggleTactile() {
+    const next = !tactileOn;
+    setTactileEnabled(next);
+    window.dispatchEvent(new Event("jmdelo:tactile"));
+    if (next) feedback("select");
+  }
 
   async function openBillingPortal() {
     setPortalError("");
@@ -357,6 +377,31 @@ export function ClientProfileView({
 
       {/* Account Actions */}
       <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)] space-y-3">
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <div>
+            <span className="block font-bold text-[var(--c-ink)]">Sounds &amp; haptics</span>
+            <span className="text-xs text-[var(--c-muted)]">Button feedback on this device</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={tactileOn}
+            onClick={toggleTactile}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+              tactileOn ? "bg-[var(--c-accent)]" : "bg-[var(--c-border)]"
+            }`}
+          >
+            <span
+              className={`absolute top-1 size-5 rounded-full bg-white shadow transition ${
+                tactileOn ? "left-6" : "left-1"
+              }`}
+            />
+            <span className="sr-only">Turn sounds and haptics {tactileOn ? "off" : "on"}</span>
+          </button>
+        </div>
+
+        <div className="h-px bg-[var(--c-border)]" />
+
         <div className="flex items-center justify-between text-sm">
           <span className="font-bold text-[var(--c-ink)]">Coach–athlete agreement</span>
           <Link href="/onboarding" className="text-xs font-bold text-[var(--c-accent)]">

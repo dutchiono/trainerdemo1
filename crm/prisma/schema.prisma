@@ -172,6 +172,7 @@ model Organization {
   exerciseLibrary      ExerciseLibraryEntry[]
   onboardingTemplate   OnboardingTemplate?
   tasks                Task[]
+  coachAlerts          CoachAlert[]
 }
 
 model User {
@@ -313,6 +314,8 @@ model Client {
   subscriptions       Subscription[]
   athleteGoals        AthleteGoal[]
   onboardingAgreement OnboardingAgreement?
+  coachAlerts         CoachAlert[]
+  nutritionPlan       NutritionPlan?
 
   @@index([organizationId, status])
   @@index([organizationId, assignedTrainerId])
@@ -350,6 +353,8 @@ model ProgramAssignment {
   status          AssignmentStatus @default(ACTIVE)
   startsOn        DateTime
   endsOn          DateTime?
+  trackKey        String           @default("STANDARD")
+  weekOffset      Int              @default(0)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   workoutSessions WorkoutSession[]
@@ -368,6 +373,10 @@ model WorkoutPlanRevision {
   phaseGoal     String?
   sourceSheetId Int?
   sourceRange   String?
+  phaseStage    String              @default("START")
+  startWeek     Int                 @default(1)
+  endWeek       Int                 @default(12)
+  trackKey      String              @default("STANDARD")
   active        Boolean             @default(false)
   importedAt    DateTime            @default(now())
   templates     WorkoutTemplate[]
@@ -463,6 +472,7 @@ model WorkoutTemplateExercise {
   cues                 String?
   intent               String?
   videoUrl             String?
+  weekOverrides        Json?
   sortOrder            Int                     @default(0)
   sourceRow            Int?
   results              WorkoutExerciseResult[]
@@ -827,4 +837,67 @@ model AuditEvent {
 
   @@index([organizationId, createdAt])
   @@index([entityType, entityId])
+}
+
+enum CoachAlertType {
+  EXERCISE_SUBSTITUTED
+  INJURY_PAIN
+  CANNOT_PERFORM
+  FEEDBACK
+}
+
+enum CoachAlertStatus {
+  UNREAD
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model CoachAlert {
+  id                  String           @id @default(cuid())
+  organizationId      String
+  organization        Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientId            String
+  client              Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  workoutTemplateId   String?
+  weekNumber          Int?
+  type                CoachAlertType
+  severity            String           @default("INFO")
+  title               String
+  details             String?
+  originalMovement    String?
+  substitutedMovement String?
+  bodyArea            String?
+  painLevel           Int?
+  reason              String?
+  status              CoachAlertStatus @default(UNREAD)
+  trainerNote         String?
+  emailedAt           DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([clientId, createdAt])
+}
+
+model NutritionPlan {
+  id                  String   @id @default(cuid())
+  clientId            String   @unique
+  client              Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  weightLb            Decimal? @db.Decimal(6, 1)
+  heightIn            Decimal? @db.Decimal(5, 1)
+  age                 Int?
+  sex                 String?
+  activityLevel       String   @default("MODERATE")
+  goal                String   @default("RECOMP")
+  trainingDaysPerWeek Int      @default(4)
+  caloriesTarget      Int?
+  proteinGrams        Int?
+  carbsGrams          Int?
+  fatGrams            Int?
+  waterOunces         Int?
+  schedule            Json?
+  notes               String?
+  coachOverride       Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
