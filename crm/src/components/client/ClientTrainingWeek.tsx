@@ -5,31 +5,24 @@ import Link from "next/link";
 import { WeekStrip } from "@/components/client/WeekStrip";
 import type { WeekDaySlot } from "@/lib/client-experience";
 
-type WeekBundle = {
-  weekNumber: number;
-  slots: WeekDaySlot[];
-};
-
 export function ClientTrainingWeek({
   programName,
   phaseName,
   phaseOverview,
   phaseGoal,
-  initialWeek,
-  weeks,
+  weekNumber,
+  totalWeeks,
+  slots,
 }: {
   programName: string;
   phaseName: string;
   phaseOverview: string | null;
   phaseGoal: string | null;
-  initialWeek: number;
-  weeks: WeekBundle[];
+  weekNumber: number;
+  totalWeeks: number;
+  slots: WeekDaySlot[];
 }) {
-  const [weekNumber, setWeekNumber] = useState(initialWeek);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
-
-  const currentBundle = weeks.find((w) => w.weekNumber === weekNumber) || weeks[0];
-  const slots = currentBundle?.slots || [];
 
   function handleSelectDay(dayNumber: number) {
     setSelectedDay(dayNumber);
@@ -59,33 +52,25 @@ export function ClientTrainingWeek({
 
         {/* Week Switcher */}
         <div className="flex items-center gap-1 rounded-full border border-[var(--c-border)] bg-[var(--c-surface)] p-1 text-xs font-bold">
-          <button
-            type="button"
-            disabled={weekNumber <= 1}
-            onClick={() => {
-              setWeekNumber((w) => Math.max(1, w - 1));
-              setSelectedDay(null);
-            }}
+          <Link
+            href={weekNumber > 1 ? `/workouts?week=${weekNumber - 1}` : "/workouts?week=1"}
+            aria-disabled={weekNumber <= 1}
             aria-label="Previous week"
-            className="grid size-7 place-items-center rounded-full text-[var(--c-ink)] transition hover:bg-[var(--c-surface-muted)] disabled:opacity-30"
+            className={`grid size-7 place-items-center rounded-full text-[var(--c-ink)] transition hover:bg-[var(--c-surface-muted)] ${weekNumber <= 1 ? "pointer-events-none opacity-30" : ""}`}
           >
             ‹
-          </button>
+          </Link>
           <span className="px-2 text-[var(--c-ink)]">
-            Wk {weekNumber}/{weeks.length}
+            Wk {weekNumber}/{totalWeeks}
           </span>
-          <button
-            type="button"
-            disabled={weekNumber >= weeks.length}
-            onClick={() => {
-              setWeekNumber((w) => Math.min(weeks.length, w + 1));
-              setSelectedDay(null);
-            }}
+          <Link
+            href={weekNumber < totalWeeks ? `/workouts?week=${weekNumber + 1}` : `/workouts?week=${totalWeeks}`}
+            aria-disabled={weekNumber >= totalWeeks}
             aria-label="Next week"
-            className="grid size-7 place-items-center rounded-full text-[var(--c-ink)] transition hover:bg-[var(--c-surface-muted)] disabled:opacity-30"
+            className={`grid size-7 place-items-center rounded-full text-[var(--c-ink)] transition hover:bg-[var(--c-surface-muted)] ${weekNumber >= totalWeeks ? "pointer-events-none opacity-30" : ""}`}
           >
             ›
-          </button>
+          </Link>
         </div>
       </header>
 

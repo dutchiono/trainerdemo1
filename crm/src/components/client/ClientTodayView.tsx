@@ -24,6 +24,7 @@ export type TodayNutrition = {
   carbs: number | null;
   fat: number | null;
   water: number | null;
+  schedule: string[];
 };
 
 function greeting(hour: number) {
@@ -201,6 +202,7 @@ export function ClientTodayView({
                 ))}
               </div>
             </div>
+            {nutrition.schedule.length > 0 && <div className="mt-4 border-t border-[var(--c-border)] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--c-muted)]">Today&apos;s schedule</p><ul className="mt-2 space-y-1">{nutrition.schedule.map((item, index) => <li key={`${item}-${index}`} className="text-sm text-[var(--c-ink)]">{item}</li>)}</ul></div>}
           </div>
         </section>
       )}

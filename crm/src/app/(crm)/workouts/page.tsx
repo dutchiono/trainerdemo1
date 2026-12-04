@@ -18,11 +18,13 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
   const clientPreview = session.user.role !== "CLIENT" && view.clientView;
 
   if (view.clientView) {
+    const requestedWeek = query.week ? Number(query.week) : NaN;
     const { todayKey, programData } = await getClientWorkspaceData({
       organizationId,
       userId: session.user.id,
       role: session.user.role,
       previewClientId: view.previewClientId,
+      weekNumber: Number.isInteger(requestedWeek) ? requestedWeek : undefined,
     });
 
     if (!programData) {
@@ -46,25 +48,11 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
       );
     }
 
-    const weeks = Array.from({ length: programData.durationWeeks }, (_, index) => {
-      const weekNumber = index + 1;
-      return {
-        weekNumber,
-        slots: buildWeekSlots({
-          startsOn: programData.startsOn,
-          weekNumber,
-          todayKey,
-          templates: programData.templates,
-          sessions: programData.sessions,
-        }),
-      };
-    });
-
-    const requestedWeek = query.week ? Number(query.week) : NaN;
     const initialWeek =
       Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= programData.durationWeeks
         ? requestedWeek
         : programData.currentWeek;
+    const slots = buildWeekSlots({ startsOn: programData.startsOn, weekNumber: initialWeek, todayKey, templates: programData.templates, sessions: programData.sessions });
 
     return (
       <ClientTrainingWeek
@@ -72,8 +60,9 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
         phaseName={programData.phaseName}
         phaseOverview={programData.phaseOverview}
         phaseGoal={programData.phaseGoal}
-        initialWeek={initialWeek}
-        weeks={weeks}
+        weekNumber={initialWeek}
+        totalWeeks={programData.durationWeeks}
+        slots={slots}
       />
     );
   }

@@ -18,14 +18,15 @@ export default async function ClientWorkoutDetailPage({
   const view = await getViewMode(session.user.role);
   if (!view.clientView) redirect("/workouts");
 
-  const [{ templateId }, query, workspace, libraryEntries] = await Promise.all([
-    params,
-    searchParams,
+  const [{ templateId }, query] = await Promise.all([params, searchParams]);
+  const requestedWeek = query.week ? Number(query.week) : NaN;
+  const [workspace, libraryEntries] = await Promise.all([
     getClientWorkspaceData({
       organizationId: session.user.organizationId,
       userId: session.user.id,
       role: session.user.role,
       previewClientId: view.previewClientId,
+      weekNumber: Number.isInteger(requestedWeek) ? requestedWeek : undefined,
     }),
     prisma.exerciseLibraryEntry.findMany({
       where: { organizationId: session.user.organizationId, active: true },
@@ -40,7 +41,6 @@ export default async function ClientWorkoutDetailPage({
   const template = programData.templates.find((item) => item.id === templateId);
   if (!template) notFound();
 
-  const requestedWeek = query.week ? Number(query.week) : NaN;
   const weekNumber =
     Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= programData.durationWeeks
       ? requestedWeek

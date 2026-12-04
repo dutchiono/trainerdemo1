@@ -140,6 +140,7 @@ export default async function DashboardPage() {
                 carbs: client.nutritionPlan.carbsGrams,
                 fat: client.nutritionPlan.fatGrams,
                 water: client.nutritionPlan.waterOunces,
+                schedule: Array.isArray(client.nutritionPlan.schedule) ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string") : [],
               }
             : null
         }

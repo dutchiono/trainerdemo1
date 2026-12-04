@@ -18,10 +18,6 @@ function displayDate(value: Date) {
   return value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-function phaseEnd(startsOn: Date, endsOn: Date | null, durationWeeks: number) {
-  return endsOn || new Date(startsOn.getTime() + (durationWeeks * 7 - 1) * DAY);
-}
-
 export default async function RoadmapPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
@@ -45,12 +41,14 @@ export default async function RoadmapPage() {
           status: true,
           startsOn: true,
           endsOn: true,
+          trackKey: true,
+          weekOffset: true,
           program: {
             select: {
               name: true,
               description: true,
               durationWeeks: true,
-              workoutRevisions: { where: { active: true }, take: 1, select: { phaseName: true, phaseOverview: true, phaseGoal: true } },
+              workoutRevisions: { where: { active: true }, orderBy: { startWeek: "asc" }, select: { id: true, phaseName: true, phaseOverview: true, phaseGoal: true, phaseStage: true, startWeek: true, endWeek: true, trackKey: true } },
             },
           },
         },
@@ -62,15 +60,24 @@ export default async function RoadmapPage() {
 
   const todayKey = dateKey(new Date(), organization.timezone);
   const today = new Date(`${todayKey}T12:00:00Z`);
-  const phases = client.programAssignments.map((assignment) => {
-    const durationWeeks = assignment.program.durationWeeks || 4;
-    const end = phaseEnd(assignment.startsOn, assignment.endsOn, durationWeeks);
-    const revision = assignment.program.workoutRevisions[0];
-    const state = assignment.startsOn > today ? "UPCOMING" : end < today || assignment.status === "COMPLETED" ? "COMPLETED" : "CURRENT";
-    const elapsed = Math.max(0, Math.floor((today.getTime() - assignment.startsOn.getTime()) / DAY) + 1);
-    const totalDays = durationWeeks * 7;
-    return { ...assignment, durationWeeks, end, revision, state, progress: state === "COMPLETED" ? 100 : state === "UPCOMING" ? 0 : Math.min(100, Math.round((elapsed / totalDays) * 100)) };
-  });
+  const phases = client.programAssignments.flatMap((assignment) => {
+    const trackRevisions = assignment.program.workoutRevisions.filter((revision) => revision.trackKey === assignment.trackKey);
+    const revisions = assignment.program.workoutRevisions.filter((revision) =>
+      revision.trackKey === assignment.trackKey ||
+      (revision.trackKey === "STANDARD" && !trackRevisions.some((track) => track.startWeek <= revision.endWeek && track.endWeek >= revision.startWeek)),
+    );
+    return revisions.map((revision) => {
+      const startOffsetWeeks = revision.startWeek - 1 - assignment.weekOffset;
+      const startsOn = new Date(assignment.startsOn.getTime() + startOffsetWeeks * 7 * DAY);
+      const durationWeeks = revision.endWeek - revision.startWeek + 1;
+      const calculatedEnd = new Date(startsOn.getTime() + (durationWeeks * 7 - 1) * DAY);
+      const end = assignment.endsOn && assignment.endsOn < calculatedEnd ? assignment.endsOn : calculatedEnd;
+      const state = startsOn > today ? "UPCOMING" : end < today || assignment.status === "COMPLETED" ? "COMPLETED" : "CURRENT";
+      const elapsed = Math.max(0, Math.floor((today.getTime() - startsOn.getTime()) / DAY) + 1);
+      const totalDays = durationWeeks * 7;
+      return { ...assignment, startsOn, durationWeeks, end, revision, state, progress: state === "COMPLETED" ? 100 : state === "UPCOMING" ? 0 : Math.min(100, Math.round((elapsed / totalDays) * 100)) };
+    });
+  }).sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime());
   const visiblePhases = phases.filter((phase) => phase.end >= new Date(today.getTime() - 90 * DAY));
   const current = phases.find((phase) => phase.state === "CURRENT") || null;
   const upcoming = phases.filter((phase) => phase.state === "UPCOMING");

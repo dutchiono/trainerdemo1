@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 
 export type SetLogItem = {
   set: number;
@@ -23,6 +24,13 @@ export type ClientExercise = {
   videoUrl: string | null;
   section: "Warmup" | "Training";
 };
+
+type ExerciseWeekOverride = Partial<
+  Pick<
+    ClientExercise,
+    "movement" | "sets" | "reps" | "target" | "intensity" | "intensityDescription" | "rest" | "cues" | "intent" | "videoUrl"
+  >
+>;
 
 export type ClientWorkoutTemplate = {
   id: string;
@@ -182,6 +190,7 @@ export async function getClientWorkspaceData(args: {
   userId: string;
   role: string;
   previewClientId: string | null;
+  weekNumber?: number;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
@@ -241,7 +250,7 @@ export async function getClientWorkspaceData(args: {
                     orderBy: { sortOrder: "asc" },
                   },
                 },
-                take: 1,
+                orderBy: [{ startWeek: "asc" }, { importedAt: "desc" }],
               },
             },
           },
@@ -262,7 +271,13 @@ export async function getClientWorkspaceData(args: {
 
   const libraryByName = new Map(exerciseLibrary.map((entry) => [entry.name.trim().toLowerCase(), entry]));
   const assignment = client.programAssignments[0] || null;
-  const revision = assignment?.program.workoutRevisions[0] || null;
+  const durationWeeks = assignment?.program.durationWeeks || 4;
+  const currentWeek = assignment
+    ? programWeek(computeCurrentProgramWeek(assignment.startsOn, todayKey, durationWeeks), assignment.weekOffset, durationWeeks)
+    : 1;
+  const requestedWeek = Math.max(1, Math.min(durationWeeks, args.weekNumber || currentWeek));
+  const revisions = assignment?.program.workoutRevisions || [];
+  const revision = selectPhaseForWeek(revisions, assignment?.trackKey || "STANDARD", requestedWeek);
 
   let programData: {
     assignmentId: string;
@@ -271,6 +286,10 @@ export async function getClientWorkspaceData(args: {
     phaseName: string;
     phaseOverview: string | null;
     phaseGoal: string | null;
+    phaseStage: string;
+    phaseStartWeek: number;
+    phaseEndWeek: number;
+    trackKey: string;
     durationWeeks: number;
     startsOn: Date;
     currentWeek: number;
@@ -280,7 +299,6 @@ export async function getClientWorkspaceData(args: {
   } | null = null;
 
   if (assignment && revision) {
-    const durationWeeks = assignment.program.durationWeeks || 4;
     const templates: ClientWorkoutTemplate[] = revision.templates.map((template) => ({
       id: template.id,
       name: template.name,
@@ -291,19 +309,22 @@ export async function getClientWorkspaceData(args: {
       purpose: template.purpose,
       exercises: template.exercises.map((exercise, idx) => {
         const lib = libraryByName.get(exercise.movement.trim().toLowerCase());
+        const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, requestedWeek);
+        const movement = override.movement || exercise.movement;
+        const resolvedLib = libraryByName.get(movement.trim().toLowerCase()) || lib;
         return {
           id: exercise.id,
-          movement: exercise.movement,
-          sets: exercise.sets,
-          reps: exercise.reps,
-          target: exercise.target,
-          intensity: exercise.intensity,
-          intensityDescription: exercise.intensityDescription,
-          rest: exercise.rest,
-          cues: exercise.cues,
-          intent: exercise.intent,
-          videoUrl: exercise.videoUrl || lib?.videoUrl || null,
-          section: classifySection(exercise.movement, idx, lib?.role),
+          movement,
+          sets: override.sets ?? exercise.sets,
+          reps: override.reps ?? exercise.reps,
+          target: override.target ?? exercise.target,
+          intensity: override.intensity ?? exercise.intensity,
+          intensityDescription: override.intensityDescription ?? exercise.intensityDescription,
+          rest: override.rest ?? exercise.rest,
+          cues: override.cues ?? exercise.cues,
+          intent: override.intent ?? exercise.intent,
+          videoUrl: override.videoUrl ?? exercise.videoUrl ?? resolvedLib?.videoUrl ?? null,
+          section: classifySection(movement, idx, resolvedLib?.role),
         };
       }),
     }));
@@ -330,7 +351,6 @@ export async function getClientWorkspaceData(args: {
       })),
     }));
 
-    const currentWeek = computeCurrentProgramWeek(assignment.startsOn, todayKey, durationWeeks);
     const currentWeekSlots = buildWeekSlots({
       startsOn: assignment.startsOn,
       weekNumber: currentWeek,
@@ -346,6 +366,10 @@ export async function getClientWorkspaceData(args: {
       phaseName: revision.phaseName,
       phaseOverview: revision.phaseOverview,
       phaseGoal: revision.phaseGoal,
+      phaseStage: revision.phaseStage,
+      phaseStartWeek: revision.startWeek,
+      phaseEndWeek: revision.endWeek,
+      trackKey: assignment.trackKey,
       durationWeeks,
       startsOn: assignment.startsOn,
       currentWeek,
