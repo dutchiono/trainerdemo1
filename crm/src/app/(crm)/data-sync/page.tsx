@@ -5,13 +5,14 @@ import { PageHeader } from "@/components/PageHeader";
 import { SpreadsheetCheckButton } from "@/components/SpreadsheetCheckButton";
 import { SpreadsheetArchiveButton } from "@/components/SpreadsheetArchiveButton";
 import { SpreadsheetSourceManager } from "@/components/SpreadsheetSourceManager";
+import { SpreadsheetSyncControls } from "@/components/SpreadsheetSyncControls";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { googleSheetsConnection } from "@/lib/sheets/google-sheets";
 import { trainerWorkbook, trainerWorkbookSource } from "@/lib/sheets/trainer-workbook";
 
 const statusCopy = { NOT_CONFIGURED: "Connection needed", READY: "Ready", CHECKING: "Checking", IN_SYNC: "In sync", CHANGES_DETECTED: "Changes waiting", NEEDS_REVIEW: "Review required", ERROR: "Check failed" } as const;
-const roleCopy: Record<string, string> = { SOURCE: "Jon’s editable source", HUMAN_MIRROR: "Human-readable server mirror", REFERENCE: "Reference workbook" };
+const roleCopy: Record<string, string> = { SOURCE: "Jon’s Main Template (Read-Only)", HUMAN_MIRROR: "Our Working Copy (App Syncs Here)", REFERENCE: "Reference workbook" };
 const readinessRows = [
   { area: "Session focus", source: "OVERVIEW", present: "Name, intent, purpose", missing: "Nothing", result: "Selection fills its purpose." },
   { area: "Intensity", source: "OVERVIEW", present: "Name, intent, purpose", missing: "Nothing", result: "Selection fills its description." },
@@ -38,7 +39,9 @@ export default async function DataSyncPage() {
   const connection = googleSheetsConnection();
 
   return <>
-    <PageHeader eyebrow="DATA" title="Spreadsheet sources" description="Discover live workbooks, review changes, then import approved data into the app." />
+    <PageHeader eyebrow="DATA" title="Spreadsheet sync" description="Pull updates from Jon’s Main template into our Working Copy & App, and push App edits back to our Copy." />
+
+    <SpreadsheetSyncControls hasMain={sources.some((s) => s.sourceRole === "SOURCE")} />
 
     <section className="mb-6 rounded-2xl border border-[#dce4dc] bg-white p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-black">Workbook registry</h2><p className="text-sm text-[#6b756d]">One source per job: original, safety copy, nutrition library, program library, or another future workbook.</p></div><span className={`rounded-full px-3 py-1 text-sm font-bold ${connection.configured ? "bg-[#edf6e7]" : "bg-[#fff3df]"}`}>{connection.configured ? "Google credential installed" : "Google credential missing"}</span></div>

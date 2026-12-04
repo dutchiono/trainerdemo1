@@ -301,6 +301,7 @@ model Client {
   goals               String?
   medicalNotes        String?
   privateNotes        String?
+  stripeCustomerId    String?
   joinedAt            DateTime?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
@@ -698,13 +699,19 @@ model Invoice {
   status                  InvoiceStatus     @default(DRAFT)
   currency                String            @default("usd")
   subtotalCents           Int
+  discountCents           Int               @default(0)
+  discountType            String?
+  discountValue           Int?
+  discountLabel           String?
   taxCents                Int               @default(0)
   totalCents              Int
   amountPaidCents         Int               @default(0)
+  notes                   String?
   dueAt                   DateTime?
   paidAt                  DateTime?
   stripeCustomerId        String?
   stripeCheckoutSessionId String?           @unique
+  stripeInvoiceId         String?           @unique
   publicToken             String            @unique @default(cuid())
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt
@@ -718,17 +725,22 @@ model Invoice {
 }
 
 model Service {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name           String
-  description    String?
-  priceCents     Int
-  currency       String       @default("usd")
-  recurring      Boolean      @default(false)
-  active         Boolean      @default(true)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id                    String         @id @default(cuid())
+  organizationId        String
+  organization          Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                  String
+  description           String?
+  priceCents            Int
+  yearlyPriceCents      Int?
+  yearlyDiscountPercent Int?
+  billingInterval       String         @default("one_time")
+  currency              String         @default("usd")
+  recurring             Boolean        @default(false)
+  active                Boolean        @default(true)
+  sortOrder             Int            @default(0)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  subscriptions         Subscription[]
 
   @@index([organizationId, active])
 }
@@ -753,10 +765,12 @@ model Payment {
   invoiceId               String
   invoice                 Invoice       @relation(fields: [invoiceId], references: [id])
   status                  PaymentStatus @default(PENDING)
+  method                  String        @default("STRIPE")
   amountCents             Int
   currency                String        @default("usd")
+  note                    String?
   stripePaymentIntentId   String?       @unique
-  stripeCheckoutSessionId String        @unique
+  stripeCheckoutSessionId String?       @unique
   stripeChargeId          String?       @unique
   failureMessage          String?
   paidAt                  DateTime?
@@ -768,22 +782,32 @@ model Payment {
 }
 
 model Subscription {
-  id                   String             @id @default(cuid())
-  organizationId       String
-  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  clientId             String
-  client               Client             @relation(fields: [clientId], references: [id])
-  invoiceId            String?
-  invoice              Invoice?           @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  status               SubscriptionStatus @default(INCOMPLETE)
-  amountCents          Int
-  currency             String             @default("usd")
-  interval             String             @default("month")
-  stripeCustomerId     String?
-  stripeSubscriptionId String?            @unique
-  currentPeriodEnd     DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  id                      String             @id @default(cuid())
+  organizationId          String
+  organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientId                String
+  client                  Client             @relation(fields: [clientId], references: [id])
+  serviceId               String?
+  service                 Service?           @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  invoiceId               String?
+  invoice                 Invoice?           @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  planName                String             @default("Coaching plan")
+  status                  SubscriptionStatus @default(INCOMPLETE)
+  amountCents             Int
+  baseAmountCents         Int                @default(0)
+  discountPercent         Int?
+  discountLabel           String?
+  currency                String             @default("usd")
+  interval                String             @default("month")
+  publicToken             String?            @unique
+  stripeCustomerId        String?
+  stripeCheckoutSessionId String?            @unique
+  stripeSubscriptionId    String?            @unique
+  currentPeriodEnd        DateTime?
+  cancelAtPeriodEnd       Boolean            @default(false)
+  canceledAt              DateTime?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
 
   @@index([organizationId, status])
   @@index([clientId, status])

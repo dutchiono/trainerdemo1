@@ -13,7 +13,7 @@ export const trainerWorkbook = {
     { id: 1549394885, title: "Input Calculator & Macro Output", range: "A1:U34", kind: "Nutrition calculator" },
     { id: 1854124222, title: "APPENDIX / FAQ", range: "B2:D13", kind: "Education" },
     { id: 1318659601, title: "MEAL PLAN OVERVIEW", range: "B1:P21", kind: "Nutrition summary" },
-    { id: 288708342, title: "Exercise Listing", range: "A1:L412", kind: "Exercise library", requiredColumnCount: 12 },
+    { id: 288708342, title: "Exercise Listing", range: "A1:L1000", kind: "Exercise library", requiredColumnCount: 12 },
     { id: 0, title: "Food & Supplement Listing", range: "B1:O154", kind: "Food and supplement library" },
   ],
 } as const;

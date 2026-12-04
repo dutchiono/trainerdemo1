@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, createSign } from "node:crypto";
-import { trainerWorkbook, type WorkbookIssue } from "./trainer-workbook";
+import { trainerWorkbook, trainerWorkbookSource, type WorkbookIssue } from "./trainer-workbook";
 
 type ServiceAccount = { client_email: string; private_key: string; token_uri?: string };
 type SheetProperties = { sheetId: number; title: string; hidden?: boolean; gridProperties?: { rowCount?: number; columnCount?: number } };
@@ -59,17 +59,89 @@ async function accessToken(account: ServiceAccount) {
   return data.access_token;
 }
 
-async function googleGet<T>(path: string, token: string): Promise<T> {
+async function googleRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`https://sheets.googleapis.com/v4/${path}`, {
-    headers: { authorization: `Bearer ${token}` },
+    ...init,
+    headers: { authorization: `Bearer ${token}`, ...(init?.headers || {}) },
     cache: "no-store",
   });
   if (!response.ok) {
     const body = await response.text();
-    if (response.status === 403 || response.status === 404) throw new Error("Share the spreadsheet with the configured service account as Viewer");
-    throw new Error(`Google Sheets request failed (${response.status}): ${body.slice(0, 160)}`);
+    if (response.status === 403 || response.status === 404) throw new Error("Share the spreadsheet with the configured service account (Viewer on Main, Editor on Copy)");
+    throw new Error(`Google Sheets request failed (${response.status}): ${body.slice(0, 200)}`);
   }
   return response.json() as Promise<T>;
+}
+
+function googleGet<T>(path: string, token: string): Promise<T> {
+  return googleRequest<T>(path, token);
+}
+
+export async function readSheetRanges(
+  spreadsheetId: string,
+  ranges: string[],
+  valueRenderOption: "FORMATTED_VALUE" | "UNFORMATTED_VALUE" | "FORMULA" = "FORMATTED_VALUE",
+): Promise<ValueRange[]> {
+  const account = credentials();
+  if (!account) throw new Error("Google Sheets credentials are not configured on the server");
+  if (!ranges.length) return [];
+  const token = await accessToken(account);
+  const query = new URLSearchParams({ valueRenderOption });
+  for (const range of ranges) query.append("ranges", range);
+  const data = await googleGet<{ valueRanges?: ValueRange[] }>(
+    `spreadsheets/${spreadsheetId}/values:batchGet?${query}`,
+    token,
+  );
+  return data.valueRanges || [];
+}
+
+export async function writeSheetRange(
+  spreadsheetId: string,
+  range: string,
+  values: (string | number)[][],
+) {
+  if (spreadsheetId === trainerWorkbookSource.id) {
+    throw new Error("Safety lock: writing to Jon's Main template is disabled. Only the working Copy can be updated.");
+  }
+  const account = credentials();
+  if (!account) throw new Error("Google Sheets credentials are not configured on the server");
+  const token = await accessToken(account);
+  const encoded = encodeURIComponent(range);
+  return googleRequest<{ updatedCells?: number; updatedRows?: number }>(
+    `spreadsheets/${spreadsheetId}/values/${encoded}?valueInputOption=USER_ENTERED`,
+    token,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ range, majorDimension: "ROWS", values }),
+    },
+  );
+}
+
+export async function clearSheetRange(spreadsheetId: string, range: string) {
+  if (spreadsheetId === trainerWorkbookSource.id) {
+    throw new Error("Safety lock: clearing Jon's Main template is disabled. Only the working Copy can be updated.");
+  }
+  const account = credentials();
+  if (!account) throw new Error("Google Sheets credentials are not configured on the server");
+  const token = await accessToken(account);
+  const encoded = encodeURIComponent(range);
+  return googleRequest<Record<string, unknown>>(
+    `spreadsheets/${spreadsheetId}/values/${encoded}:clear`,
+    token,
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+  );
+}
+
+function headerColumnCount(rows: unknown[][] | undefined): number {
+  if (!rows?.length) return 0;
+  for (const row of rows.slice(0, 5)) {
+    const joined = row.map((cell) => String(cell ?? "").trim().toLowerCase()).join("|");
+    if (joined.includes("exercise") && (joined.includes("video") || joined.includes("no.") || joined.includes("notes"))) {
+      return row.filter((cell) => String(cell ?? "").trim() !== "").length;
+    }
+  }
+  return rows[0]?.length || 0;
 }
 
 export async function fetchWorkbookSnapshot(workbook: WorkbookDefinition) {
@@ -77,35 +149,65 @@ export async function fetchWorkbookSnapshot(workbook: WorkbookDefinition) {
   if (!account) throw new Error("Google Sheets credentials are not configured on the server");
   const token = await accessToken(account);
   const metadata = await googleGet<SpreadsheetMetadata>(`spreadsheets/${workbook.id}?includeGridData=false`, token);
-  const expectedSheets = workbook.sheets || [];
+  const liveSheets = metadata.sheets?.map(({ properties }) => properties) || [];
+
+  // Match known template sheets on both the Copy and Jon's Main workbook so cell values are always read
+  const expectedSheets: readonly ExpectedSheet[] = workbook.sheets?.length
+    ? workbook.sheets
+    : trainerWorkbook.sheets.filter((known) =>
+        liveSheets.some(
+          (live) => live.sheetId === known.id || live.title.toLowerCase() === known.title.toLowerCase(),
+        ),
+      );
+
   let values: { spreadsheetId: string; valueRanges?: ValueRange[] } = { spreadsheetId: workbook.id, valueRanges: [] };
   if (expectedSheets.length) {
-    const query = new URLSearchParams({ valueRenderOption: "FORMULA", dateTimeRenderOption: "SERIAL_NUMBER" });
-    for (const sheet of expectedSheets) query.append("ranges", `'${sheet.title.replaceAll("'", "''")}'!${sheet.range}`);
-    values = await googleGet<{ spreadsheetId: string; valueRanges?: ValueRange[] }>(`spreadsheets/${workbook.id}/values:batchGet?${query}`, token);
+    const query = new URLSearchParams({ valueRenderOption: "FORMATTED_VALUE" });
+    for (const sheet of expectedSheets) {
+      const matched = liveSheets.find(
+        (live) => live.sheetId === sheet.id || live.title.toLowerCase() === sheet.title.toLowerCase(),
+      );
+      const title = matched?.title || sheet.title;
+      query.append("ranges", `'${title.replaceAll("'", "''")}'!${sheet.range}`);
+    }
+    values = await googleGet<{ spreadsheetId: string; valueRanges?: ValueRange[] }>(
+      `spreadsheets/${workbook.id}/values:batchGet?${query}`,
+      token,
+    );
   }
 
-  const observed = new Map((metadata.sheets || []).map(({ properties }) => [properties.sheetId, properties]));
+  const observed = new Map(liveSheets.map((properties) => [properties.sheetId, properties]));
   const issues: WorkbookIssue[] = [];
-  for (const expected of expectedSheets) {
-    const actual = observed.get(expected.id);
-    if (!actual) issues.push({ severity: "ERROR", code: "SHEET_MISSING", sheetId: expected.id, sheetName: expected.title, message: `Missing sheet: ${expected.title}` });
-    else if (actual.title !== expected.title) issues.push({ severity: "ERROR", code: "SHEET_RENAMED", sheetId: expected.id, sheetName: actual.title, message: `${expected.title} was renamed to ${actual.title}` });
-  }
-  for (const actual of observed.values()) {
-    if (expectedSheets.length && !expectedSheets.some((expected) => expected.id === actual.sheetId)) issues.push({ severity: "INFO", code: "SHEET_ADDED", sheetId: actual.sheetId, sheetName: actual.title, message: `New sheet detected: ${actual.title}` });
+  if (workbook.sheets?.length) {
+    for (const expected of expectedSheets) {
+      const actual = observed.get(expected.id);
+      if (!actual) issues.push({ severity: "ERROR", code: "SHEET_MISSING", sheetId: expected.id, sheetName: expected.title, message: `Missing sheet: ${expected.title}` });
+      else if (actual.title !== expected.title) issues.push({ severity: "ERROR", code: "SHEET_RENAMED", sheetId: expected.id, sheetName: actual.title, message: `${expected.title} was renamed to ${actual.title}` });
+    }
+    for (const actual of observed.values()) {
+      if (!expectedSheets.some((expected) => expected.id === actual.sheetId)) issues.push({ severity: "INFO", code: "SHEET_ADDED", sheetId: actual.sheetId, sheetName: actual.title, message: `New sheet detected: ${actual.title}` });
+    }
   }
   expectedSheets.forEach((expected, index) => {
     if (!expected.requiredColumnCount) return;
-    const firstRow = values.valueRanges?.[index]?.values?.[0] || [];
-    if (firstRow.length < expected.requiredColumnCount) issues.push({ severity: "WARNING", code: "COLUMNS_MISSING", sheetId: expected.id, sheetName: expected.title, message: `${expected.title} has ${firstRow.length} configured columns; ${expected.requiredColumnCount} are expected for automatic exercise lookups.`, details: { observedColumnCount: firstRow.length, expectedColumnCount: expected.requiredColumnCount } });
+    const cols = headerColumnCount(values.valueRanges?.[index]?.values);
+    if (cols < expected.requiredColumnCount) {
+      issues.push({
+        severity: "WARNING",
+        code: "COLUMNS_MISSING",
+        sheetId: expected.id,
+        sheetName: expected.title,
+        message: `${expected.title} has ${cols} header columns; ${expected.requiredColumnCount} columns unlock automatic focus/cues/intent defaults (Notes & Video URLs still import cleanly).`,
+        details: { observedColumnCount: cols, expectedColumnCount: expected.requiredColumnCount },
+      });
+    }
   });
 
   const snapshot = {
     spreadsheetId: metadata.spreadsheetId,
     title: metadata.properties?.title || workbook.title,
     timezone: metadata.properties?.timeZone || null,
-    sheets: metadata.sheets?.map(({ properties }) => properties) || [],
+    sheets: liveSheets,
     valueRanges: values.valueRanges || [],
   };
   const fingerprint = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");

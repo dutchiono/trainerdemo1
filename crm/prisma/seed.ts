@@ -52,9 +52,9 @@ async function main() {
   }
   const services = await prisma.service.count({ where: { organizationId: organization.id } });
   if (!services) await prisma.service.createMany({ data: [
-    { organizationId: organization.id, name: "Monthly coaching", description: "Training plan, check-ins and feedback", priceCents: 14900, recurring: true },
-    { organizationId: organization.id, name: "Personal training session", description: "One scheduled training session", priceCents: 7500 },
-    { organizationId: organization.id, name: "Nutrition review", description: "Nutrition plan review and updates", priceCents: 5000 },
+    { organizationId: organization.id, name: "Monthly coaching", description: "Training plan, weekly check-ins, and coach feedback", priceCents: 14900, yearlyPriceCents: 149000, yearlyDiscountPercent: 17, billingInterval: "month", recurring: true, sortOrder: 0 },
+    { organizationId: organization.id, name: "Personal training session", description: "One scheduled 1-on-1 training session", priceCents: 7500, billingInterval: "one_time", recurring: false, sortOrder: 1 },
+    { organizationId: organization.id, name: "Nutrition review", description: "Nutrition plan review and tailored adjustments", priceCents: 5000, billingInterval: "one_time", recurring: false, sortOrder: 2 },
   ] });
 }
 
