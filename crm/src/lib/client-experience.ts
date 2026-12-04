@@ -194,6 +194,9 @@ export async function getClientWorkspaceData(args: {
     }),
   ]);
 
+  const todayKey = zonedDateKey(new Date(), organization.timezone);
+  const currentWeekMonday = mondayOfWeek(todayKey);
+
   const client = await prisma.client.findFirst({
     where: {
       organizationId: args.organizationId,
@@ -220,7 +223,7 @@ export async function getClientWorkspaceData(args: {
         take: 8,
       },
       programAssignments: {
-        where: { status: "ACTIVE" },
+        where: { status: "ACTIVE", startsOn: { lte: new Date(`${todayKey}T23:59:59Z`) } },
         include: {
           program: {
             include: {
@@ -246,9 +249,6 @@ export async function getClientWorkspaceData(args: {
       },
     },
   });
-
-  const todayKey = zonedDateKey(new Date(), organization.timezone);
-  const currentWeekMonday = mondayOfWeek(todayKey);
 
   if (!client) {
     return { organization, todayKey, currentWeekMonday, client: null, programData: null };

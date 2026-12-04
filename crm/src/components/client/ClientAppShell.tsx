@@ -64,7 +64,7 @@ const navItems = [
   {
     href: "/coaching",
     label: "Coaching",
-    match: (path: string) => path.startsWith("/coaching") || path.startsWith("/workouts"),
+    match: (path: string) => path.startsWith("/coaching") || path.startsWith("/workouts") || path.startsWith("/roadmap"),
     icon: (active: boolean) => (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="size-6">
         <path d="M6.5 6.5 17.5 17.5" />

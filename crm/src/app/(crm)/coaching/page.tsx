@@ -127,9 +127,10 @@ export default async function CoachingPage() {
       <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-black text-[var(--c-ink)]">Phase &amp; Goals</h2>
-          <Link href="/onboarding?step=goals" className="text-xs font-bold text-[var(--c-accent)]">
-            View all
-          </Link>
+          <div className="flex gap-3">
+            <Link href="/roadmap" className="text-xs font-bold text-[var(--c-accent)]">Phase calendar</Link>
+            <Link href="/onboarding?step=goals" className="text-xs font-bold text-[var(--c-accent)]">Goals</Link>
+          </div>
         </div>
 
         {programData && (

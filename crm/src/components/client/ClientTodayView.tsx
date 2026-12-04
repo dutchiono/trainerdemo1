@@ -96,8 +96,8 @@ export function ClientTodayView({
         <div className="flex items-center gap-2">
           <ThemeToggleButton compact />
           <Link
-            href="/coaching"
-            aria-label="Open coaching calendar"
+            href="/roadmap"
+            aria-label="Open phase calendar"
             className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--c-border)] bg-[var(--c-surface)] text-[var(--c-ink)] transition hover:border-[var(--c-accent)]"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
