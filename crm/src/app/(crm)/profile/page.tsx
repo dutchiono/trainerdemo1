@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData } from "@/lib/client-experience";
+import { getStripeStatus } from "@/lib/stripe";
 import { ClientProfileView } from "@/components/client/ClientProfileView";
 
 export default async function ProfilePage() {
@@ -91,6 +92,23 @@ export default async function ProfilePage() {
         publicToken: inv.publicToken,
         summary: inv.lineItems.map((l) => l.description).join(", "),
       }))}
+      subscriptions={client.subscriptions.map((sub) => ({
+        id: sub.id,
+        planName: sub.planName,
+        status: sub.status,
+        interval: sub.interval,
+        amountCents: sub.amountCents,
+        publicToken: sub.publicToken,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+        currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+      }))}
+      canManageBillingPortal={
+        getStripeStatus().configured &&
+        Boolean(
+          client.stripeCustomerId ||
+            client.subscriptions.some((sub) => Boolean(sub.stripeCustomerId)),
+        )
+      }
     />
   );
 }

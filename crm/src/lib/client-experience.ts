@@ -222,6 +222,11 @@ export async function getClientWorkspaceData(args: {
         orderBy: { createdAt: "desc" },
         take: 8,
       },
+      subscriptions: {
+        where: { status: { in: ["INCOMPLETE", "ACTIVE", "PAST_DUE", "PAUSED"] } },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+      },
       programAssignments: {
         where: { status: "ACTIVE", startsOn: { lte: new Date(`${todayKey}T23:59:59Z`) } },
         include: {

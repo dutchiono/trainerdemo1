@@ -191,15 +191,38 @@ export function parseTrainingProgramDefaults(rows: unknown[][]): Map<string, Pro
   return map;
 }
 
+const exactAliasMap: Record<string, string> = {
+  "barbell squat": "barbell back squat",
+  "barbell back squat": "barbell squat",
+  "bunny hops": "bunny hop",
+  "bunny hop": "bunny hops",
+  "ab wheel rollout": "ab wheel roll out",
+  "ab wheel roll out": "ab wheel rollout",
+};
+
 function findProgramDefault(name: string, defaults: Map<string, ProgramExerciseDefault>): ProgramExerciseDefault | null {
   const key = normalizeExerciseKey(name);
   if (defaults.has(key)) return defaults.get(key)!;
-  // Simple near-match: e.g. "Ab Wheel Roll Out" vs "ab wheel rollout"
+  const alias = exactAliasMap[key];
+  if (alias && defaults.has(alias)) return defaults.get(alias)!;
+  const singular = key.endsWith("s") ? key.slice(0, -1) : `${key}s`;
+  if (defaults.has(singular)) return defaults.get(singular)!;
   const compact = key.replace(/\s+/g, "");
   for (const [candidateKey, value] of defaults.entries()) {
     if (candidateKey.replace(/\s+/g, "") === compact) return value;
   }
   return null;
+}
+
+function lookupVideoUrl(name: string, videoLookup: Map<string, string>): string | null {
+  const key = normalizeExerciseKey(name);
+  if (videoLookup.has(key)) return videoLookup.get(key)!;
+  const alias = exactAliasMap[key];
+  if (alias && videoLookup.has(alias)) return videoLookup.get(alias)!;
+  const singular = key.endsWith("s") ? key.slice(0, -1) : `${key}s`;
+  if (videoLookup.has(singular)) return videoLookup.get(singular)!;
+  const compact = key.replace(/\s+/g, "");
+  return videoLookup.get(compact) || null;
 }
 
 async function resolveSources(organizationId: string) {
@@ -344,6 +367,7 @@ export async function importCopyToApp(organizationId: string, actorId?: string) 
               defaultIntensity: nextIntensity,
               defaultTarget: nextTarget,
               subcategory: sheetRow.subcategory || existing.subcategory,
+              sortOrder: sheetRow.rowNumber ?? sortCursor,
             },
           });
           updatedCount += 1;
@@ -396,26 +420,99 @@ export async function importCopyToApp(organizationId: string, actorId?: string) 
       }
     }
 
-    // Backfill existing SQL entries that match TRAINING PROGRAM defaults (e.g., seed rows like "Ab Wheel Rollout", "Barbell Squat")
-    for (const existing of existingEntries) {
-      const key = normalizeExerciseKey(existing.name);
-      if (uniqueSheet.has(key)) continue;
-      const progDef = findProgramDefault(existing.name, programDefaults);
-      const compactKey = key.replace(/\s+/g, "");
-      const matchedVideo = videoLookup.get(key) || videoLookup.get(compactKey) || null;
-      if (!progDef && !matchedVideo) continue;
+    // Ensure every movement from TRAINING PROGRAM - PH1 WK1 is present with its real defaults
+    const keptKeys = new Set<string>([...uniqueSheet.keys()]);
+    let progSort = uniqueSheet.size + 10;
+    for (const [progKey, progDef] of programDefaults.entries()) {
+      const alias = exactAliasMap[progKey];
+      if (uniqueSheet.has(progKey) || (alias && uniqueSheet.has(alias))) continue;
+      keptKeys.add(progKey);
+      const matchedVideo = lookupVideoUrl(progDef.movement, videoLookup);
+      const existingProgRows = existingByKey.get(progKey) || [];
+      if (existingProgRows.length > 0) {
+        for (const existing of existingProgRows) {
+          await tx.exerciseLibraryEntry.update({
+            where: { id: existing.id },
+            data: {
+              videoUrl: existing.videoUrl || matchedVideo,
+              cues: existing.cues || (progDef.cues ? formatSentenceCase(progDef.cues) : null),
+              intent: existing.intent || (progDef.intent ? formatSentenceCase(progDef.intent) : null),
+              defaultRest: existing.defaultRest || (progDef.rest ? progDef.rest.toLowerCase() : null),
+              defaultIntensity: existing.defaultIntensity || (progDef.intensity ? toTitleWord(progDef.intensity) : null),
+              defaultTarget: existing.defaultTarget || progDef.target || null,
+            },
+          });
+        }
+      } else {
+        progSort += 1;
+        const inferred = inferExerciseTaxonomy(progDef.movement);
+        await tx.exerciseLibraryEntry.upsert({
+          where: {
+            organizationId_name_focus_role: {
+              organizationId,
+              name: toTitleWord(progDef.movement),
+              focus: inferred.focus,
+              role: inferred.role,
+            },
+          },
+          update: {
+            videoUrl: matchedVideo,
+            cues: progDef.cues ? formatSentenceCase(progDef.cues) : null,
+            intent: progDef.intent ? formatSentenceCase(progDef.intent) : null,
+            defaultRest: progDef.rest ? progDef.rest.toLowerCase() : null,
+            defaultIntensity: progDef.intensity ? toTitleWord(progDef.intensity) : null,
+            defaultTarget: progDef.target || null,
+            active: true,
+          },
+          create: {
+            organizationId,
+            name: toTitleWord(progDef.movement),
+            focus: inferred.focus,
+            role: inferred.role,
+            subcategory: inferred.subcategory,
+            videoUrl: matchedVideo,
+            cues: progDef.cues ? formatSentenceCase(progDef.cues) : null,
+            intent: progDef.intent ? formatSentenceCase(progDef.intent) : null,
+            defaultRest: progDef.rest ? progDef.rest.toLowerCase() : null,
+            defaultIntensity: progDef.intensity ? toTitleWord(progDef.intensity) : null,
+            defaultTarget: progDef.target || null,
+            active: true,
+            sortOrder: progSort,
+          },
+        });
+      }
+    }
 
-      await tx.exerciseLibraryEntry.update({
-        where: { id: existing.id },
-        data: {
-          videoUrl: existing.videoUrl || matchedVideo,
-          cues: existing.cues || (progDef?.cues ? formatSentenceCase(progDef.cues) : null),
-          intent: existing.intent || (progDef?.intent ? formatSentenceCase(progDef.intent) : null),
-          defaultRest: existing.defaultRest || (progDef?.rest ? progDef.rest.toLowerCase() : null),
-          defaultIntensity: existing.defaultIntensity || (progDef?.intensity ? toTitleWord(progDef.intensity) : null),
-          defaultTarget: existing.defaultTarget || progDef?.target || null,
-        },
-      });
+    // Purge blank placeholder seed rows that are NOT in Jon's Exercise Listing or Training Program
+    const placeholderIds = existingEntries
+      .filter((entry) => {
+        const key = normalizeExerciseKey(entry.name);
+        if (keptKeys.has(key)) return false;
+        const hasAnyData = Boolean(
+          entry.videoUrl ||
+            entry.notes ||
+            entry.cues ||
+            entry.intent ||
+            entry.defaultRest ||
+            entry.defaultIntensity ||
+            entry.defaultTarget,
+        );
+        return !hasAnyData;
+      })
+      .map((entry) => entry.id);
+
+    if (placeholderIds.length > 0) {
+      await tx.exerciseLibraryEntry.deleteMany({ where: { id: { in: placeholderIds } } });
+    }
+
+    // Also remove duplicate alias seed rows if the canonical Jon sheet row already exists (e.g. "Ab Wheel Rollout" vs "Ab Wheel Roll Out")
+    for (const [aliasKey, canonicalKey] of Object.entries(exactAliasMap)) {
+      if (uniqueSheet.has(canonicalKey) && !uniqueSheet.has(aliasKey)) {
+        const aliasRows = existingByKey.get(aliasKey) || [];
+        if (aliasRows.length > 0) {
+          await tx.exerciseLibraryEntry.deleteMany({ where: { id: { in: aliasRows.map((r) => r.id) } } });
+        }
+      }
     }
 
     // Also attach video URLs to active WorkoutTemplateExercise rows where movement matches
@@ -428,8 +525,7 @@ export async function importCopyToApp(organizationId: string, actorId?: string) 
     });
 
     for (const item of activeExercises) {
-      const key = normalizeExerciseKey(item.movement);
-      const url = videoLookup.get(key) || videoLookup.get(key.replace(/\s+/g, ""));
+      const url = lookupVideoUrl(item.movement, videoLookup);
       if (url) {
         await tx.workoutTemplateExercise.update({ where: { id: item.id }, data: { videoUrl: url } });
       }

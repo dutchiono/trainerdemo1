@@ -38,7 +38,7 @@ async function accessToken(account: ServiceAccount) {
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64url(JSON.stringify({
     iss: account.client_email,
-    scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file",
+    scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive",
     aud: account.token_uri || "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600,

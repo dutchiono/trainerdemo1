@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import type { CheckInTrendRecord } from "@/components/CheckInTrends";
+import { formatCurrency, formatSubscriptionStatus } from "@/lib/billing";
 
 type WorkoutHistoryItem = {
   id: string;
@@ -32,6 +34,17 @@ type InvoiceItem = {
   amountPaidCents: number;
   publicToken: string;
   summary: string;
+};
+
+type SubscriptionItem = {
+  id: string;
+  planName: string;
+  status: string;
+  interval: string;
+  amountCents: number;
+  publicToken: string | null;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string | null;
 };
 
 function MiniSparkline({
@@ -98,6 +111,8 @@ export function ClientProfileView({
   workoutHistory,
   goals,
   invoices,
+  subscriptions = [],
+  canManageBillingPortal = false,
 }: {
   fullName: string;
   initials: string;
@@ -110,7 +125,30 @@ export function ClientProfileView({
   workoutHistory: WorkoutHistoryItem[];
   goals: GoalItem[];
   invoices: InvoiceItem[];
+  subscriptions?: SubscriptionItem[];
+  canManageBillingPortal?: boolean;
 }) {
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState("");
+
+  async function openBillingPortal() {
+    setPortalError("");
+    setPortalLoading(true);
+    try {
+      const res = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        setPortalError(data.error || "Unable to open billing portal right now");
+        setPortalLoading(false);
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setPortalError("Could not reach Stripe billing portal");
+      setPortalLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -224,41 +262,96 @@ export function ClientProfileView({
         )}
       </section>
 
-      {/* Invoices / Billing */}
-      {invoices.length > 0 && (
-        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-          <h2 className="text-base font-black text-[var(--c-ink)]">Billing &amp; Invoices</h2>
-          <div className="mt-3 divide-y divide-[var(--c-border)]">
-            {invoices.map((inv) => {
-              const balance = Math.max(0, inv.totalCents - inv.amountPaidCents);
-              return (
-                <div key={inv.id} className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0 text-sm">
+      {/* Subscriptions & Invoices / Billing */}
+      {(subscriptions.length > 0 || invoices.length > 0) && (
+        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-black text-[var(--c-ink)]">Billing &amp; Plans</h2>
+            {canManageBillingPortal && !isPreview && (
+              <button
+                type="button"
+                disabled={portalLoading}
+                onClick={() => void openBillingPortal()}
+                className="rounded-full border border-[var(--c-border)] px-3 py-1 text-xs font-bold text-[var(--c-ink)] hover:opacity-80 disabled:opacity-50"
+              >
+                {portalLoading ? "Opening…" : "Manage card & billing"}
+              </button>
+            )}
+          </div>
+
+          {portalError && (
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {portalError}
+            </p>
+          )}
+
+          {subscriptions.length > 0 && (
+            <div className="divide-y divide-[var(--c-border)] rounded-xl bg-[var(--c-surface-muted)] px-3.5">
+              {subscriptions.map((sub) => (
+                <div key={sub.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
                     <strong className="block truncate font-bold text-[var(--c-ink)]">
-                      {inv.summary || inv.number}
+                      {sub.planName}
                     </strong>
                     <span className="text-xs text-[var(--c-muted)]">
-                      {inv.number} · ${(inv.totalCents / 100).toFixed(2)} · {inv.status}
+                      {formatCurrency(sub.amountCents)}/{sub.interval === "year" ? "yr" : "mo"} ·{" "}
+                      {formatSubscriptionStatus(sub.status, sub.cancelAtPeriodEnd)}
+                      {sub.currentPeriodEnd
+                        ? ` · Renews ${new Date(sub.currentPeriodEnd).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                          })}`
+                        : ""}
                     </span>
                   </div>
-                  {inv.status !== "PAID" && balance > 0 ? (
+                  {sub.status === "INCOMPLETE" && sub.publicToken ? (
                     <a
-                      href={`/pay/${inv.publicToken}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      href={`/pay/sub/${sub.publicToken}`}
                       className="shrink-0 rounded-full bg-[var(--c-accent)] px-3.5 py-1.5 text-xs font-black text-[var(--c-accent-on)]"
                     >
-                      Pay ${(balance / 100).toFixed(2)}
+                      Set up autopay
                     </a>
                   ) : (
-                    <span className="rounded-full bg-[var(--c-accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--c-accent-text)]">
-                      Paid
+                    <span className="shrink-0 rounded-full bg-[var(--c-accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--c-accent-text)]">
+                      {formatSubscriptionStatus(sub.status, sub.cancelAtPeriodEnd)}
                     </span>
                   )}
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {invoices.length > 0 && (
+            <div className="divide-y divide-[var(--c-border)]">
+              {invoices.map((inv) => {
+                const balance = Math.max(0, inv.totalCents - inv.amountPaidCents);
+                return (
+                  <div key={inv.id} className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0 text-sm">
+                    <div className="min-w-0">
+                      <strong className="block truncate font-bold text-[var(--c-ink)]">
+                        {inv.summary || inv.number}
+                      </strong>
+                      <span className="text-xs text-[var(--c-muted)]">
+                        {inv.number} · ${(inv.totalCents / 100).toFixed(2)} · {inv.status}
+                      </span>
+                    </div>
+                    {inv.status !== "PAID" && balance > 0 ? (
+                      <a
+                        href={`/pay/${inv.publicToken}`}
+                        className="shrink-0 rounded-full bg-[var(--c-accent)] px-3.5 py-1.5 text-xs font-black text-[var(--c-accent-on)]"
+                      >
+                        Pay ${(balance / 100).toFixed(2)}
+                      </a>
+                    ) : (
+                      <span className="rounded-full bg-[var(--c-accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--c-accent-text)]">
+                        Paid
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 
