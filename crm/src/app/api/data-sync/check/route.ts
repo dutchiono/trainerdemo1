@@ -16,8 +16,8 @@ export async function POST(request: Request) {
   if (body.sourceId && !selectedSource) return NextResponse.json({ error: "Workbook not found" }, { status: 404 });
   const source = selectedSource || await prisma.externalDataSource.upsert({
     where: { organizationId_provider_externalId: { organizationId: session.user.organizationId, provider: "GOOGLE_SHEETS", externalId: trainerWorkbook.id } },
-    update: { title: trainerWorkbook.title, url: trainerWorkbook.url, manifestVersion: trainerWorkbook.manifestVersion, sourceRole: "SAFETY_COPY" },
-    create: { organizationId: session.user.organizationId, externalId: trainerWorkbook.id, title: trainerWorkbook.title, url: trainerWorkbook.url, manifestVersion: trainerWorkbook.manifestVersion, sourceRole: "SAFETY_COPY" },
+    update: { title: trainerWorkbook.title, url: trainerWorkbook.url, manifestVersion: trainerWorkbook.manifestVersion, sourceRole: "HUMAN_MIRROR" },
+    create: { organizationId: session.user.organizationId, externalId: trainerWorkbook.id, title: trainerWorkbook.title, url: trainerWorkbook.url, manifestVersion: trainerWorkbook.manifestVersion, sourceRole: "HUMAN_MIRROR" },
   });
   const connection = googleSheetsConnection();
   if (!connection.configured) {

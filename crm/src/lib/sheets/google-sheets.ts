@@ -38,7 +38,7 @@ async function accessToken(account: ServiceAccount) {
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64url(JSON.stringify({
     iss: account.client_email,
-    scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+    scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file",
     aud: account.token_uri || "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600,
@@ -114,4 +114,22 @@ export async function fetchWorkbookSnapshot(workbook: WorkbookDefinition) {
 
 export function fetchTrainerWorkbookSnapshot() {
   return fetchWorkbookSnapshot(trainerWorkbook);
+}
+
+export async function archiveGoogleSpreadsheet(fileId: string, folderId: string, title: string) {
+  const account = credentials();
+  if (!account) throw new Error("Google Sheets credentials are not configured on the server");
+  const token = await accessToken(account);
+  const response = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/copy?supportsAllDrives=true`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ name: title, parents: [folderId] }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    if (response.status === 403) throw new Error("Enable the Google Drive API and share the archive folder with the service account as Editor");
+    throw new Error(`Google Drive archive failed (${response.status}): ${body.slice(0, 160)}`);
+  }
+  return response.json() as Promise<{ id: string; name: string; webViewLink?: string }>;
 }

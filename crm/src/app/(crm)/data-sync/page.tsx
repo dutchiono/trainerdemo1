@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { SpreadsheetCheckButton } from "@/components/SpreadsheetCheckButton";
+import { SpreadsheetArchiveButton } from "@/components/SpreadsheetArchiveButton";
 import { SpreadsheetSourceManager } from "@/components/SpreadsheetSourceManager";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { googleSheetsConnection } from "@/lib/sheets/google-sheets";
 import { trainerWorkbook, trainerWorkbookSource } from "@/lib/sheets/trainer-workbook";
 
 const statusCopy = { NOT_CONFIGURED: "Connection needed", READY: "Ready", CHECKING: "Checking", IN_SYNC: "In sync", CHANGES_DETECTED: "Changes waiting", NEEDS_REVIEW: "Review required", ERROR: "Check failed" } as const;
-const roleCopy: Record<string, string> = { SOURCE: "Original source", SAFETY_COPY: "Safety copy", REFERENCE: "Reference workbook" };
+const roleCopy: Record<string, string> = { SOURCE: "Jon’s editable source", HUMAN_MIRROR: "Human-readable server mirror", REFERENCE: "Reference workbook" };
 const readinessRows = [
   { area: "Session focus", source: "OVERVIEW", present: "Name, intent, purpose", missing: "Nothing", result: "Selection fills its purpose." },
   { area: "Intensity", source: "OVERVIEW", present: "Name, intent, purpose", missing: "Nothing", result: "Selection fills its description." },
@@ -30,7 +31,7 @@ export default async function DataSyncPage() {
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
   const [sources, exerciseCount, intensityCount] = await Promise.all([
-    prisma.externalDataSource.findMany({ where: { organizationId: session.user.organizationId, provider: "GOOGLE_SHEETS" }, include: { mirrorOf: true, importBatches: { include: { issues: true }, orderBy: { detectedAt: "desc" }, take: 5 } }, orderBy: [{ sourceRole: "asc" }, { createdAt: "asc" }] }),
+    prisma.externalDataSource.findMany({ where: { organizationId: session.user.organizationId, provider: "GOOGLE_SHEETS" }, include: { mirrorOf: true, archives: { orderBy: { createdAt: "desc" }, take: 20 }, importBatches: { include: { issues: true }, orderBy: { detectedAt: "desc" }, take: 5 } }, orderBy: [{ sourceRole: "asc" }, { createdAt: "asc" }] }),
     prisma.exerciseLibraryEntry.count({ where: { organizationId: session.user.organizationId, active: true } }),
     prisma.trainingReference.count({ where: { organizationId: session.user.organizationId, type: "INTENSITY" } }),
   ]);
@@ -41,7 +42,7 @@ export default async function DataSyncPage() {
 
     <section className="mb-6 rounded-2xl border border-[#dce4dc] bg-white p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-black">Workbook registry</h2><p className="text-sm text-[#6b756d]">One source per job: original, safety copy, nutrition library, program library, or another future workbook.</p></div><span className={`rounded-full px-3 py-1 text-sm font-bold ${connection.configured ? "bg-[#edf6e7]" : "bg-[#fff3df]"}`}>{connection.configured ? "Google credential installed" : "Google credential missing"}</span></div>
-      {connection.serviceAccountEmail && <p className="mb-4 rounded-lg bg-[#f5f7f5] p-3 text-sm">Share source workbooks with <strong>{connection.serviceAccountEmail}</strong> as Viewer. A safety copy needs Editor access before automatic refresh can be enabled.</p>}
+      {connection.serviceAccountEmail && <p className="mb-4 rounded-lg bg-[#f5f7f5] p-3 text-sm">Share Jon’s source with <strong>{connection.serviceAccountEmail}</strong> as Viewer. Share the server mirror and archive folder as Editor.</p>}
       <SpreadsheetSourceManager sources={sources.map(({ id, title, sourceRole }) => ({ id, title, sourceRole }))} />
       <p className="mt-3 text-sm text-[#536057]">Known Drive folder: <a className="font-bold underline" href={`https://drive.google.com/drive/folders/${trainerWorkbookSource.folderId}`} target="_blank" rel="noreferrer">open folder</a></p>
     </section>
@@ -54,10 +55,11 @@ export default async function DataSyncPage() {
           <div className="p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-black tracking-widest text-[#5b8c3a]">{roleCopy[source.sourceRole] || source.sourceRole}</p><h2 className="mt-1 text-xl font-black">{source.title}</h2><p className="text-sm text-[#536057]">{source.purpose || "Purpose not assigned"}{source.mirrorOf ? ` · mirrors ${source.mirrorOf.title}` : ""}</p><a href={source.url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#47742c] underline">Open workbook</a></div><span className="rounded-full bg-[#edf6e7] px-3 py-1 text-sm font-black text-[#31551f]">{statusCopy[source.status]}</span></div>
             <dl className="my-4 grid gap-3 text-sm sm:grid-cols-3"><div><dt className="text-[#6b756d]">Last read</dt><dd className="font-bold">{when(source.lastCheckedAt)}</dd></div><div><dt className="text-[#6b756d]">Live tabs found</dt><dd className="font-bold">{tabs.length || "Not read yet"}</dd></div><div><dt className="text-[#6b756d]">Automatic checks</dt><dd className="font-bold">{source.autoCheck ? "Enabled" : "Off"}</dd></div></dl>
             {source.lastError && <p className="mb-4 rounded-lg border border-[#ead8a6] bg-[#fff9e8] p-3 text-sm">{source.lastError}</p>}
-            <SpreadsheetCheckButton sourceId={source.id} />
+            <div className="flex flex-wrap gap-3"><SpreadsheetCheckButton sourceId={source.id} />{source.sourceRole === "HUMAN_MIRROR" && <SpreadsheetArchiveButton sourceId={source.id} />}</div>
           </div>
           {tabs.length > 0 && <div className="border-t border-[#dce4dc]"><div className="px-5 pt-4"><h3 className="font-black">Live readout from Google</h3><p className="text-sm text-[#6b756d]">These tab names and grid sizes came from the workbook’s latest read.</p></div><div className="mt-3 divide-y divide-[#e8ede8]">{tabs.map((tab) => <div key={tab.sheetId} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[1fr_140px_140px]"><strong>{tab.title}</strong><span>{tab.gridProperties?.rowCount || 0} total rows</span><span>{tab.gridProperties?.columnCount || 0} total columns</span></div>)}</div></div>}
           {latest && <div className="border-t border-[#dce4dc] px-5 py-4"><h3 className="font-black">Latest check</h3><p className="text-sm text-[#536057]">{latest.issues.length ? `${latest.issues.length} issue${latest.issues.length === 1 ? "" : "s"}` : "No structural issues."}</p>{latest.issues.map((issue) => <p key={issue.id} className="mt-1 text-sm"><strong>{issue.severity}:</strong> {issue.message}</p>)}</div>}
+          {source.sourceRole === "HUMAN_MIRROR" && <div className="border-t border-[#dce4dc] px-5 py-4"><h3 className="font-black">Mirror safety</h3><p className="text-sm text-[#536057]">Publishing is locked behind a successful archive. {source.archives[0] ? `Last archive: ${when(source.archives[0].createdAt)}.` : "No Drive archive has been created yet."}</p></div>}
         </section>;
       })}
       {!sources.length && <section className="rounded-2xl border border-dashed border-[#b8c5b9] bg-white p-6 text-sm">No workbooks registered yet. Add the original workbook above, then add its safety copy.</section>}

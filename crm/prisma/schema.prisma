@@ -217,6 +217,7 @@ model ExternalDataSource {
   mirrorOfId              String?
   mirrorOf                ExternalDataSource?  @relation("SourceMirrors", fields: [mirrorOfId], references: [id], onDelete: SetNull)
   mirrors                 ExternalDataSource[] @relation("SourceMirrors")
+  archives                SpreadsheetArchive[]
   status                  DataSourceStatus     @default(NOT_CONFIGURED)
   manifestVersion         String
   lastCheckedAt           DateTime?
@@ -231,6 +232,18 @@ model ExternalDataSource {
   @@unique([organizationId, provider, externalId])
   @@index([organizationId, status])
   @@index([mirrorOfId])
+}
+
+model SpreadsheetArchive {
+  id          String             @id @default(cuid())
+  sourceId    String
+  source      ExternalDataSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  driveFileId String
+  title       String
+  createdById String?
+  createdAt   DateTime           @default(now())
+
+  @@index([sourceId, createdAt])
 }
 
 model ImportBatch {
