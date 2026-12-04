@@ -89,6 +89,11 @@ export async function fetchTrainerWorkbookSnapshot() {
   for (const actual of observed.values()) {
     if (!trainerWorkbook.sheets.some((expected) => expected.id === actual.sheetId)) issues.push({ severity: "INFO", code: "SHEET_ADDED", sheetId: actual.sheetId, sheetName: actual.title, message: `New sheet detected: ${actual.title}` });
   }
+  trainerWorkbook.sheets.forEach((expected, index) => {
+    if (!("requiredColumnCount" in expected)) return;
+    const firstRow = values.valueRanges?.[index]?.values?.[0] || [];
+    if (firstRow.length < expected.requiredColumnCount) issues.push({ severity: "WARNING", code: "COLUMNS_MISSING", sheetId: expected.id, sheetName: expected.title, message: `${expected.title} has ${firstRow.length} configured columns; ${expected.requiredColumnCount} are expected for automatic exercise lookups.`, details: { observedColumnCount: firstRow.length, expectedColumnCount: expected.requiredColumnCount } });
+  });
 
   const snapshot = {
     spreadsheetId: metadata.spreadsheetId,

@@ -71,10 +71,10 @@
     {
       "sheetId": 288708342,
       "title": "Exercise Listing",
-      "usedRange": "A1:D412",
+      "usedRange": "A1:L412",
       "kind": "exercise_catalog",
       "recordCount": 409,
-      "columns": ["number", "name", "notes", "video_url"]
+      "columns": ["number", "name", "focus", "role", "subcategory", "notes", "video_url", "cues", "intent", "default_rest", "default_intensity", "default_target"]
     },
     {
       "sheetId": 0,

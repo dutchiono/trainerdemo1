@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 const reference = z.object({ type: z.enum(["SESSION_FOCUS", "INTENSITY"]), name: z.string().trim().min(1).max(80), intent: z.string().trim().min(1).max(1000), purpose: z.string().trim().max(500) });
-const exercise = z.object({ name: z.string().trim().min(1).max(160), focus: z.string().trim().min(1).max(80), role: z.string().trim().min(1).max(80), subcategory: z.string().trim().max(120), videoUrl: z.string().trim().max(500).optional() });
+const exercise = z.object({ name: z.string().trim().min(1).max(160), focus: z.string().trim().min(1).max(80), role: z.string().trim().min(1).max(80), subcategory: z.string().trim().max(120), notes: z.string().trim().max(2000).optional(), cues: z.string().trim().max(3000).optional(), intent: z.string().trim().max(3000).optional(), defaultRest: z.string().trim().max(120).optional(), defaultIntensity: z.string().trim().max(80).optional(), defaultTarget: z.string().trim().max(160).optional(), videoUrl: z.string().trim().max(500).optional() });
 const schema = z.object({ references: z.array(reference).max(50), exercises: z.array(exercise).max(1000) });
 
 export async function PUT(request: Request) {
@@ -21,7 +21,7 @@ export async function PUT(request: Request) {
     await tx.trainingReference.deleteMany({ where: { organizationId } });
     await tx.exerciseLibraryEntry.deleteMany({ where: { organizationId } });
     if (parsed.data.references.length) await tx.trainingReference.createMany({ data: parsed.data.references.map((entry, sortOrder) => ({ organizationId, ...entry, purpose: entry.purpose || null, sortOrder })) });
-    if (parsed.data.exercises.length) await tx.exerciseLibraryEntry.createMany({ data: parsed.data.exercises.map((entry, sortOrder) => ({ organizationId, ...entry, subcategory: entry.subcategory || null, videoUrl: entry.videoUrl || null, sortOrder })) });
+    if (parsed.data.exercises.length) await tx.exerciseLibraryEntry.createMany({ data: parsed.data.exercises.map((entry, sortOrder) => ({ organizationId, ...entry, subcategory: entry.subcategory || null, notes: entry.notes || null, cues: entry.cues || null, intent: entry.intent || null, defaultRest: entry.defaultRest || null, defaultIntensity: entry.defaultIntensity || null, defaultTarget: entry.defaultTarget || null, videoUrl: entry.videoUrl || null, sortOrder })) });
   });
   await prisma.auditEvent.create({ data: { organizationId, actorId: session.user.id, action: "training_library.updated", entityType: "Organization", entityId: organizationId, metadata: { references: parsed.data.references.length, exercises: parsed.data.exercises.length } } });
   return NextResponse.json({ ok: true });

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Reference = { type: "SESSION_FOCUS" | "INTENSITY"; name: string; intent: string; purpose: string };
-type LibraryExercise = { name: string; focus: string; role: string; subcategory: string };
+type LibraryExercise = { name: string; focus: string; role: string; subcategory: string; notes?: string; cues?: string; intent?: string; defaultRest?: string; defaultIntensity?: string; defaultTarget?: string; videoUrl?: string };
 type Exercise = { movement: string; libraryFocus: string; libraryRole: string; sets: string; reps: string; target: string; intensity: string; intensityDescription: string; rest: string; cues: string; intent: string; videoUrl: string };
 type Workout = { name: string; dayLabel: string; scheduledDays: number[]; sessionFocus: string; bodyFocus: string; purpose: string; exercises: Exercise[] };
 export type WorkoutProgramDraft = { name: string; description: string; durationWeeks: number; phaseName: string; phaseOverview: string; phaseGoal: string; workouts: Workout[] };
@@ -24,7 +24,24 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     setDraft((current) => ({ ...current, workouts: current.workouts.map((workout, itemIndex) => itemIndex === index ? { ...workout, ...patch } : workout) }));
   }
   function setExercise(workoutIndex: number, exerciseIndex: number, field: keyof Exercise, value: string) {
-    setDraft((current) => ({ ...current, workouts: current.workouts.map((workout, itemIndex) => itemIndex === workoutIndex ? { ...workout, exercises: workout.exercises.map((exercise, rowIndex) => rowIndex === exerciseIndex ? { ...exercise, [field]: value } : exercise) } : workout) }));
+    setDraft((current) => ({ ...current, workouts: current.workouts.map((workout, itemIndex) => {
+      if (itemIndex !== workoutIndex) return workout;
+      return { ...workout, exercises: workout.exercises.map((exercise, rowIndex) => {
+        if (rowIndex !== exerciseIndex) return exercise;
+        if (field === "movement") {
+          const selected = exerciseLibrary.find((entry) => entry.name === value && (!exercise.libraryFocus || entry.focus === exercise.libraryFocus) && (!exercise.libraryRole || entry.role === exercise.libraryRole));
+          if (!selected) return { ...exercise, movement: value };
+          const defaultIntensity = selected.defaultIntensity || exercise.intensity;
+          const intensityReference = references.find((entry) => entry.type === "INTENSITY" && entry.name === defaultIntensity);
+          return { ...exercise, movement: value, cues: selected.cues || selected.notes || "", intent: selected.intent || "", rest: selected.defaultRest || "", target: selected.defaultTarget || "", videoUrl: selected.videoUrl || "", intensity: defaultIntensity, intensityDescription: intensityReference?.purpose || intensityReference?.intent || "" };
+        }
+        if (field === "intensity") {
+          const intensityReference = references.find((entry) => entry.type === "INTENSITY" && entry.name === value);
+          return { ...exercise, intensity: value, intensityDescription: intensityReference?.purpose || intensityReference?.intent || "" };
+        }
+        return { ...exercise, [field]: value };
+      }) };
+    }) }));
   }
   async function save() {
     setSaving(true); setMessage("");
