@@ -170,7 +170,7 @@ export function ClientProfileView({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="client-stagger space-y-5">
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-black tracking-tight text-[var(--c-ink)]">You</h1>
