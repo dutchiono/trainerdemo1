@@ -36,6 +36,8 @@ The PR publishes to [jontrainer-staging.miono.live](https://jontrainer-staging.m
 
 Check both desktop and phone. Test the exact workflow you changed. Leave a note on the PR if anything is wrong; Claude can update the same branch and the staging site will refresh.
 
+Staging is one shared test app. Finish reviewing the current PR before using it to preview another branch.
+
 ## Production
 
 Do not SSH to production. Do not paste production credentials into Claude. Do not ask Claude to bypass a failed check.
