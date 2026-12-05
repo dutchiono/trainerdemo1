@@ -11,7 +11,7 @@ export default function ProjectCostsPage() {
     <main className="min-h-screen bg-[#2A2926] px-5 py-12 text-white">
       <div className="mx-auto max-w-5xl">
         <p className="text-xs font-black uppercase tracking-[.18em] text-[#EEF0EA]">
-          Miono · project costs
+          Dutch Iono · project costs
         </p>
         <h1 className="mt-3 text-4xl font-black">Trainer CRM</h1>
         <p className="mt-2 max-w-3xl text-white/60">
