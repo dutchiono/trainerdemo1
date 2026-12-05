@@ -40,7 +40,7 @@ export const launchChecklist = [
     detail: "Every customer-facing total and billing rule must be explicit before checkout opens.",
     needs: "For each offer: name, total price, one-time or recurring, billing frequency, trial, start fee, cancellation, and refund rule.",
     steps: [
-      "Write the final package list using actual totals—for example, $250 once or $149/month—not formulas the customer must calculate.",
+      "Write the final package list using actual totals—for example, a $500 minimum engagement or $149/month—not formulas the customer must calculate.",
       "Create or update the matching services in Billing and the matching live products/prices in Stripe.",
       "Confirm which package includes workouts, nutrition, check-ins, calls, media work, and additional support.",
       "Hide test packages and confirm the athlete sees the same name, amount, interval, and terms at checkout.",
