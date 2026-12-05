@@ -179,7 +179,9 @@ export function ClientAppShell({
         )}
 
         <main className={`mx-auto w-full max-w-lg px-4 pt-5 ${hideBottomNav ? "pb-8" : "pb-28"}`}>
-          {children}
+          <div key={pathname} className="client-page-enter">
+            {children}
+          </div>
         </main>
 
         {!hideBottomNav && (

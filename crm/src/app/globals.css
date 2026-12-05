@@ -172,11 +172,18 @@ textarea {
 }
 
 .rise-in {
-  animation: rise-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Give every athlete route the same calm entrance as Today. Today keeps its
+   staggered section timing; this supplies the shared page-level transition. */
+.client-page-enter {
+  animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rise-in {
+  .rise-in,
+  .client-page-enter {
     animation: none;
   }
   .client-shell button,
