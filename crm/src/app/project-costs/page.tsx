@@ -15,7 +15,7 @@ export default function ProjectCostsPage() {
         </p>
         <h1 className="mt-3 text-4xl font-black">Trainer CRM</h1>
         <p className="mt-2 max-w-3xl text-white/60">
-          Consultation, implementation, testing, launch, and optional services.
+          Product discovery, solution design, engineering, launch, and optional services.
         </p>
 
         <section className="mt-8 rounded-2xl border border-white/10 bg-[#33312D] p-6">
@@ -27,9 +27,9 @@ export default function ProjectCostsPage() {
             <span className="pb-1 text-white/60">credited toward the first 10 tracked hours</span>
           </div>
           <p className="mt-5 max-w-3xl leading-7 text-white/75">
-            A functional project normally needs at least five hours of consultation, requirements,
-            decisions, and review before and during the build. The remaining included time goes to
-            implementation and QA. Build work beyond the first 10 hours is scoped and approved at
+            A functional project normally needs at least five hours of product discovery, workflow
+            analysis, solution design, and review. The remaining included time goes to engineering
+            and QA. Build work beyond the first 10 hours is scoped and approved at
             $50/hour before it is performed.
           </p>
         </section>
@@ -37,16 +37,16 @@ export default function ProjectCostsPage() {
         <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#33312D]">
           <table className="w-full text-left">
             <thead className="bg-white/5 text-xs uppercase text-white/50">
-              <tr><th className="p-4">Work</th><th>Planning allowance</th><th>Rate</th></tr>
+              <tr><th className="p-4">Work</th><th>Project allowance</th><th>Rate</th></tr>
             </thead>
             <tbody>
               <tr className="border-t border-white/10">
-                <td className="p-4 font-bold">Consultation and definition</td>
+                <td className="p-4 font-bold">Discovery and solution design</td>
                 <td>At least 5 hours</td>
                 <td>Part of the $500 minimum</td>
               </tr>
               <tr className="border-t border-white/10">
-                <td className="p-4 font-bold">Initial implementation and QA</td>
+                <td className="p-4 font-bold">Engineering and QA</td>
                 <td>Uses the balance of the first 10 hours</td>
                 <td>Part of the $500 minimum</td>
               </tr>
