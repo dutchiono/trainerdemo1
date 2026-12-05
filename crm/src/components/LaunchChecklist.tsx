@@ -24,6 +24,19 @@ const statusStyle = {
   BLOCKED: "bg-red-100 text-red-800",
 };
 
+const launchLinks = [
+  { label: "Domain", href: "#domain" },
+  { label: "Stripe + billing", href: "/billing" },
+  { label: "Edit onboarding", href: "/onboarding/setup" },
+  { label: "Test client flow", href: "/onboarding" },
+  { label: "Programs", href: "/workouts" },
+  { label: "Nutrition", href: "/clients" },
+  { label: "Sheet sync", href: "/data-sync" },
+  { label: "Accounts", href: "/team" },
+  { label: "Staging app", href: "https://jontrainer-staging.miono.live" },
+  { label: "Builder guide", href: "/builder" },
+];
+
 export function LaunchChecklist({ initialItems, liveChecks }: { initialItems: Item[]; liveChecks: LiveCheck[] }) {
   const [items, setItems] = useState(initialItems);
   const [saving, setSaving] = useState<string | null>(null);
@@ -58,6 +71,14 @@ export function LaunchChecklist({ initialItems, liveChecks }: { initialItems: It
         </div>
       </div>
     </section>
+
+    <nav aria-label="Launch workspace links" className="border-y border-[#D9D5CC] bg-[#F3F3EE] px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <strong className="mr-2 text-sm">Launch workspace</strong>
+        {launchLinks.map((link) => <Link key={link.label} href={link.href} className="border-r border-[#BDB2A1] pr-2 text-xs font-bold underline-offset-4 hover:underline last:border-r-0">{link.label}</Link>)}
+      </div>
+      <p className="mt-1 text-xs text-[#6B665E]">Send Jon this page only. Every launch tool and instruction opens from here.</p>
+    </nav>
 
     <section className="overflow-hidden border border-[#D9D5CC] bg-white">
       <div className="hidden grid-cols-[86px_minmax(140px,220px)_1fr_54px] border-b border-[#D9D5CC] bg-[#F3F3EE] px-3 py-2 text-[11px] font-black uppercase tracking-[.1em] text-[#6B665E] md:grid">
