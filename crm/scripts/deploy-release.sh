@@ -40,12 +40,10 @@ npm run build
 
 ln -sfn "$release" "$app_root/current"
 if pm2 describe "$process_name" >/dev/null 2>&1; then
-  pm2 restart "$process_name" --update-env
-else
-  cd "$app_root/current"
-  pm2 start node_modules/next/dist/bin/next --name "$process_name" -- start -H 127.0.0.1 -p "$port"
-  pm2 save
+  pm2 delete "$process_name"
 fi
+pm2 start "$release/node_modules/next/dist/bin/next" --name "$process_name" --cwd "$release" -- start -H 127.0.0.1 -p "$port"
+pm2 save
 
 sleep 2
 curl -fsS "http://127.0.0.1:$port/" >/dev/null
