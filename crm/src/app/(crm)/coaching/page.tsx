@@ -39,7 +39,7 @@ export default async function CoachingPage() {
   const completedTasks = (checkedInThisWeek ? 1 : 0) + (client.onboardingAgreement ? 1 : 0);
 
   return (
-    <div className="space-y-5">
+    <div className="client-stagger space-y-5">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-black tracking-tight text-[var(--c-ink)]">Coaching</h1>
         <ThemeToggleButton compact />
