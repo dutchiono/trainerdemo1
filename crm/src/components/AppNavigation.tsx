@@ -125,6 +125,8 @@ const staffSections: NavSection[] = [
       { href: "/onboarding", label: "Onboarding", exact: true, icon: icons.onboarding },
       { href: "/onboarding/setup", label: "Onboarding setup", icon: icons.setup },
       { href: "/data-sync", label: "Spreadsheet sync", icon: icons.sync },
+      { href: "/launch-checklist", label: "Launch checklist", icon: icons.checkIns },
+      { href: "/builder", label: "Builder dashboard", icon: icons.setup },
     ],
   },
 ];

@@ -173,6 +173,7 @@ model Organization {
   onboardingTemplate   OnboardingTemplate?
   tasks                Task[]
   coachAlerts          CoachAlert[]
+  launchChecklist      LaunchChecklistItem[]
 }
 
 model User {
@@ -926,4 +927,21 @@ model NutritionPlanHistory {
   createdAt           DateTime @default(now())
 
   @@index([clientId, createdAt])
+}
+
+model LaunchChecklistItem {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String
+  checked        Boolean      @default(false)
+  owner          String
+  notes          String?
+  completedAt    DateTime?
+  updatedById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, key])
+  @@index([organizationId, checked])
 }

@@ -1,0 +1,62 @@
+name: Trainer app
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  group: trainer-${{ github.event_name == 'push' && 'production' || 'staging' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx tsx --test src/lib/program-phases.test.ts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package reviewed source
+        run: tar -czf /tmp/trainer-${GITHUB_SHA}.tar.gz --exclude=node_modules --exclude=.next -C crm .
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.MIONO_SSH_KEY }}
+          SSH_HOST: ${{ secrets.MIONO_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+      - name: Upload release
+        env:
+          SSH_HOST: ${{ secrets.MIONO_HOST }}
+          SSH_USER: ${{ secrets.MIONO_USER }}
+        run: scp /tmp/trainer-${GITHUB_SHA}.tar.gz "$SSH_USER@$SSH_HOST:/tmp/trainer-${GITHUB_SHA}.tar.gz"
+      - name: Deploy exact commit
+        env:
+          SSH_HOST: ${{ secrets.MIONO_HOST }}
+          SSH_USER: ${{ secrets.MIONO_USER }}
+          TARGET: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+        run: ssh "$SSH_USER@$SSH_HOST" "GITHUB_SHA=$GITHUB_SHA /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"

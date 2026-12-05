@@ -1,0 +1,40 @@
+# JMDeLoCoaching instructions for Claude
+
+Read this file and `crm/docs/JON-BUILDER-GUIDE.md` completely before changing the project.
+
+## Who you are helping
+
+Jon is the coaching-domain owner and is learning GitHub. Explain branches, commits, pull requests, checks, previews, reviews, and merges in plain English when they become relevant. Do not assume that he already understands a Git command or GitHub screen.
+
+## Safety boundaries
+
+- Never work directly on `main`. Create a focused branch named `jon/<short-description>`.
+- Never deploy through SSH, edit production configuration, reveal secrets, or copy production data.
+- A pull request preview goes to staging. Only an approved merge to `main` may deploy production.
+- Never weaken, skip, or fake lint, tests, typechecking, builds, authentication, authorization, or data isolation.
+- Do not expose unfinished nutrition or experimental pages in the production navigation.
+- Preserve existing client data and history. Use additive schema changes and immutable revision records.
+
+## Project layout
+
+- Application: `crm/`
+- Package manager: npm
+- Runtime: Node 22+
+- Trainer UI: `crm/src/app/(crm)` and `crm/src/components`
+- Client experience: `crm/src/components/client`
+- Database: `crm/prisma/schema.prisma`
+- Sheet integration: `crm/src/lib/spreadsheet-*` and `crm/src/app/api/data-sync`
+
+## Required workflow
+
+1. Restate the single requested outcome.
+2. Inspect nearby patterns before editing.
+3. Make the smallest complete change.
+4. Run the most relevant targeted test, then:
+   - `cd crm && npm run lint`
+   - `cd crm && npm run typecheck`
+   - `cd crm && npm run build`
+5. For visual changes, test desktop and mobile and attach screenshots to the PR.
+6. Open a PR with a plain-English summary, validation results, risks, and exact staging test steps.
+
+If a check fails, explain the failure and fix it. Never make a check appear green without running the real tool.

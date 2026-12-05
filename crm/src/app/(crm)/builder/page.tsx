@@ -1,0 +1,28 @@
+import { getServerSession } from "next-auth";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/PageHeader";
+import { authOptions } from "@/lib/auth";
+
+const repo = "https://github.com/dutchiono/trainerdemo1";
+
+export default async function BuilderDashboardPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) redirect("/login");
+  if (session.user.role === "CLIENT") redirect("/dashboard");
+  const stagingUrl = process.env.STAGING_APP_URL || "https://jontrainer-staging.miono.live";
+  return <><PageHeader eyebrow="SYSTEM" title="Builder dashboard" description="Jon's safe path from an idea in Claude to a reviewed staging preview and production launch." />
+    <section className="mb-6 grid gap-4 lg:grid-cols-3"><a href={stagingUrl} target="_blank" rel="noreferrer" className="rounded-2xl bg-[#2A2926] p-5 text-[#EEF0EA]"><p className="text-xs font-black uppercase tracking-[.16em] text-[#BDB2A1]">Staging</p><strong className="mt-2 block text-xl">Open test app</strong><p className="mt-2 text-sm text-[#EEF0EA]/70">PR work appears here. Real clients do not use this address.</p></a><a href={`${repo}/pulls`} target="_blank" rel="noreferrer" className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><p className="text-xs font-black uppercase tracking-[.16em] text-[#6B665E]">GitHub</p><strong className="mt-2 block text-xl">Open pull requests</strong><p className="mt-2 text-sm text-[#6B665E]">Review what is proposed, what passed, and what is waiting to merge.</p></a><Link href="/launch-checklist" className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><p className="text-xs font-black uppercase tracking-[.16em] text-[#6B665E]">Launch</p><strong className="mt-2 block text-xl">Open completion checklist</strong><p className="mt-2 text-sm text-[#6B665E]">Domain, Stripe, onboarding, programs, security, and first-athlete readiness.</p></Link></section>
+
+    <section className="rounded-2xl border border-[#D9D5CC] bg-white"><div className="border-b border-[#E7E4DC] p-5"><h2 className="text-xl font-black">Jon&apos;s workflow</h2><p className="text-sm text-[#6B665E]">Claude should walk through these steps and explain each GitHub term as it appears.</p></div><ol className="divide-y divide-[#E7E4DC]">{[
+      ["1", "Describe one change", "Tell Claude exactly which nutrition page, wording, calculation, or layout should change. Attach screenshots when useful."],
+      ["2", "Create a branch", "A branch is a safe copy of the code. Name it jon/short-description. Never work directly on main."],
+      ["3", "Check the work", "Claude runs the targeted test, lint, typecheck, and production build. It explains any failure instead of hiding it."],
+      ["4", "Open a pull request", "A PR is a request to review and merge the branch. It does not make the change live for real clients."],
+      ["5", "Use the staging link", "The PR automatically publishes to the test app. Jon checks desktop and phone and adds screenshots or notes to the PR."],
+      ["6", "Approve and merge", "Miono reviews the change. Merging into main publishes the approved version to production."],
+    ].map(([number, title, detail]) => <li key={number} className="grid gap-3 p-5 sm:grid-cols-[48px_1fr]"><span className="grid size-10 place-items-center rounded-full bg-[#EEF0EA] font-black text-[#2A2926]">{number}</span><div><strong className="text-[#2A2926]">{title}</strong><p className="mt-1 text-sm text-[#6B665E]">{detail}</p></div></li>)}</ol></section>
+
+    <section className="mt-6 grid gap-4 md:grid-cols-2"><a href={`${repo}/blob/main/CLAUDE.md`} target="_blank" rel="noreferrer" className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><strong className="text-lg">Claude instructions</strong><p className="mt-1 text-sm text-[#6B665E]">The rules Claude must read before changing this project.</p></a><a href={`${repo}/blob/main/crm/docs/JON-BUILDER-GUIDE.md`} target="_blank" rel="noreferrer" className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><strong className="text-lg">Jon&apos;s illustrated builder guide</strong><p className="mt-1 text-sm text-[#6B665E]">Plain-English branches, commits, pull requests, previews, reviews, and merges.</p></a></section>
+  </>;
+}
