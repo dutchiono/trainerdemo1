@@ -14,11 +14,12 @@ export type WorkoutProgramDraft = { revisionId?: string; name: string; descripti
 const input = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2";
 const emptyExercise: Exercise = { movement: "", libraryFocus: "", libraryRole: "", sets: "", reps: "", target: "", intensity: "", intensityDescription: "", rest: "", cues: "", intent: "", videoUrl: "", weekOverrides: {} };
 
-export function WorkoutProgramEditor({ programId, initial, references, exerciseLibrary }: { programId: string; initial: WorkoutProgramDraft; references: Reference[]; exerciseLibrary: LibraryExercise[] }) {
+export function WorkoutProgramEditor({ programId, initial, references, exerciseLibrary, sessionLibrary }: { programId: string; initial: WorkoutProgramDraft; references: Reference[]; exerciseLibrary: LibraryExercise[]; sessionLibrary: { id: string; label: string; workout: Workout }[] }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [sessionToCopy, setSessionToCopy] = useState("");
   const focusOptions = useMemo(() => references.filter((entry) => entry.type === "SESSION_FOCUS").map((entry) => entry.name), [references]);
   const intensityOptions = useMemo(() => references.filter((entry) => entry.type === "INTENSITY").map((entry) => entry.name), [references]);
   const exerciseFocusOptions = useMemo(() => [...new Set(exerciseLibrary.map((entry) => entry.focus))], [exerciseLibrary]);
@@ -71,6 +72,14 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     if (response.ok) router.refresh();
   }
 
+  function copySession() {
+    const source = sessionLibrary.find((item) => item.id === sessionToCopy);
+    if (!source) return;
+    const workout = structuredClone(source.workout);
+    setDraft((current) => ({ ...current, workouts: [...current.workouts, { ...workout, name: `${workout.name} copy` }] }));
+    setSessionToCopy("");
+  }
+
   return <div className="space-y-6">
     <section className="grid gap-4 rounded-2xl border border-[#D9D5CC] bg-white p-5 lg:grid-cols-4">
       <label className="grid gap-1 font-bold lg:col-span-3">Program name<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={input} /></label>
@@ -87,7 +96,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     </section>
 
     <section>
-      <div className="mb-3 flex items-center justify-between"><h2 className="text-2xl font-black">Sessions</h2><button type="button" onClick={() => setDraft((current) => ({ ...current, workouts: [...current.workouts, { name: "New workout", dayLabel: "Day", scheduledDays: [1], sessionFocus: focusOptions[0] || "Practice", bodyFocus: "", purpose: "", exercises: [{ ...emptyExercise }] }] }))} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Add session</button></div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><h2 className="text-2xl font-black">Sessions</h2><div className="flex flex-wrap items-center gap-2"><select aria-label="Reusable session" value={sessionToCopy} onChange={(event) => setSessionToCopy(event.target.value)} className={input}><option value="">Copy an existing session…</option>{sessionLibrary.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select><button type="button" disabled={!sessionToCopy} onClick={copySession} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold disabled:opacity-40">Copy into this phase</button><button type="button" onClick={() => setDraft((current) => ({ ...current, workouts: [...current.workouts, { name: "New workout", dayLabel: "Day", scheduledDays: [1], sessionFocus: focusOptions[0] || "Practice", bodyFocus: "", purpose: "", exercises: [{ ...emptyExercise }] }] }))} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Add blank session</button></div></div>
       <div className="space-y-5">{draft.workouts.map((workout, workoutIndex) => <article key={workoutIndex} className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
         <div className="grid gap-3 border-b border-[#D9D5CC] bg-[#F6F6F2] p-4 lg:grid-cols-[1fr_130px_150px_1fr_auto]">
           <input value={workout.name} onChange={(event) => setWorkout(workoutIndex, { name: event.target.value })} placeholder="Session name" className={input} />
