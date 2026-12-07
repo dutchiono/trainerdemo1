@@ -26,7 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ progra
     : undefined;
   if (payload.revisionId && !current) return NextResponse.json({ error: "Phase not found" }, { status: 404 });
   const result = await prisma.$transaction(async (tx) => {
-    await tx.program.update({ where: { id: program.id }, data: { name: payload.name, description: payload.description || null, durationWeeks: payload.durationWeeks } });
+    await tx.program.update({ where: { id: program.id }, data: { name: payload.name, description: payload.description || null, durationWeeks: payload.durationWeeks, status: "ACTIVE" } });
     await tx.workoutPlanRevision.updateMany({
       where: {
         programId: program.id,
