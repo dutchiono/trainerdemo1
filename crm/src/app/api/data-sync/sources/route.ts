@@ -10,7 +10,7 @@ const schema = z.object({
   title: z.string().trim().max(120).optional(),
   purpose: z.string().trim().max(240).optional(),
   sourceRole: z.enum(["SOURCE", "HUMAN_MIRROR", "REFERENCE"]).default("REFERENCE"),
-  mirrorOfId: z.string().cuid().optional(),
+  mirrorOfId: z.string().trim().min(1).optional(),
   driveFolderId: z.string().trim().max(120).optional(),
   autoCheck: z.boolean().default(false),
 });

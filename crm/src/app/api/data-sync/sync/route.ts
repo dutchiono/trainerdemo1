@@ -13,7 +13,7 @@ import { importWorkoutBuilderSource } from "@/lib/sheets/sync-workout-builder";
 const staffRoles = new Set(["OWNER", "ADMIN", "TRAINER", "ASSISTANT"]);
 const schema = z.object({
   action: z.enum(["sync_main_to_copy_and_app", "import_copy_to_app", "push_app_to_copy", "import_workout_builder"]),
-  sourceId: z.string().cuid().optional(),
+  sourceId: z.string().trim().min(1).optional(),
 });
 
 export async function POST(request: Request) {
