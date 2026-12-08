@@ -14,6 +14,43 @@ export type WorkoutProgramDraft = { revisionId?: string; name: string; descripti
 const input = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2";
 const emptyExercise: Exercise = { movement: "", libraryFocus: "", libraryRole: "", sets: "", reps: "", target: "", intensity: "", intensityDescription: "", rest: "", cues: "", intent: "", videoUrl: "", weekOverrides: {} };
 
+function ExerciseLookup({ value, entries, onSelect, label = "Exercise" }: { value: string; entries: LibraryExercise[]; onSelect: (name: string) => void; label?: string }) {
+  const [query, setQuery] = useState(value);
+  const [open, setOpen] = useState(false);
+  const matches = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return entries.filter((entry) => !needle || `${entry.name} ${entry.focus} ${entry.role} ${entry.subcategory}`.toLowerCase().includes(needle)).slice(0, 20);
+  }, [entries, query]);
+
+  return <div className="relative">
+    <input
+      aria-label={label}
+      value={open ? query : value}
+      onFocus={(event) => { setQuery(value); setOpen(true); event.currentTarget.select(); }}
+      onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") { setQuery(value); setOpen(false); }
+        if (event.key === "Enter" && matches[0]) { event.preventDefault(); onSelect(matches[0].name); setQuery(matches[0].name); setOpen(false); }
+      }}
+      placeholder="Search exercises…"
+      className={`${input} w-full`}
+    />
+    {open && <div className="absolute inset-x-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-[#BDB2A1] bg-white p-1 shadow-2xl">
+      <div className="sticky top-0 flex items-center justify-between bg-white px-2 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#6B665E]"><span>{entries.length} available</span><button type="button" onClick={() => { setQuery(value); setOpen(false); }} className="rounded px-2 py-1 text-[#2A2926]">Close</button></div>
+      {matches.map((entry) => <button key={`${entry.focus}:${entry.role}:${entry.name}`} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onSelect(entry.name); setQuery(entry.name); setOpen(false); }} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-[#F1EEE7]"><strong className="block text-sm">{entry.name}</strong><span className="text-xs text-[#6B665E]">{[entry.focus, entry.role, entry.subcategory].filter(Boolean).join(" · ")}</span></button>)}
+      {!matches.length && <p className="px-3 py-6 text-center text-sm text-[#6B665E]">No matching exercises.</p>}
+    </div>}
+  </div>;
+}
+
+function moved<T>(items: T[], from: number, to: number) {
+  if (to < 0 || to >= items.length) return items;
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 export function WorkoutProgramEditor({ programId, initial, references, exerciseLibrary, sessionLibrary }: { programId: string; initial: WorkoutProgramDraft; references: Reference[]; exerciseLibrary: LibraryExercise[]; sessionLibrary: { id: string; label: string; workout: Workout }[] }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
@@ -63,6 +100,13 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
   }
 
   async function save() {
+    const issue = !draft.name.trim() ? "Enter a program name."
+      : !draft.phaseName.trim() ? "Enter a phase name."
+        : !draft.workouts.length ? "Add at least one session."
+          : draft.workouts.some((workout) => !workout.scheduledDays.length) ? "Every session needs at least one program day."
+            : draft.workouts.some((workout) => !workout.exercises.length || workout.exercises.some((exercise) => !exercise.movement.trim())) ? "Every session needs at least one selected exercise."
+              : "";
+    if (issue) { setMessage(issue); return; }
     setSaving(true);
     setMessage("");
     const response = await fetch(`/api/workouts/programs/${programId}/revision`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(draft) });
@@ -97,13 +141,13 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
 
     <section>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><h2 className="text-2xl font-black">Sessions</h2><div className="flex flex-wrap items-center gap-2"><select aria-label="Reusable session" value={sessionToCopy} onChange={(event) => setSessionToCopy(event.target.value)} className={input}><option value="">Copy an existing session…</option>{sessionLibrary.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select><button type="button" disabled={!sessionToCopy} onClick={copySession} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold disabled:opacity-40">Copy into this phase</button><button type="button" onClick={() => setDraft((current) => ({ ...current, workouts: [...current.workouts, { name: "New workout", dayLabel: "Day", scheduledDays: [1], sessionFocus: focusOptions[0] || "Practice", bodyFocus: "", purpose: "", exercises: [{ ...emptyExercise }] }] }))} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Add blank session</button></div></div>
-      <div className="space-y-5">{draft.workouts.map((workout, workoutIndex) => <article key={workoutIndex} className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
-        <div className="grid gap-3 border-b border-[#D9D5CC] bg-[#F6F6F2] p-4 lg:grid-cols-[1fr_130px_150px_1fr_auto]">
+      <div className="space-y-5">{draft.workouts.map((workout, workoutIndex) => <article key={workoutIndex} className="overflow-visible rounded-2xl border border-[#D9D5CC] bg-white">
+        <div className="grid gap-3 rounded-t-2xl border-b border-[#D9D5CC] bg-[#F6F6F2] p-4 lg:grid-cols-[1fr_130px_1fr_auto]">
           <input value={workout.name} onChange={(event) => setWorkout(workoutIndex, { name: event.target.value })} placeholder="Session name" className={input} />
           <input value={workout.dayLabel} onChange={(event) => setWorkout(workoutIndex, { dayLabel: event.target.value })} placeholder="Day label" className={input} />
-          <input value={workout.scheduledDays.join(", ")} onChange={(event) => setWorkout(workoutIndex, { scheduledDays: event.target.value.split(/[^1-7]+/).filter(Boolean).map(Number) })} placeholder="Days: 1, 4" className={input} />
           <select value={workout.sessionFocus} onChange={(event) => setWorkout(workoutIndex, { sessionFocus: event.target.value })} className={input}>{focusOptions.map((option) => <option key={option}>{option}</option>)}</select>
-          <button type="button" onClick={() => setDraft((current) => ({ ...current, workouts: current.workouts.filter((_, index) => index !== workoutIndex) }))} className="rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700">Remove</button>
+          <div className="flex gap-1"><button type="button" disabled={workoutIndex === 0} onClick={() => setDraft((current) => ({ ...current, workouts: moved(current.workouts, workoutIndex, workoutIndex - 1) }))} aria-label="Move session up" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 disabled:opacity-30">↑</button><button type="button" disabled={workoutIndex === draft.workouts.length - 1} onClick={() => setDraft((current) => ({ ...current, workouts: moved(current.workouts, workoutIndex, workoutIndex + 1) }))} aria-label="Move session down" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 disabled:opacity-30">↓</button><button type="button" onClick={() => setDraft((current) => ({ ...current, workouts: [...current.workouts.slice(0, workoutIndex + 1), { ...structuredClone(workout), name: `${workout.name} copy` }, ...current.workouts.slice(workoutIndex + 1)] }))} className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-bold">Copy</button><button type="button" onClick={() => setDraft((current) => ({ ...current, workouts: current.workouts.filter((_, index) => index !== workoutIndex) }))} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove</button></div>
+          <div className="lg:col-span-4"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-[#6B665E]">Program days</span><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7].map((day) => { const active = workout.scheduledDays.includes(day); return <button key={day} type="button" aria-pressed={active} onClick={() => setWorkout(workoutIndex, { scheduledDays: active ? (workout.scheduledDays.length > 1 ? workout.scheduledDays.filter((item) => item !== day) : workout.scheduledDays) : [...workout.scheduledDays, day].sort() })} className={`rounded-full px-3 py-1.5 text-xs font-bold ${active ? "bg-[#2A2926] text-white" : "border border-[#BDB2A1] bg-white text-[#6B665E]"}`}>Day {day}</button>; })}</div></div>
           <input value={workout.bodyFocus} onChange={(event) => setWorkout(workoutIndex, { bodyFocus: event.target.value })} placeholder="Body focus" className={`${input} lg:col-span-2`} />
           <input value={workout.purpose} onChange={(event) => setWorkout(workoutIndex, { purpose: event.target.value })} placeholder="Session purpose" className={`${input} lg:col-span-3`} />
         </div>
@@ -115,7 +159,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
             <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
               <select aria-label="Exercise focus" value={exercise.libraryFocus} onChange={(event) => { setExercise(workoutIndex, exerciseIndex, "libraryFocus", event.target.value); setExercise(workoutIndex, exerciseIndex, "libraryRole", ""); setExercise(workoutIndex, exerciseIndex, "movement", ""); }} className={input}><option value="">Select focus</option>{exerciseFocusOptions.map((option) => <option key={option}>{option}</option>)}</select>
               <select aria-label="Exercise role" value={exercise.libraryRole} onChange={(event) => { setExercise(workoutIndex, exerciseIndex, "libraryRole", event.target.value); setExercise(workoutIndex, exerciseIndex, "movement", ""); }} className={input}><option value="">Select role</option>{roleOptions.map((option) => <option key={option}>{option}</option>)}</select>
-              <select aria-label="Exercise movement" value={exercise.movement} onChange={(event) => setExercise(workoutIndex, exerciseIndex, "movement", event.target.value)} className={`${input} lg:col-span-2`}><option value="">Select exercise</option>{exercise.movement && !availableExercises.some((entry) => entry.name === exercise.movement) && <option value={exercise.movement}>{exercise.movement} (current)</option>}{availableExercises.map((entry) => <option key={`${entry.focus}:${entry.role}:${entry.name}`} value={entry.name}>{entry.name}{entry.subcategory ? ` · ${entry.subcategory}` : ""}</option>)}</select>
+              <div className="lg:col-span-2"><ExerciseLookup value={exercise.movement} entries={availableExercises} onSelect={(name) => setExercise(workoutIndex, exerciseIndex, "movement", name)} label={`Exercise ${exerciseIndex + 1} movement`} /></div>
               <input value={exercise.sets} onChange={(event) => setExercise(workoutIndex, exerciseIndex, "sets", event.target.value)} placeholder="Sets" className={input} />
               <input value={exercise.reps} onChange={(event) => setExercise(workoutIndex, exerciseIndex, "reps", event.target.value)} placeholder="Reps" className={input} />
               <input value={exercise.target} onChange={(event) => setExercise(workoutIndex, exerciseIndex, "target", event.target.value)} placeholder="RIR / RPE / weight" className={input} />
@@ -126,8 +170,8 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
               <textarea value={exercise.cues} onChange={(event) => setExercise(workoutIndex, exerciseIndex, "cues", event.target.value)} placeholder="Cues" className={`${input} min-h-24 md:col-span-2`} />
               <textarea value={exercise.intent} onChange={(event) => setExercise(workoutIndex, exerciseIndex, "intent", event.target.value)} placeholder="Intent" className={`${input} min-h-24 md:col-span-2`} />
 
-              <details className="rounded-xl border border-[#D9D5CC] bg-[#F8F7F3] p-3 md:col-span-2 lg:col-span-4"><summary className="cursor-pointer font-black">Weekly progression · {overrideWeeks.length} change{overrideWeeks.length === 1 ? "" : "s"}</summary><p className="mt-1 text-sm text-[#6B665E]">Only enter what changes. Blank fields keep the base prescription.</p><div className="mt-3 space-y-3">{overrideWeeks.map((week) => { const override = exercise.weekOverrides[week]; return <div key={week} className="grid gap-2 rounded-lg border border-[#D9D5CC] bg-white p-3 md:grid-cols-[80px_1.5fr_repeat(3,1fr)_auto]"><label className="grid gap-1 text-xs font-bold">Week<input value={week} readOnly className={input} /></label><label className="grid gap-1 text-xs font-bold">Movement<select value={override.movement || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { movement: event.target.value })} className={input}><option value="">Same movement</option>{exerciseLibrary.map((entry) => <option key={`${entry.focus}:${entry.role}:${entry.name}`} value={entry.name}>{entry.name}</option>)}</select></label><label className="grid gap-1 text-xs font-bold">Sets<input value={override.sets || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { sets: event.target.value })} className={input} /></label><label className="grid gap-1 text-xs font-bold">Reps<input value={override.reps || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { reps: event.target.value })} className={input} /></label><label className="grid gap-1 text-xs font-bold">Target<input value={override.target || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { target: event.target.value })} className={input} /></label><button type="button" onClick={() => setWeekOverride(workoutIndex, exerciseIndex, week, null)} className="self-end rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove</button></div>; })}</div><button type="button" onClick={() => { const week = Array.from({ length: Math.max(0, draft.endWeek - draft.startWeek + 1) }, (_, index) => String(draft.startWeek + index)).find((item) => !exercise.weekOverrides[item]); if (week) setWeekOverride(workoutIndex, exerciseIndex, week, {}); }} className="mt-3 rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-bold">Add week change</button></details>
-              <button type="button" onClick={() => setWorkout(workoutIndex, { exercises: workout.exercises.filter((_, index) => index !== exerciseIndex) })} className="justify-self-start rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove exercise</button>
+              <details className="rounded-xl border border-[#D9D5CC] bg-[#F8F7F3] p-3 md:col-span-2 lg:col-span-4"><summary className="cursor-pointer font-black">Weekly progression · {overrideWeeks.length} change{overrideWeeks.length === 1 ? "" : "s"}</summary><p className="mt-1 text-sm text-[#6B665E]">Only enter what changes. Blank fields keep the base prescription.</p><div className="mt-3 space-y-3">{overrideWeeks.map((week) => { const override = exercise.weekOverrides[week]; return <div key={week} className="grid gap-2 rounded-lg border border-[#D9D5CC] bg-white p-3 md:grid-cols-[80px_1.5fr_repeat(3,1fr)_auto]"><label className="grid gap-1 text-xs font-bold">Week<input value={week} readOnly className={input} /></label><label className="grid gap-1 text-xs font-bold">Movement<ExerciseLookup value={override.movement || ""} entries={exerciseLibrary} onSelect={(name) => setWeekOverride(workoutIndex, exerciseIndex, week, { movement: name })} label={`Week ${week} alternate movement`} /></label><label className="grid gap-1 text-xs font-bold">Sets<input value={override.sets || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { sets: event.target.value })} className={input} /></label><label className="grid gap-1 text-xs font-bold">Reps<input value={override.reps || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { reps: event.target.value })} className={input} /></label><label className="grid gap-1 text-xs font-bold">Target<input value={override.target || ""} onChange={(event) => setWeekOverride(workoutIndex, exerciseIndex, week, { target: event.target.value })} className={input} /></label><button type="button" onClick={() => setWeekOverride(workoutIndex, exerciseIndex, week, null)} className="self-end rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove</button></div>; })}</div><button type="button" onClick={() => { const week = Array.from({ length: Math.max(0, draft.endWeek - draft.startWeek + 1) }, (_, index) => String(draft.startWeek + index)).find((item) => !exercise.weekOverrides[item]); if (week) setWeekOverride(workoutIndex, exerciseIndex, week, {}); }} className="mt-3 rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-bold">Add week change</button></details>
+              <div className="flex flex-wrap gap-2 md:col-span-2 lg:col-span-4"><button type="button" disabled={exerciseIndex === 0} onClick={() => setWorkout(workoutIndex, { exercises: moved(workout.exercises, exerciseIndex, exerciseIndex - 1) })} className="rounded-lg border border-[#BDB2A1] px-3 py-2 text-sm font-bold disabled:opacity-30">Move up</button><button type="button" disabled={exerciseIndex === workout.exercises.length - 1} onClick={() => setWorkout(workoutIndex, { exercises: moved(workout.exercises, exerciseIndex, exerciseIndex + 1) })} className="rounded-lg border border-[#BDB2A1] px-3 py-2 text-sm font-bold disabled:opacity-30">Move down</button><button type="button" onClick={() => setWorkout(workoutIndex, { exercises: [...workout.exercises.slice(0, exerciseIndex + 1), structuredClone(exercise), ...workout.exercises.slice(exerciseIndex + 1)] })} className="rounded-lg border border-[#BDB2A1] px-3 py-2 text-sm font-bold">Duplicate</button><button type="button" onClick={() => setWorkout(workoutIndex, { exercises: workout.exercises.filter((_, index) => index !== exerciseIndex) })} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove exercise</button></div>
             </div>
           </details>;
         })}</div>
