@@ -8,10 +8,12 @@ import {
   pushAppToCopy,
   syncMainToCopyAndApp,
 } from "@/lib/sheets/sync-workbook";
+import { importWorkoutBuilderSource } from "@/lib/sheets/sync-workout-builder";
 
 const staffRoles = new Set(["OWNER", "ADMIN", "TRAINER", "ASSISTANT"]);
 const schema = z.object({
-  action: z.enum(["sync_main_to_copy_and_app", "import_copy_to_app", "push_app_to_copy"]),
+  action: z.enum(["sync_main_to_copy_and_app", "import_copy_to_app", "push_app_to_copy", "import_workout_builder"]),
+  sourceId: z.string().cuid().optional(),
 });
 
 export async function POST(request: Request) {
@@ -34,6 +36,17 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (parsed.data.action === "import_workout_builder") {
+      if (!parsed.data.sourceId) return NextResponse.json({ error: "Choose a workout-builder workbook." }, { status: 400 });
+      const result = await importWorkoutBuilderSource(session.user.organizationId, session.user.id, parsed.data.sourceId);
+      return NextResponse.json({
+        ok: true,
+        message: result.unchanged
+          ? "Jon's workout-builder workbook has not changed."
+          : `Imported ${result.exerciseCount} exercise records and ${result.sessionCount} sessions as a new program revision. Past workout logs were not changed.`,
+        result,
+      });
+    }
     if (parsed.data.action === "sync_main_to_copy_and_app") {
       const result = await syncMainToCopyAndApp(session.user.organizationId, session.user.id);
       return NextResponse.json({

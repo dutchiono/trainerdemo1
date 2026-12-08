@@ -426,6 +426,7 @@ model ExerciseLibraryEntry {
   focus            String
   role             String
   subcategory      String?
+  equipment        String?
   notes            String?
   cues             String?
   intent           String?

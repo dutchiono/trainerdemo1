@@ -8,6 +8,7 @@ type Exercise = {
   focus: string;
   role: string;
   subcategory: string;
+  equipment: string;
   notes: string;
   cues: string;
   intent: string;
@@ -27,6 +28,7 @@ const emptyExercise: Exercise = {
   focus: "Full Body",
   role: "Secondary",
   subcategory: "",
+  equipment: "",
   notes: "",
   cues: "",
   intent: "",
@@ -105,6 +107,7 @@ export function TrainingLibraryEditor({
           exercise.focus.toLowerCase().includes(q) ||
           exercise.role.toLowerCase().includes(q) ||
           exercise.subcategory.toLowerCase().includes(q) ||
+          exercise.equipment.toLowerCase().includes(q) ||
           exercise.notes.toLowerCase().includes(q) ||
           exercise.cues.toLowerCase().includes(q)
         );
@@ -555,7 +558,7 @@ export function TrainingLibraryEditor({
                     </div>
 
                     {/* Taxonomy & Video URL Inputs */}
-                    <div className="grid gap-3.5 sm:grid-cols-3">
+                    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                       <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
                         Focus
                         <select
@@ -602,7 +605,17 @@ export function TrainingLibraryEditor({
                         />
                       </label>
 
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48] sm:col-span-3">
+                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                        Equipment
+                        <input
+                          value={activeExercise.equipment}
+                          onChange={(e) => updateExercise(selectedIndex, { equipment: e.target.value })}
+                          placeholder="e.g. Barbell, Cable, Bodyweight"
+                          className={fieldClass}
+                        />
+                      </label>
+
+                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48] sm:col-span-2 lg:col-span-4">
                         Demo video URL
                         <input
                           value={activeExercise.videoUrl}

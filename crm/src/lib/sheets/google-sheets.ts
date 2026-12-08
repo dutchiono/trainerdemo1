@@ -152,13 +152,27 @@ export async function fetchWorkbookSnapshot(workbook: WorkbookDefinition) {
   const liveSheets = metadata.sheets?.map(({ properties }) => properties) || [];
 
   // Match known template sheets on both the Copy and Jon's Main workbook so cell values are always read
-  const expectedSheets: readonly ExpectedSheet[] = workbook.sheets?.length
+  let expectedSheets: readonly ExpectedSheet[] = workbook.sheets?.length
     ? workbook.sheets
     : trainerWorkbook.sheets.filter((known) =>
         liveSheets.some(
           (live) => live.sheetId === known.id || live.title.toLowerCase() === known.title.toLowerCase(),
         ),
       );
+
+  const workoutBuilderRanges: Record<string, Omit<ExpectedSheet, "id" | "title">> = {
+    "start here": { range: "A1:H60", kind: "Workout builder instructions" },
+    "exercise library": { range: "A1:J300", kind: "Exercise library" },
+    "session 1": { range: "A1:M40", kind: "Workout session" },
+    "session 2": { range: "A1:M40", kind: "Workout session" },
+    "session 3": { range: "A1:M40", kind: "Workout session" },
+    "session 4": { range: "A1:M40", kind: "Workout session" },
+    "lists": { range: "A1:P80", kind: "Dropdown helpers" },
+  };
+  const builderSheets = liveSheets.filter((sheet) => workoutBuilderRanges[sheet.title.toLowerCase()]);
+  if (!workbook.sheets?.length && builderSheets.some((sheet) => sheet.title.toLowerCase() === "exercise library") && builderSheets.some((sheet) => sheet.title.toLowerCase() === "session 1")) {
+    expectedSheets = builderSheets.map((sheet) => ({ id: sheet.sheetId, title: sheet.title, ...workoutBuilderRanges[sheet.title.toLowerCase()] }));
+  }
 
   let values: { spreadsheetId: string; valueRanges?: ValueRange[] } = { spreadsheetId: workbook.id, valueRanges: [] };
   if (expectedSheets.length) {
