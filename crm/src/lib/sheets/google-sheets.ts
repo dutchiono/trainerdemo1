@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash, createSign } from "node:crypto";
+import ExcelJS from "exceljs";
 import { trainerWorkbook, trainerWorkbookSource, type WorkbookIssue } from "./trainer-workbook";
 
 type ServiceAccount = { client_email: string; private_key: string; token_uri?: string };
@@ -77,6 +78,73 @@ function googleGet<T>(path: string, token: string): Promise<T> {
   return googleRequest<T>(path, token);
 }
 
+async function driveRequest(path: string, token: string) {
+  const response = await fetch(`https://www.googleapis.com/drive/v3/${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    if (response.status === 403 || response.status === 404) throw new Error("Share the Drive file with the configured service account as Viewer.");
+    throw new Error(`Google Drive request failed (${response.status}): ${(await response.text()).slice(0, 200)}`);
+  }
+  return response;
+}
+
+function officeCellValue(value: ExcelJS.CellValue): unknown {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value !== "object") return value;
+  if ("result" in value) return officeCellValue(value.result as ExcelJS.CellValue);
+  if ("text" in value) return value.text;
+  if ("richText" in value) return value.richText.map((part) => part.text).join("");
+  if ("error" in value) return value.error;
+  return String(value);
+}
+
+function officeSheetRows(sheet: ExcelJS.Worksheet, maxRow: number, maxColumn: number) {
+  const rows: unknown[][] = [];
+  for (let rowNumber = 1; rowNumber <= Math.min(sheet.rowCount, maxRow); rowNumber += 1) {
+    const row: unknown[] = [];
+    for (let columnNumber = 1; columnNumber <= maxColumn; columnNumber += 1) {
+      row.push(officeCellValue(sheet.getCell(rowNumber, columnNumber).value));
+    }
+    while (row.length && String(row.at(-1) ?? "").trim() === "") row.pop();
+    rows.push(row);
+  }
+  while (rows.length && !rows.at(-1)?.length) rows.pop();
+  return rows;
+}
+
+async function fetchOfficeWorkbookSnapshot(workbook: WorkbookDefinition, token: string) {
+  const metadataResponse = await driveRequest(`files/${workbook.id}?fields=id,name,mimeType,modifiedTime,md5Checksum,size`, token);
+  const file = await metadataResponse.json() as { id: string; name: string; mimeType: string; modifiedTime?: string; md5Checksum?: string; size?: string };
+  const contentResponse = await driveRequest(`files/${workbook.id}?alt=media`, token);
+  const content = Buffer.from(await contentResponse.arrayBuffer());
+  const officeWorkbook = new ExcelJS.Workbook();
+  await officeWorkbook.xlsx.load(content as unknown as Parameters<typeof officeWorkbook.xlsx.load>[0]);
+  const rangeDefinitions: Record<string, { range: string; maxRow: number; maxColumn: number }> = {
+    "start here": { range: "A1:H60", maxRow: 60, maxColumn: 8 },
+    "exercise library": { range: "A1:J300", maxRow: 300, maxColumn: 10 },
+    "session 1": { range: "A1:M40", maxRow: 40, maxColumn: 13 },
+    "session 2": { range: "A1:M40", maxRow: 40, maxColumn: 13 },
+    "session 3": { range: "A1:M40", maxRow: 40, maxColumn: 13 },
+    "session 4": { range: "A1:M40", maxRow: 40, maxColumn: 13 },
+    "lists": { range: "A1:P80", maxRow: 80, maxColumn: 16 },
+  };
+  const sheets = officeWorkbook.worksheets.map((sheet) => ({ sheetId: sheet.id, title: sheet.name, gridProperties: { rowCount: sheet.rowCount, columnCount: sheet.columnCount } }));
+  const valueRanges = officeWorkbook.worksheets.flatMap((sheet) => {
+    const definition = rangeDefinitions[sheet.name.toLowerCase()];
+    return definition ? [{ range: `'${sheet.name.replaceAll("'", "''")}'!${definition.range}`, majorDimension: "ROWS", values: officeSheetRows(sheet, definition.maxRow, definition.maxColumn) }] : [];
+  });
+  const issues: WorkbookIssue[] = [];
+  for (const required of ["exercise library", "session 1", "session 2", "session 3", "session 4"]) {
+    if (!officeWorkbook.worksheets.some((sheet) => sheet.name.toLowerCase() === required)) issues.push({ severity: "ERROR", code: "SHEET_MISSING", sheetName: required, message: `Missing sheet: ${required}` });
+  }
+  const snapshot = { spreadsheetId: file.id, title: file.name || workbook.title, timezone: null, sheets, valueRanges, officeFile: true, modifiedTime: file.modifiedTime || null };
+  const fingerprint = createHash("sha256").update(JSON.stringify({ snapshot, md5Checksum: file.md5Checksum, size: file.size })).digest("hex");
+  return { snapshot, fingerprint, issues };
+}
+
 export async function readSheetRanges(
   spreadsheetId: string,
   ranges: string[],
@@ -148,7 +216,13 @@ export async function fetchWorkbookSnapshot(workbook: WorkbookDefinition) {
   const account = credentials();
   if (!account) throw new Error("Google Sheets credentials are not configured on the server");
   const token = await accessToken(account);
-  const metadata = await googleGet<SpreadsheetMetadata>(`spreadsheets/${workbook.id}?includeGridData=false`, token);
+  let metadata: SpreadsheetMetadata;
+  try {
+    metadata = await googleGet<SpreadsheetMetadata>(`spreadsheets/${workbook.id}?includeGridData=false`, token);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("not supported for this document")) return fetchOfficeWorkbookSnapshot(workbook, token);
+    throw error;
+  }
   const liveSheets = metadata.sheets?.map(({ properties }) => properties) || [];
 
   // Match known template sheets on both the Copy and Jon's Main workbook so cell values are always read
