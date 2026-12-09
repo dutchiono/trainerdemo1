@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const payload = parsed.data;
   const source = payload.sourceProgramId ? await prisma.program.findFirst({
     where: { id: payload.sourceProgramId, organizationId: session.user.organizationId },
-    include: { workoutRevisions: { where: { active: true }, include: { templates: { include: { exercises: { orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ trackKey: "asc" }, { startWeek: "asc" }] } },
+    include: { routines: { include: { items: { orderBy: { sortOrder: "asc" } } } }, workoutRevisions: { where: { active: true }, include: { templates: { include: { exercises: { orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ trackKey: "asc" }, { startWeek: "asc" }] } },
   }) : null;
   if (payload.sourceProgramId && !source) return NextResponse.json({ error: "Source program not found" }, { status: 404 });
   const program = await prisma.$transaction(async (tx) => {
@@ -30,8 +30,12 @@ export async function POST(request: Request) {
       name: payload.name,
       description: payload.description || null,
       durationWeeks: source?.durationWeeks || payload.durationWeeks,
+      nutritionDefaults: source?.nutritionDefaults ?? undefined,
       status: "DRAFT",
     } });
+    if (source) {
+      for (const routine of source.routines) await tx.routine.create({ data: { organizationId: session.user.organizationId, programId: created.id, name: routine.name, dayOffset: routine.dayOffset, notes: routine.notes, items: { create: routine.items.map((item) => ({ type: item.type, title: item.title, target: item.target, instructions: item.instructions, mediaUrl: item.mediaUrl, sortOrder: item.sortOrder })) } } });
+    }
     if (source?.workoutRevisions.length) {
       for (const revision of source.workoutRevisions) {
         await tx.workoutPlanRevision.create({ data: {

@@ -32,6 +32,23 @@ type ExerciseWeekOverride = Partial<
   >
 >;
 
+type AssignmentOverride = { category: string; targetId: string | null; field: string; value: unknown; action: string; scope: string; weekNumber: number | null };
+
+function resolvedOverrides(items: AssignmentOverride[], category: string, weekNumber: number) {
+  const values = new Map<string, unknown>();
+  for (const item of items) {
+    if (item.category !== category || (item.scope === "WEEK" && item.weekNumber !== weekNumber)) continue;
+    const key = `${item.targetId || ""}:${item.field}`;
+    if (item.action === "RESET") values.delete(key); else values.set(key, item.value);
+  }
+  return values;
+}
+
+function jsonNumbers(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {} as Record<string, number | null>;
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === "number" || item === null)) as Record<string, number | null>;
+}
+
 export type ClientWorkoutTemplate = {
   id: string;
   name: string;
@@ -271,6 +288,7 @@ export async function getClientWorkspaceData(args: {
             orderBy: [{ weekNumber: "desc" }, { updatedAt: "desc" }],
           },
           coachingDayMoves: true,
+          overrides: { orderBy: [{ createdAt: "asc" }, { revision: "asc" }] },
         },
         orderBy: { startsOn: "desc" },
         take: 1,
@@ -309,10 +327,14 @@ export async function getClientWorkspaceData(args: {
     templates: ClientWorkoutTemplate[];
     sessions: ClientSavedSession[];
     currentWeekSlots: WeekDaySlot[];
-    routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null }[] }[];
+    routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
+    nutritionTargets: Record<string, number | null>;
   } | null = null;
 
   if (assignment && revision) {
+    const workoutOverrides = resolvedOverrides(assignment.overrides, "WORKOUT", requestedWeek);
+    const habitOverrides = resolvedOverrides(assignment.overrides, "HABIT", requestedWeek);
+    const nutritionOverrides = resolvedOverrides(assignment.overrides, "NUTRITION", requestedWeek);
     const templates: ClientWorkoutTemplate[] = revision.templates.map((template) => ({
       id: template.id,
       name: template.name,
@@ -326,18 +348,19 @@ export async function getClientWorkspaceData(args: {
         const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, requestedWeek);
         const movement = override.movement || exercise.movement;
         const resolvedLib = libraryByName.get(movement.trim().toLowerCase()) || lib;
+        const value = (field: string, fallback: unknown) => workoutOverrides.has(`${exercise.id}:${field}`) ? workoutOverrides.get(`${exercise.id}:${field}`) : fallback;
         return {
           id: exercise.id,
-          movement,
-          sets: override.sets ?? exercise.sets,
-          reps: override.reps ?? exercise.reps,
-          target: override.target ?? exercise.target,
-          intensity: override.intensity ?? exercise.intensity,
-          intensityDescription: override.intensityDescription ?? exercise.intensityDescription,
-          rest: override.rest ?? exercise.rest,
-          cues: override.cues ?? exercise.cues,
-          intent: override.intent ?? exercise.intent,
-          videoUrl: override.videoUrl ?? exercise.videoUrl ?? resolvedLib?.videoUrl ?? null,
+          movement: String(value("movement", movement)),
+          sets: value("sets", override.sets ?? exercise.sets) as string | null,
+          reps: value("reps", override.reps ?? exercise.reps) as string | null,
+          target: value("target", override.target ?? exercise.target) as string | null,
+          intensity: value("intensity", override.intensity ?? exercise.intensity) as string | null,
+          intensityDescription: value("intensityDescription", override.intensityDescription ?? exercise.intensityDescription) as string | null,
+          rest: value("rest", override.rest ?? exercise.rest) as string | null,
+          cues: value("cues", override.cues ?? exercise.cues) as string | null,
+          intent: value("intent", override.intent ?? exercise.intent) as string | null,
+          videoUrl: value("videoUrl", override.videoUrl ?? exercise.videoUrl ?? resolvedLib?.videoUrl ?? null) as string | null,
           section: classifySection(movement, idx, resolvedLib?.role),
         };
       }),
@@ -391,7 +414,8 @@ export async function getClientWorkspaceData(args: {
       templates,
       sessions,
       currentWeekSlots,
-      routines: assignment.program.routines,
+      routines: assignment.program.routines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, title: String(habitOverrides.get(`${item.id}:title`) ?? item.title), target: (habitOverrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (habitOverrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) })),
+      nutritionTargets: Object.fromEntries(Object.entries(jsonNumbers(assignment.program.nutritionDefaults)).map(([key, value]) => [key, nutritionOverrides.has(`:${key}`) ? nutritionOverrides.get(`:${key}`) as number : value])),
     };
   }
 

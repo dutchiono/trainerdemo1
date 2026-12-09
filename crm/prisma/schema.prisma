@@ -168,6 +168,7 @@ model Organization {
   services             Service[]
   externalDataSources  ExternalDataSource[]
   importBatches        ImportBatch[]
+  builderNotes         BuilderNote[]
   trainingReferences   TrainingReference[]
   exerciseLibrary      ExerciseLibraryEntry[]
   onboardingTemplate   OnboardingTemplate?
@@ -324,46 +325,100 @@ model Client {
 }
 
 model Program {
-  id               String                @id @default(cuid())
-  organizationId   String
-  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdById      String
-  createdBy        User                  @relation("ProgramCreator", fields: [createdById], references: [id])
-  name             String
-  description      String?
-  status           ProgramStatus         @default(DRAFT)
-  durationWeeks    Int?
-  sourceKey        String?
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
-  routines         Routine[]
-  assignments      ProgramAssignment[]
-  workoutRevisions WorkoutPlanRevision[]
+  id                String                @id @default(cuid())
+  organizationId    String
+  organization      Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById       String
+  createdBy         User                  @relation("ProgramCreator", fields: [createdById], references: [id])
+  name              String
+  description       String?
+  status            ProgramStatus         @default(DRAFT)
+  durationWeeks     Int?
+  nutritionDefaults Json?
+  sourceKey         String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  routines          Routine[]
+  assignments       ProgramAssignment[]
+  workoutRevisions  WorkoutPlanRevision[]
 
   @@unique([organizationId, sourceKey])
   @@index([organizationId, status])
 }
 
 model ProgramAssignment {
-  id              String           @id @default(cuid())
-  programId       String
-  program         Program          @relation(fields: [programId], references: [id], onDelete: Cascade)
-  clientId        String
-  client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  assignedById    String
-  assignedBy      User             @relation("AssignedBy", fields: [assignedById], references: [id])
-  status          AssignmentStatus @default(ACTIVE)
-  startsOn        DateTime
-  endsOn          DateTime?
-  trackKey        String           @default("STANDARD")
-  weekOffset      Int              @default(0)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  workoutSessions WorkoutSession[]
+  id               String                      @id @default(cuid())
+  programId        String
+  program          Program                     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  clientId         String
+  client           Client                      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  assignedById     String
+  assignedBy       User                        @relation("AssignedBy", fields: [assignedById], references: [id])
+  status           AssignmentStatus            @default(ACTIVE)
+  startsOn         DateTime
+  endsOn           DateTime?
+  trackKey         String                      @default("STANDARD")
+  weekOffset       Int                         @default(0)
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+  workoutSessions  WorkoutSession[]
   coachingDayMoves CoachingDayMove[]
+  overrides        ProgramAssignmentOverride[]
+  events           ProgramAssignmentEvent[]
 
   @@unique([programId, clientId, startsOn])
   @@index([clientId, status])
+}
+
+model ProgramAssignmentOverride {
+  id                  String            @id @default(cuid())
+  programAssignmentId String
+  programAssignment   ProgramAssignment @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
+  category            String
+  targetId            String?
+  field               String
+  value               Json?
+  action              String            @default("SET")
+  scope               String            @default("ASSIGNMENT")
+  weekNumber          Int?
+  effectiveOn         DateTime?
+  revision            Int               @default(1)
+  createdById         String
+  createdAt           DateTime          @default(now())
+
+  @@index([programAssignmentId, category, targetId, field, createdAt])
+  @@index([programAssignmentId, weekNumber, effectiveOn])
+}
+
+model ProgramAssignmentEvent {
+  id                  String            @id @default(cuid())
+  programAssignmentId String
+  programAssignment   ProgramAssignment @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
+  type                String
+  actorId             String?
+  metadata            Json?
+  createdAt           DateTime          @default(now())
+
+  @@index([programAssignmentId, type, createdAt])
+  @@index([createdAt])
+}
+
+model BuilderNote {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById    String
+  title          String
+  details        String
+  contextType    String?
+  contextId      String?
+  status         String       @default("OPEN")
+  githubIssueUrl String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([contextType, contextId])
 }
 
 model CoachingDayMove {

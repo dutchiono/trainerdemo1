@@ -28,11 +28,31 @@ const deleteSchema = z.object({
   id: z.string().min(1),
 });
 
+const nutritionDefaultsSchema = z.object({
+  action: z.literal("setNutritionDefaults"),
+  programId: z.string().min(1),
+  caloriesTarget: z.number().int().min(0).max(20000).nullable(),
+  proteinGrams: z.number().int().min(0).max(2000).nullable(),
+  carbsGrams: z.number().int().min(0).max(3000).nullable(),
+  fatGrams: z.number().int().min(0).max(1000).nullable(),
+  waterOunces: z.number().int().min(0).max(1000).nullable(),
+});
+
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user || session.user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const body = await request.json();
   const organizationId = session.user.organizationId;
+
+  if (body.action === "setNutritionDefaults") {
+    const parsed = nutritionDefaultsSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: "Check the nutrition targets" }, { status: 400 });
+    const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId }, select: { id: true } });
+    if (!program) return NextResponse.json({ error: "Program not found" }, { status: 404 });
+    const nutritionDefaults = { caloriesTarget: parsed.data.caloriesTarget, proteinGrams: parsed.data.proteinGrams, carbsGrams: parsed.data.carbsGrams, fatGrams: parsed.data.fatGrams, waterOunces: parsed.data.waterOunces };
+    await prisma.program.update({ where: { id: program.id }, data: { nutritionDefaults } });
+    return NextResponse.json({ ok: true });
+  }
 
   if (body.action === "createRoutine") {
     const parsed = createRoutineSchema.safeParse(body);

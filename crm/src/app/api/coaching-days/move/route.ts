@@ -66,6 +66,12 @@ export async function POST(request: Request) {
         update: { scheduledFor: new Date(`${swapDate}T12:00:00Z`), mode: payload.mode, movedById: session.user.id },
       });
     }
+    await tx.programAssignmentEvent.create({ data: {
+      programAssignmentId: assignment.id,
+      actorId: session.user.id,
+      type: displacedSource ? "DAYS_SWAPPED" : "DAY_MOVED",
+      metadata: { weekNumber: payload.weekNumber, sourceDayNumber: payload.sourceDayNumber, fromDayNumber: sourceCurrentDay, targetDayNumber, mode: payload.mode, displacedSource: displacedSource || null },
+    } });
   });
   return NextResponse.json({ ok: true, swapped: Boolean(displacedSource) });
 }

@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   ]);
   if (!client || !program) return NextResponse.json({ error: "Client or workout program not found" }, { status: 404 });
   const assignment = await prisma.programAssignment.create({ data: { clientId: client.id, programId: program.id, assignedById: session.user.id, startsOn: new Date(`${parsed.data.startsOn}T12:00:00Z`), trackKey: parsed.data.trackKey.toUpperCase().replace(/[^A-Z0-9_-]/g, "_"), weekOffset: parsed.data.weekOffset } });
+  await prisma.programAssignmentEvent.create({ data: { programAssignmentId: assignment.id, actorId: session.user.id, type: "ASSIGNED", metadata: { startsOn: parsed.data.startsOn, trackKey: assignment.trackKey, weekOffset: assignment.weekOffset } } });
   await prisma.auditEvent.create({ data: { organizationId, actorId: session.user.id, action: "workout_program.assigned", entityType: "ProgramAssignment", entityId: assignment.id } });
   return NextResponse.json({ id: assignment.id }, { status: 201 });
 }

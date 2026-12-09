@@ -7,10 +7,19 @@ import { PageHeader } from "@/components/PageHeader";
 import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
 
 function date(value: Date | null | undefined) {
-  return value ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/New_York" }).format(value) : "—";
+  return value
+    ? new Intl.DateTimeFormat("en-US", {
+        dateStyle: "medium",
+        timeZone: "America/New_York",
+      }).format(value)
+    : "—";
 }
 
-export default async function ClientPage({ params }: { params: Promise<{ clientId: string }> }) {
+export default async function ClientPage({
+  params,
+}: {
+  params: Promise<{ clientId: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
@@ -19,11 +28,47 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
     where: { id: clientId, organizationId: session.user.organizationId },
     include: {
       assignedTrainer: { select: { name: true } },
-      programAssignments: { where: { status: "ACTIVE" }, include: { program: { select: { id: true, name: true, durationWeeks: true } }, _count: { select: { workoutSessions: true } } }, orderBy: { startsOn: "desc" } },
-      athleteGoals: { where: { status: "ACTIVE" }, orderBy: [{ horizon: "asc" }, { sortOrder: "asc" }] },
-      calendarEvents: { where: { startsAt: { gte: new Date() }, status: "SCHEDULED" }, orderBy: { startsAt: "asc" }, take: 5 },
-      checkIns: { orderBy: { submittedAt: "desc" }, take: 5, select: { id: true, submittedAt: true, reviewedAt: true, painLevel: true, weekReflection: true, averageWeight: true } },
-      invoices: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, number: true, status: true, totalCents: true, amountPaidCents: true, dueAt: true } },
+      programAssignments: {
+        where: { status: "ACTIVE" },
+        include: {
+          program: { select: { id: true, name: true, durationWeeks: true } },
+          _count: { select: { workoutSessions: true } },
+        },
+        orderBy: { startsOn: "desc" },
+      },
+      athleteGoals: {
+        where: { status: "ACTIVE" },
+        orderBy: [{ horizon: "asc" }, { sortOrder: "asc" }],
+      },
+      calendarEvents: {
+        where: { startsAt: { gte: new Date() }, status: "SCHEDULED" },
+        orderBy: { startsAt: "asc" },
+        take: 5,
+      },
+      checkIns: {
+        orderBy: { submittedAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          submittedAt: true,
+          reviewedAt: true,
+          painLevel: true,
+          weekReflection: true,
+          averageWeight: true,
+        },
+      },
+      invoices: {
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          number: true,
+          status: true,
+          totalCents: true,
+          amountPaidCents: true,
+          dueAt: true,
+        },
+      },
       onboardingAgreement: { select: { acknowledgedAt: true } },
       nutritionPlan: true,
       nutritionHistory: { orderBy: { createdAt: "desc" }, take: 24 },
@@ -32,14 +77,30 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
   if (!client) notFound();
   const fullName = `${client.firstName} ${client.lastName}`;
   const nutrition = client.nutritionPlan;
-  const schedule = Array.isArray(nutrition?.schedule) ? nutrition.schedule.filter((item): item is string => typeof item === "string") : [];
+  const schedule = Array.isArray(nutrition?.schedule)
+    ? nutrition.schedule.filter(
+        (item): item is string => typeof item === "string",
+      )
+    : [];
   const nutritionInitial = {
-    weightLb: Number(nutrition?.weightLb || client.checkIns.find((item) => item.averageWeight)?.averageWeight || 180),
+    weightLb: Number(
+      nutrition?.weightLb ||
+        client.checkIns.find((item) => item.averageWeight)?.averageWeight ||
+        180,
+    ),
     heightIn: Number(nutrition?.heightIn || 70),
     age: nutrition?.age || 35,
     sex: (nutrition?.sex === "FEMALE" ? "FEMALE" : "MALE") as "MALE" | "FEMALE",
-    activityLevel: (["SEDENTARY", "LIGHT", "MODERATE", "HIGH"].includes(nutrition?.activityLevel || "") ? nutrition?.activityLevel : "MODERATE") as "SEDENTARY" | "LIGHT" | "MODERATE" | "HIGH",
-    goal: (["FAT_LOSS", "RECOMP", "MAINTENANCE", "STRENGTH_GAIN"].includes(nutrition?.goal || "") ? nutrition?.goal : "RECOMP") as "FAT_LOSS" | "RECOMP" | "MAINTENANCE" | "STRENGTH_GAIN",
+    activityLevel: (["SEDENTARY", "LIGHT", "MODERATE", "HIGH"].includes(
+      nutrition?.activityLevel || "",
+    )
+      ? nutrition?.activityLevel
+      : "MODERATE") as "SEDENTARY" | "LIGHT" | "MODERATE" | "HIGH",
+    goal: (["FAT_LOSS", "RECOMP", "MAINTENANCE", "STRENGTH_GAIN"].includes(
+      nutrition?.goal || "",
+    )
+      ? nutrition?.goal
+      : "RECOMP") as "FAT_LOSS" | "RECOMP" | "MAINTENANCE" | "STRENGTH_GAIN",
     trainingDaysPerWeek: nutrition?.trainingDaysPerWeek || 4,
     caloriesTarget: nutrition?.caloriesTarget || 2200,
     proteinGrams: nutrition?.proteinGrams || 180,
@@ -50,19 +111,207 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
     scheduleText: schedule.join("\n"),
     notes: nutrition?.notes || "",
   };
-  return <>
-    <div className="mb-5"><Link href="/clients" className="text-sm font-bold text-[#2A2926] underline">All clients</Link></div>
-    <div className="flex flex-wrap items-start justify-between gap-4"><PageHeader eyebrow="CLIENT" title={fullName} description={`${client.status.toLowerCase()} · ${client.assignedTrainer?.name || "No trainer assigned"}`} /><div className="flex flex-wrap gap-2"><form action="/api/view-mode/client"><input type="hidden" name="clientId" value={client.id} /><button className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">Open client view</button></form><Link href={`/workouts?clientId=${client.id}`} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Assign workout</Link></div></div>
+  return (
+    <>
+      <div className="mb-5">
+        <Link
+          href="/clients"
+          className="text-sm font-bold text-[#2A2926] underline"
+        >
+          All clients
+        </Link>
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <PageHeader
+          eyebrow="CLIENT"
+          title={fullName}
+          description={`${client.status.toLowerCase()} · ${client.assignedTrainer?.name || "No trainer assigned"}`}
+        />
+        <div className="flex flex-wrap gap-2">
+          <form action="/api/view-mode/client">
+            <input type="hidden" name="clientId" value={client.id} />
+            <button className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">
+              Open client view
+            </button>
+          </form>
+          <Link
+            href={`/workouts?clientId=${client.id}`}
+            className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+          >
+            Assign workout
+          </Link>
+        </div>
+      </div>
 
-    <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4"><article className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><p className="text-sm text-[#6B665E]">Email</p><strong className="mt-2 block break-all">{client.email || "Not supplied"}</strong></article><article className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><p className="text-sm text-[#6B665E]">Phone</p><strong className="mt-2 block">{client.phone || "Not supplied"}</strong></article><article className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><p className="text-sm text-[#6B665E]">Joined</p><strong className="mt-2 block">{date(client.joinedAt)}</strong></article><article className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><p className="text-sm text-[#6B665E]">Onboarding</p><strong className="mt-2 block">{client.onboardingAgreement ? "Complete" : "Not complete"}</strong></article></section>
+      <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <p className="text-sm text-[#6B665E]">Email</p>
+          <strong className="mt-2 block break-all">
+            {client.email || "Not supplied"}
+          </strong>
+        </article>
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <p className="text-sm text-[#6B665E]">Phone</p>
+          <strong className="mt-2 block">
+            {client.phone || "Not supplied"}
+          </strong>
+        </article>
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <p className="text-sm text-[#6B665E]">Joined</p>
+          <strong className="mt-2 block">{date(client.joinedAt)}</strong>
+        </article>
+        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <p className="text-sm text-[#6B665E]">Onboarding</p>
+          <strong className="mt-2 block">
+            {client.onboardingAgreement ? "Complete" : "Not complete"}
+          </strong>
+        </article>
+      </section>
 
-    <div className="grid gap-6 xl:grid-cols-2">
-      <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><h2 className="text-xl font-black">Workout programs</h2>{client.programAssignments.length ? <div className="mt-3 divide-y divide-[#E4E1D9]">{client.programAssignments.map((assignment) => <article key={assignment.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="block">{assignment.program.name}</strong><span className="text-sm text-[#6B665E]">Started {date(assignment.startsOn)} · {assignment._count.workoutSessions} logged workouts</span></div><Link href={`/workouts/programs/${assignment.program.id}`} className="font-bold text-[#2A2926] underline">Edit program</Link></div></article>)}</div> : <p className="mt-2 text-sm text-[#6B665E]">No active workout program.</p>}</section>
-      <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><h2 className="text-xl font-black">Goals</h2>{client.athleteGoals.length ? <div className="mt-3 divide-y divide-[#E4E1D9]">{client.athleteGoals.map((goal) => <article key={goal.id} className="py-3"><strong className="block">{goal.title}</strong><span className="text-sm text-[#6B665E]">{goal.horizon.replaceAll("_", " ")}{goal.targetDate ? ` · Target ${date(goal.targetDate)}` : ""}</span></article>)}</div> : <p className="mt-2 text-sm text-[#6B665E]">No active goals.</p>}</section>
-      <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><h2 className="text-xl font-black">Upcoming schedule</h2>{client.calendarEvents.length ? <div className="mt-3 divide-y divide-[#E4E1D9]">{client.calendarEvents.map((event) => <article key={event.id} className="py-3"><strong className="block">{event.title}</strong><time className="text-sm text-[#6B665E]">{event.startsAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" })}</time></article>)}</div> : <p className="mt-2 text-sm text-[#6B665E]">Nothing scheduled.</p>}</section>
-      <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5"><h2 className="text-xl font-black">Recent check-ins</h2>{client.checkIns.length ? <div className="mt-3 divide-y divide-[#E4E1D9]">{client.checkIns.map((checkIn) => <article key={checkIn.id} className="py-3"><div className="flex justify-between gap-3"><strong>{date(checkIn.submittedAt)}</strong><span className="text-sm font-bold">{checkIn.reviewedAt ? "Reviewed" : "Needs review"}</span></div>{checkIn.weekReflection && <p className="mt-1 line-clamp-2 text-sm text-[#6B665E]">{checkIn.weekReflection}</p>}</article>)}</div> : <p className="mt-2 text-sm text-[#6B665E]">No check-ins yet.</p>}</section>
-      <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5 xl:col-span-2"><h2 className="text-xl font-black">Billing</h2>{client.invoices.length ? <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-[#D9D5CC] text-[#6B665E]"><th className="py-2">Invoice</th><th>Status</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody>{client.invoices.map((invoice) => <tr key={invoice.id} className="border-b border-[#E7E4DC]"><td className="py-3 font-bold">{invoice.number}</td><td>{invoice.status}</td><td>${(invoice.totalCents / 100).toFixed(2)}</td><td>${(invoice.amountPaidCents / 100).toFixed(2)}</td><td>{date(invoice.dueAt)}</td></tr>)}</tbody></table></div> : <p className="mt-2 text-sm text-[#6B665E]">No invoices.</p>}</section>
-      <div id="nutrition" className="xl:col-span-2"><NutritionPlanEditor clientId={client.id} initial={nutritionInitial} history={client.nutritionHistory.map((item) => ({ id: item.id, createdAt: item.createdAt.toISOString(), goal: item.goal, caloriesTarget: item.caloriesTarget, proteinGrams: item.proteinGrams, carbsGrams: item.carbsGrams, fatGrams: item.fatGrams, weightLb: item.weightLb?.toString() || null }))} /></div>
-    </div>
-  </>;
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <h2 className="text-xl font-black">Workout programs</h2>
+          {client.programAssignments.length ? (
+            <div className="mt-3 divide-y divide-[#E4E1D9]">
+              {client.programAssignments.map((assignment) => (
+                <article key={assignment.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <strong className="block">
+                        {assignment.program.name}
+                      </strong>
+                      <span className="text-sm text-[#6B665E]">
+                        Started {date(assignment.startsOn)} ·{" "}
+                        {assignment._count.workoutSessions} logged workouts
+                      </span>
+                    </div>
+                  <div className="flex gap-3">
+                    <Link href={`/clients/${client.id}/programs/${assignment.id}`} className="font-bold text-[#2A2926] underline">Customize assignment</Link>
+                    <Link href={`/workouts/programs/${assignment.program.id}`} className="font-bold text-[#2A2926] underline">Edit template</Link>
+                  </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-[#6B665E]">
+              No active workout program.
+            </p>
+          )}
+        </section>
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <h2 className="text-xl font-black">Goals</h2>
+          {client.athleteGoals.length ? (
+            <div className="mt-3 divide-y divide-[#E4E1D9]">
+              {client.athleteGoals.map((goal) => (
+                <article key={goal.id} className="py-3">
+                  <strong className="block">{goal.title}</strong>
+                  <span className="text-sm text-[#6B665E]">
+                    {goal.horizon.replaceAll("_", " ")}
+                    {goal.targetDate
+                      ? ` · Target ${date(goal.targetDate)}`
+                      : ""}
+                  </span>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-[#6B665E]">No active goals.</p>
+          )}
+        </section>
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <h2 className="text-xl font-black">Upcoming schedule</h2>
+          {client.calendarEvents.length ? (
+            <div className="mt-3 divide-y divide-[#E4E1D9]">
+              {client.calendarEvents.map((event) => (
+                <article key={event.id} className="py-3">
+                  <strong className="block">{event.title}</strong>
+                  <time className="text-sm text-[#6B665E]">
+                    {event.startsAt.toLocaleString("en-US", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "America/New_York",
+                    })}
+                  </time>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-[#6B665E]">Nothing scheduled.</p>
+          )}
+        </section>
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          <h2 className="text-xl font-black">Recent check-ins</h2>
+          {client.checkIns.length ? (
+            <div className="mt-3 divide-y divide-[#E4E1D9]">
+              {client.checkIns.map((checkIn) => (
+                <article key={checkIn.id} className="py-3">
+                  <div className="flex justify-between gap-3">
+                    <strong>{date(checkIn.submittedAt)}</strong>
+                    <span className="text-sm font-bold">
+                      {checkIn.reviewedAt ? "Reviewed" : "Needs review"}
+                    </span>
+                  </div>
+                  {checkIn.weekReflection && (
+                    <p className="mt-1 line-clamp-2 text-sm text-[#6B665E]">
+                      {checkIn.weekReflection}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-[#6B665E]">No check-ins yet.</p>
+          )}
+        </section>
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5 xl:col-span-2">
+          <h2 className="text-xl font-black">Billing</h2>
+          {client.invoices.length ? (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#D9D5CC] text-[#6B665E]">
+                    <th className="py-2">Invoice</th>
+                    <th>Status</th>
+                    <th>Total</th>
+                    <th>Paid</th>
+                    <th>Due</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {client.invoices.map((invoice) => (
+                    <tr key={invoice.id} className="border-b border-[#E7E4DC]">
+                      <td className="py-3 font-bold">{invoice.number}</td>
+                      <td>{invoice.status}</td>
+                      <td>${(invoice.totalCents / 100).toFixed(2)}</td>
+                      <td>${(invoice.amountPaidCents / 100).toFixed(2)}</td>
+                      <td>{date(invoice.dueAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-[#6B665E]">No invoices.</p>
+          )}
+        </section>
+        <div id="nutrition" className="xl:col-span-2">
+          <NutritionPlanEditor
+            clientId={client.id}
+            initial={nutritionInitial}
+            history={client.nutritionHistory.map((item) => ({
+              id: item.id,
+              createdAt: item.createdAt.toISOString(),
+              goal: item.goal,
+              caloriesTarget: item.caloriesTarget,
+              proteinGrams: item.proteinGrams,
+              carbsGrams: item.carbsGrams,
+              fatGrams: item.fatGrams,
+              weightLb: item.weightLb?.toString() || null,
+            }))}
+          />
+        </div>
+      </div>
+    </>
+  );
 }

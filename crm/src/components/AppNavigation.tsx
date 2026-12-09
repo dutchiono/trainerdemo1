@@ -110,7 +110,7 @@ const icons = {
 const staffSections: NavSection[] = [
   {
     label: "Workspace",
-    items: [{ href: "/dashboard", label: "Dashboard", exact: true, icon: icons.dashboard }],
+    items: [{ href: "/dashboard", label: "Dashboard", exact: true, icon: icons.dashboard }, { href: "/insights", label: "Insights", icon: icons.sync }],
   },
   {
     label: "Coaching",

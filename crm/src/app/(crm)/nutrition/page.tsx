@@ -6,14 +6,130 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgramRoutineManager } from "@/components/ProgramRoutineManager";
 
+function nutritionDefaults(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === "number" || item === null));
+}
+
 export default async function NutritionPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/coaching");
   const organizationId = session.user.organizationId;
   const [programs, clients] = await Promise.all([
-    prisma.program.findMany({ where: { organizationId, status: { in: ["DRAFT", "ACTIVE"] } }, select: { id: true, name: true, durationWeeks: true, routines: { select: { id: true, programId: true, name: true, dayOffset: true, items: { where: { type: "NUTRITION" }, select: { id: true, title: true, target: true, instructions: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { dayOffset: "asc" } } }, orderBy: { name: "asc" } }),
-    prisma.client.findMany({ where: { organizationId, status: { in: ["ACTIVE", "PAUSED"] } }, select: { id: true, firstName: true, lastName: true, nutritionPlan: { select: { caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, updatedAt: true } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
+    prisma.program.findMany({
+      where: { organizationId, status: { in: ["DRAFT", "ACTIVE"] } },
+      select: {
+        id: true,
+        name: true,
+        durationWeeks: true,
+        nutritionDefaults: true,
+        routines: {
+          select: {
+            id: true,
+            programId: true,
+            name: true,
+            dayOffset: true,
+            items: {
+              where: { type: "NUTRITION" },
+              select: {
+                id: true,
+                title: true,
+                target: true,
+                instructions: true,
+              },
+              orderBy: { sortOrder: "asc" },
+            },
+          },
+          orderBy: { dayOffset: "asc" },
+        },
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.client.findMany({
+      where: { organizationId, status: { in: ["ACTIVE", "PAUSED"] } },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        nutritionPlan: {
+          select: {
+            caloriesTarget: true,
+            proteinGrams: true,
+            carbsGrams: true,
+            fatGrams: true,
+            updatedAt: true,
+          },
+        },
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    }),
   ]);
-  return <><PageHeader eyebrow="PROGRAMMING" title="Nutrition" description="Build nutrition into program days, then set each athlete’s targets." /><ProgramRoutineManager type="NUTRITION" programs={programs.map((program) => ({ ...program, durationWeeks: program.durationWeeks || 1 }))} /><section className="mt-10"><h2 className="text-2xl font-black">Athlete targets</h2><div className="mt-3 overflow-x-auto border-y border-[#D9D5CC]"><table className="w-full min-w-[760px] text-left text-sm"><thead className="text-xs uppercase text-[#6B665E]"><tr><th className="py-3">Athlete</th><th>Calories</th><th>Protein</th><th>Carbs</th><th>Fat</th><th></th></tr></thead><tbody>{clients.map((client) => <tr key={client.id} className="border-t border-[#E7E4DC]"><td className="py-3 font-black">{client.firstName} {client.lastName}</td><td>{client.nutritionPlan?.caloriesTarget || "—"}</td><td>{client.nutritionPlan?.proteinGrams ? `${client.nutritionPlan.proteinGrams}g` : "—"}</td><td>{client.nutritionPlan?.carbsGrams ? `${client.nutritionPlan.carbsGrams}g` : "—"}</td><td>{client.nutritionPlan?.fatGrams ? `${client.nutritionPlan.fatGrams}g` : "—"}</td><td className="text-right"><Link href={`/clients/${client.id}#nutrition`} className="font-black underline">Edit targets</Link></td></tr>)}</tbody></table></div></section></>;
+  return (
+    <>
+      <PageHeader
+        eyebrow="PROGRAMMING"
+        title="Nutrition"
+        description="Build nutrition into program days, then set each athlete’s targets."
+      />
+      <ProgramRoutineManager
+        type="NUTRITION"
+        programs={programs.map((program) => ({
+          ...program,
+          durationWeeks: program.durationWeeks || 1,
+          nutritionDefaults: nutritionDefaults(program.nutritionDefaults),
+        }))}
+      />
+      <section className="mt-10">
+        <h2 className="text-2xl font-black">Athlete targets</h2>
+        <div className="mt-3 overflow-x-auto border-y border-[#D9D5CC]">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="text-xs uppercase text-[#6B665E]">
+              <tr>
+                <th className="py-3">Athlete</th>
+                <th>Calories</th>
+                <th>Protein</th>
+                <th>Carbs</th>
+                <th>Fat</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {clients.map((client) => (
+                <tr key={client.id} className="border-t border-[#E7E4DC]">
+                  <td className="py-3 font-black">
+                    {client.firstName} {client.lastName}
+                  </td>
+                  <td>{client.nutritionPlan?.caloriesTarget || "—"}</td>
+                  <td>
+                    {client.nutritionPlan?.proteinGrams
+                      ? `${client.nutritionPlan.proteinGrams}g`
+                      : "—"}
+                  </td>
+                  <td>
+                    {client.nutritionPlan?.carbsGrams
+                      ? `${client.nutritionPlan.carbsGrams}g`
+                      : "—"}
+                  </td>
+                  <td>
+                    {client.nutritionPlan?.fatGrams
+                      ? `${client.nutritionPlan.fatGrams}g`
+                      : "—"}
+                  </td>
+                  <td className="text-right">
+                    <Link
+                      href={`/clients/${client.id}#nutrition`}
+                      className="font-black underline"
+                    >
+                      Edit targets
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
 }

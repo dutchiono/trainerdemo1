@@ -119,6 +119,7 @@ export default async function DashboardPage() {
           }),
         }
       : null;
+    const nutritionTargets = { caloriesTarget: client.nutritionPlan?.caloriesTarget ?? null, proteinGrams: client.nutritionPlan?.proteinGrams ?? null, carbsGrams: client.nutritionPlan?.carbsGrams ?? null, fatGrams: client.nutritionPlan?.fatGrams ?? null, waterOunces: client.nutritionPlan?.waterOunces ?? null, ...programData?.nutritionTargets };
 
     return (
       <ClientTodayView
@@ -133,14 +134,14 @@ export default async function DashboardPage() {
           }).format(new Date()),
         ) % 24}
         nutrition={
-          client.nutritionPlan?.caloriesTarget
+          nutritionTargets.caloriesTarget
             ? {
-                calories: client.nutritionPlan.caloriesTarget,
-                protein: client.nutritionPlan.proteinGrams,
-                carbs: client.nutritionPlan.carbsGrams,
-                fat: client.nutritionPlan.fatGrams,
-                water: client.nutritionPlan.waterOunces,
-                schedule: Array.isArray(client.nutritionPlan.schedule) ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string") : [],
+                calories: nutritionTargets.caloriesTarget,
+                protein: nutritionTargets.proteinGrams,
+                carbs: nutritionTargets.carbsGrams,
+                fat: nutritionTargets.fatGrams,
+                water: nutritionTargets.waterOunces,
+                schedule: Array.isArray(client.nutritionPlan?.schedule) ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string") : [],
               }
             : null
         }

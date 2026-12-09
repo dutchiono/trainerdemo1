@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 
 type Item = { id: string; title: string; target: string | null; instructions: string | null };
 type Routine = { id: string; programId: string | null; name: string; dayOffset: number; items: Item[] };
-type Program = { id: string; name: string; durationWeeks: number; routines: Routine[] };
+type NutritionDefaults = { caloriesTarget?: number | null; proteinGrams?: number | null; carbsGrams?: number | null; fatGrams?: number | null; waterOunces?: number | null };
+type Program = { id: string; name: string; durationWeeks: number; nutritionDefaults?: NutritionDefaults | null; routines: Routine[] };
 
 const field = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm";
 
@@ -38,6 +39,13 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     event.currentTarget.reset();
   }
 
+  function saveNutritionDefaults(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const number = (key: string) => data.get(key) === "" ? null : Number(data.get(key));
+    void send({ action: "setNutritionDefaults", programId: active?.id, caloriesTarget: number("caloriesTarget"), proteinGrams: number("proteinGrams"), carbsGrams: number("carbsGrams"), fatGrams: number("fatGrams"), waterOunces: number("waterOunces") });
+  }
+
   if (!programs.length) return <p className="border-y border-[#D9D5CC] py-8 text-sm text-[#6B665E]">Create a workout program first. Nutrition and habits attach to its calendar.</p>;
 
   return <div className="space-y-5">
@@ -50,6 +58,8 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
         <button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add program day</button>
       </form>
     </div>
+
+    {type === "NUTRITION" && <form key={active?.id} onSubmit={saveNutritionDefaults} className="grid gap-3 border-b border-[#D9D5CC] pb-5 sm:grid-cols-5"><p className="text-sm font-black sm:col-span-5">Program nutrition template</p>{([['caloriesTarget','Calories'],['proteinGrams','Protein (g)'],['carbsGrams','Carbs (g)'],['fatGrams','Fat (g)'],['waterOunces','Water (oz)']] as const).map(([key,label]) => <label key={key} className="grid gap-1 text-xs font-bold">{label}<input name={key} type="number" min="0" defaultValue={active?.nutritionDefaults?.[key] ?? ""} className={field} /></label>)}<div className="sm:col-span-5 flex justify-end"><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Save template targets</button></div></form>}
 
     <div className="divide-y divide-[#D9D5CC] border-y border-[#D9D5CC]">
       {active?.routines.map((routine) => {
