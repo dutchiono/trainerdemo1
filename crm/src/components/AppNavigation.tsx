@@ -57,6 +57,21 @@ const icons = {
       <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
     </svg>
   ),
+  nutrition: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={ic}>
+      <path d="M12 22c4-4 7-8 7-13a7 7 0 0 0-14 0c0 5 3 9 7 13Z" />
+      <path d="M8 10c3 0 5-2 6-5" />
+      <path d="M9 14c2-1 4-1 6 0" />
+    </svg>
+  ),
+  habits: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={ic}>
+      <path d="M12 3v18" />
+      <path d="M5 8h14" />
+      <path d="M5 16h14" />
+      <circle cx="12" cy="8" r="3" />
+    </svg>
+  ),
   billing: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={ic}>
       <rect x="2" y="5" width="20" height="14" rx="2" />
@@ -109,6 +124,8 @@ const staffSections: NavSection[] = [
     label: "Programming",
     items: [
       { href: "/workouts", label: "Workout programs", icon: icons.workouts },
+      { href: "/nutrition", label: "Nutrition", icon: icons.nutrition },
+      { href: "/habits", label: "Habits", icon: icons.habits },
       { href: "/training-library", label: "Training library", icon: icons.library },
     ],
   },

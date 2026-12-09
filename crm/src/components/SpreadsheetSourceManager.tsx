@@ -27,10 +27,12 @@ export function SpreadsheetSourceManager({ sources }: { sources: SourceOption[] 
         autoCheck: formData.get("autoCheck") === "on",
       }),
     });
-    const result = await response.json() as { error?: string };
+    const result = await response.json() as { error?: string; id?: string };
+    if (!response.ok) { setBusy(false); return setMessage(result.error || "Could not add workbook."); }
+    const check = await fetch("/api/data-sync/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: result.id }) });
+    const checked = await check.json() as { error?: string };
     setBusy(false);
-    if (!response.ok) return setMessage(result.error || "Could not add workbook.");
-    setMessage("Workbook added. Read it once to discover its current tabs.");
+    setMessage(check.ok ? "Workbook connected and tabs discovered." : `Workbook saved, but Google could not read it: ${checked.error || "check failed"}`);
     router.refresh();
   }
 

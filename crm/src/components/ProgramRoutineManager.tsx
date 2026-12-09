@@ -1,0 +1,73 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+
+type Item = { id: string; title: string; target: string | null; instructions: string | null };
+type Routine = { id: string; programId: string | null; name: string; dayOffset: number; items: Item[] };
+type Program = { id: string; name: string; durationWeeks: number; routines: Routine[] };
+
+const field = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm";
+
+export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | "HABIT"; programs: Program[] }) {
+  const router = useRouter();
+  const [programId, setProgramId] = useState(programs[0]?.id || "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const active = useMemo(() => programs.find((program) => program.id === programId) || programs[0], [programId, programs]);
+
+  async function send(payload: object) {
+    setBusy(true); setMessage("");
+    const response = await fetch("/api/program-routines", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const result = await response.json() as { error?: string };
+    setBusy(false); setMessage(response.ok ? "Saved." : result.error || "Could not save");
+    if (response.ok) router.refresh();
+  }
+
+  function createDay(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void send({ action: "createRoutine", programId: active?.id, name: data.get("name"), week: Number(data.get("week")), day: Number(data.get("day")) });
+    event.currentTarget.reset();
+  }
+
+  function addItem(event: FormEvent<HTMLFormElement>, routineId: string) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void send({ action: "addItem", routineId, type, title: data.get("title"), target: data.get("target"), instructions: data.get("instructions") });
+    event.currentTarget.reset();
+  }
+
+  if (!programs.length) return <p className="border-y border-[#D9D5CC] py-8 text-sm text-[#6B665E]">Create a workout program first. Nutrition and habits attach to its calendar.</p>;
+
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-end gap-3 border-y border-[#D9D5CC] py-4">
+      <label className="grid min-w-72 gap-1 text-xs font-black uppercase tracking-wide text-[#6B665E]">Program<select value={active?.id} onChange={(event) => setProgramId(event.target.value)} className={field}>{programs.map((program) => <option key={program.id} value={program.id}>{program.name} · {program.durationWeeks} weeks</option>)}</select></label>
+      <form onSubmit={createDay} className="flex flex-1 flex-wrap items-end gap-2">
+        <label className="grid flex-1 gap-1 text-xs font-bold">Day name<input name="name" required placeholder={type === "NUTRITION" ? "Training-day nutrition" : "Daily fundamentals"} className={field} /></label>
+        <label className="grid w-24 gap-1 text-xs font-bold">Week<input name="week" type="number" min="1" max={active?.durationWeeks || 1} defaultValue="1" required className={field} /></label>
+        <label className="grid w-24 gap-1 text-xs font-bold">Day<select name="day" className={field}>{[1,2,3,4,5,6,7].map((day) => <option key={day}>{day}</option>)}</select></label>
+        <button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add program day</button>
+      </form>
+    </div>
+
+    <div className="divide-y divide-[#D9D5CC] border-y border-[#D9D5CC]">
+      {active?.routines.map((routine) => {
+        const week = Math.floor(routine.dayOffset / 7) + 1;
+        const day = routine.dayOffset % 7 + 1;
+        return <section key={routine.id} className="py-5">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-[#6B665E]">Week {week} · Day {day}</p><h2 className="mt-1 text-xl font-black">{routine.name}</h2></div><button type="button" onClick={() => void send({ action: "deleteRoutine", id: routine.id })} className="text-sm font-bold text-red-700">Delete day</button></div>
+          {routine.items.length ? <div className="mt-3 divide-y divide-[#E7E4DC]">{routine.items.map((item) => <article key={item.id} className="grid gap-1 py-3 md:grid-cols-[1fr_1fr_2fr_auto]"><strong>{item.title}</strong><span className="text-sm text-[#6B665E]">{item.target || "—"}</span><span className="text-sm text-[#6B665E]">{item.instructions || "—"}</span><button type="button" onClick={() => void send({ action: "deleteItem", id: item.id })} className="text-sm font-bold text-red-700">Remove</button></article>)}</div> : <p className="mt-3 text-sm text-[#6B665E]">No {type === "NUTRITION" ? "nutrition items" : "habits"} yet.</p>}
+          <form onSubmit={(event) => addItem(event, routine.id)} className="mt-3 grid gap-2 rounded-xl bg-[#F1EEE7] p-3 md:grid-cols-[1fr_1fr_2fr_auto]">
+            <input name="title" required placeholder={type === "NUTRITION" ? "Meal, macro, or hydration target" : "Habit"} className={field} />
+            <input name="target" placeholder="Target" className={field} />
+            <input name="instructions" placeholder="Instructions" className={field} />
+            <button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add</button>
+          </form>
+        </section>;
+      })}
+      {!active?.routines.length && <p className="py-8 text-sm text-[#6B665E]">No program days yet. Add the first one above.</p>}
+    </div>
+    {message && <p role="status" className="text-sm font-bold">{message}</p>}
+  </div>;
+}

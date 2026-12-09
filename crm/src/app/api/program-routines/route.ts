@@ -1,0 +1,68 @@
+import { getServerSession } from "next-auth";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const typeSchema = z.enum(["NUTRITION", "HABIT"]);
+
+const createRoutineSchema = z.object({
+  action: z.literal("createRoutine"),
+  programId: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  week: z.number().int().min(1).max(260),
+  day: z.number().int().min(1).max(7),
+});
+
+const addItemSchema = z.object({
+  action: z.literal("addItem"),
+  routineId: z.string().min(1),
+  type: typeSchema,
+  title: z.string().trim().min(1).max(160),
+  target: z.string().trim().max(240).optional().default(""),
+  instructions: z.string().trim().max(2000).optional().default(""),
+});
+
+const deleteSchema = z.object({
+  action: z.enum(["deleteItem", "deleteRoutine"]),
+  id: z.string().min(1),
+});
+
+export async function POST(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user || session.user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const body = await request.json();
+  const organizationId = session.user.organizationId;
+
+  if (body.action === "createRoutine") {
+    const parsed = createRoutineSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: "Check the program day" }, { status: 400 });
+    const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId }, select: { id: true, durationWeeks: true } });
+    if (!program) return NextResponse.json({ error: "Program not found" }, { status: 404 });
+    if (parsed.data.week > (program.durationWeeks || 1)) return NextResponse.json({ error: "Week is outside this program" }, { status: 400 });
+    const routine = await prisma.routine.create({ data: { organizationId, programId: program.id, name: parsed.data.name, dayOffset: (parsed.data.week - 1) * 7 + parsed.data.day - 1 } });
+    return NextResponse.json({ id: routine.id });
+  }
+
+  if (body.action === "addItem") {
+    const parsed = addItemSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: "Check the item details" }, { status: 400 });
+    const routine = await prisma.routine.findFirst({ where: { id: parsed.data.routineId, organizationId }, select: { id: true, items: { select: { sortOrder: true }, orderBy: { sortOrder: "desc" }, take: 1 } } });
+    if (!routine) return NextResponse.json({ error: "Program day not found" }, { status: 404 });
+    const item = await prisma.routineItem.create({ data: { routineId: routine.id, type: parsed.data.type, title: parsed.data.title, target: parsed.data.target || null, instructions: parsed.data.instructions || null, sortOrder: (routine.items[0]?.sortOrder || 0) + 1 } });
+    return NextResponse.json({ id: item.id });
+  }
+
+  const parsed = deleteSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+  if (parsed.data.action === "deleteItem") {
+    const item = await prisma.routineItem.findFirst({ where: { id: parsed.data.id, routine: { organizationId } }, select: { id: true } });
+    if (!item) return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    await prisma.routineItem.delete({ where: { id: item.id } });
+  } else {
+    const routine = await prisma.routine.findFirst({ where: { id: parsed.data.id, organizationId }, select: { id: true } });
+    if (!routine) return NextResponse.json({ error: "Program day not found" }, { status: 404 });
+    await prisma.routine.delete({ where: { id: routine.id } });
+  }
+  return NextResponse.json({ ok: true });
+}
