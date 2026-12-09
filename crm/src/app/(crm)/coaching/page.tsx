@@ -8,11 +8,13 @@ import { WeekStrip } from "@/components/client/WeekStrip";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { ClientCoachingCalendar } from "@/components/client/ClientCoachingCalendar";
 
-export default async function CoachingPage() {
+export default async function CoachingPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   const view = await getViewMode(session.user.role);
   if (!view.clientView) redirect("/workouts");
+  const query = await searchParams;
+  const section = (["training", "nutrition", "habits"].includes(query.section || "") ? query.section : "training") as "training" | "nutrition" | "habits";
 
   const { organization, currentWeekMonday, client, programData } = await getClientWorkspaceData({
     organizationId: session.user.organizationId,
@@ -38,6 +40,13 @@ export default async function CoachingPage() {
   const latestCheckInWeek = latestCheckIn?.weekOf?.toISOString().slice(0, 10) || null;
   const checkedInThisWeek = Boolean(latestCheckInWeek && latestCheckInWeek >= currentWeekMonday);
   const completedTasks = (checkedInThisWeek ? 1 : 0) + (client.onboardingAgreement ? 1 : 0);
+  const nutritionSchedule = Array.isArray(client.nutritionPlan?.schedule) ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string") : [];
+  const itemsForSlot = (slot: (typeof currentWeekSlots)[number], type: "NUTRITION" | "HABIT") => {
+    if (!programData) return [];
+    const linkedDay = slot.moveMode === "WHOLE_DAY" ? (slot.sourceDayNumber || slot.dayNumber) : slot.dayNumber;
+    const offset = (programData.currentWeek - 1) * 7 + linkedDay - 1;
+    return programData.routines.filter((routine) => routine.dayOffset === offset).flatMap((routine) => routine.items).filter((item) => item.type === type);
+  };
 
   return (
     <div className="client-stagger space-y-5">
@@ -46,7 +55,12 @@ export default async function CoachingPage() {
         <ThemeToggleButton compact />
       </header>
 
+      <nav aria-label="Coaching sections" className="grid grid-cols-3 rounded-full bg-[var(--c-surface-muted)] p-1">
+        {([['training', 'Training'], ['nutrition', 'Nutrition'], ['habits', 'Habits']] as const).map(([key, label]) => <Link key={key} href={`/coaching?section=${key}`} className={`rounded-full px-3 py-2 text-center text-sm font-black transition ${section === key ? "bg-[var(--c-ink)] text-[var(--c-bg)] shadow-sm" : "text-[var(--c-muted)]"}`}>{label}</Link>)}
+      </nav>
+
       {/* Training (this week) -> taps straight into Image 3 (/workouts) */}
+      {section === "training" && <>
       <section>
         <div className="mb-2 flex items-baseline justify-between">
           <div className="flex items-baseline gap-1.5">
@@ -93,7 +107,26 @@ export default async function CoachingPage() {
         routines={programData.routines.map((routine) => ({ dayOffset: routine.dayOffset, items: routine.items }))}
       />}
 
+      <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
+        <div className="flex items-center justify-between"><h2 className="text-base font-black text-[var(--c-ink)]">Phase &amp; Goals</h2><div className="flex gap-3"><Link href="/roadmap" className="text-xs font-bold text-[var(--c-accent)]">Phase calendar</Link><Link href="/onboarding?step=goals" className="text-xs font-bold text-[var(--c-accent)]">Goals</Link></div></div>
+        {programData && <div className="mt-3 rounded-xl bg-[var(--c-surface-muted)] p-3.5"><p className="text-[11px] font-black uppercase tracking-[0.14em] text-[var(--c-accent)]">{programData.phaseName}</p><p className="mt-1 text-sm text-[var(--c-ink)]">{programData.phaseGoal || programData.phaseOverview || programData.programName}</p></div>}
+        <p className="mt-3 text-sm text-[var(--c-muted)]">{client.athleteGoals.length ? `${client.athleteGoals.length} active goal${client.athleteGoals.length === 1 ? "" : "s"}.` : "No active goals recorded yet."}</p>
+      </section>
+      </>}
+
+      {section === "nutrition" && <>
+        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
+          <div className="flex items-baseline justify-between"><h2 className="text-base font-black text-[var(--c-ink)]">Daily targets</h2><span className="text-xs text-[var(--c-muted)]">Coach assigned</span></div>
+          {client.nutritionPlan ? <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">{[["Calories", client.nutritionPlan.caloriesTarget], ["Protein", client.nutritionPlan.proteinGrams && `${client.nutritionPlan.proteinGrams}g`], ["Carbs", client.nutritionPlan.carbsGrams && `${client.nutritionPlan.carbsGrams}g`], ["Fat", client.nutritionPlan.fatGrams && `${client.nutritionPlan.fatGrams}g`], ["Water", client.nutritionPlan.waterOunces && `${client.nutritionPlan.waterOunces}oz`]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-[var(--c-surface-muted)] p-3"><span className="text-[10px] font-black uppercase text-[var(--c-muted)]">{label}</span><strong className="num mt-1 block text-lg text-[var(--c-ink)]">{value || "—"}</strong></div>)}</div> : <p className="mt-3 text-sm text-[var(--c-muted)]">Your coach has not assigned nutrition targets yet.</p>}
+          {nutritionSchedule.length > 0 && <div className="mt-4 border-t border-[var(--c-border)] pt-4"><p className="text-xs font-black uppercase tracking-wide text-[var(--c-muted)]">Daily timing</p><ul className="mt-2 space-y-2 text-sm text-[var(--c-ink)]">{nutritionSchedule.map((item) => <li key={item}>• {item}</li>)}</ul></div>}
+        </section>
+        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]"><h2 className="text-base font-black text-[var(--c-ink)]">This week</h2><div className="mt-3 divide-y divide-[var(--c-border)]">{currentWeekSlots.map((slot) => { const items = itemsForSlot(slot, "NUTRITION"); return <div key={slot.dateKey} className="grid grid-cols-[52px_1fr] gap-3 py-3 first:pt-0 last:pb-0"><div><strong className="block text-xs text-[var(--c-ink)]">{slot.threeLetterDay}</strong><span className="num text-xs text-[var(--c-muted)]">{slot.dayOfMonth}</span></div><div>{items.length ? items.map((item) => <div key={item.id} className="mb-2 last:mb-0"><strong className="block text-sm text-[var(--c-ink)]">{item.title}</strong>{item.target && <span className="text-xs text-[var(--c-muted)]">{item.target}</span>}</div>) : <span className="text-sm text-[var(--c-muted)]">Daily targets</span>}</div></div>; })}</div></section>
+      </>}
+
+      {section === "habits" && <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]"><div className="flex items-baseline justify-between"><h2 className="text-base font-black text-[var(--c-ink)]">This week’s habits</h2><span className="text-xs text-[var(--c-muted)]">Moves with your coaching day</span></div><div className="mt-3 divide-y divide-[var(--c-border)]">{currentWeekSlots.map((slot) => { const items = itemsForSlot(slot, "HABIT"); return <div key={slot.dateKey} className="grid grid-cols-[52px_1fr] gap-3 py-3 first:pt-0 last:pb-0"><div><strong className="block text-xs text-[var(--c-ink)]">{slot.threeLetterDay}</strong><span className="num text-xs text-[var(--c-muted)]">{slot.dayOfMonth}</span></div><div>{items.length ? items.map((item) => <div key={item.id} className="mb-2 flex items-start gap-2 last:mb-0"><span className="mt-0.5 size-4 shrink-0 rounded-full border border-[var(--c-border)]" /><div><strong className="block text-sm text-[var(--c-ink)]">{item.title}</strong>{item.target && <span className="text-xs text-[var(--c-muted)]">{item.target}</span>}</div></div>) : <span className="text-sm text-[var(--c-muted)]">No specific habits</span>}</div></div>; })}</div></section>}
+
       {/* Tasks */}
+      {section === "habits" &&
       <section>
         <Link
           href="/check-ins"
@@ -130,38 +163,10 @@ export default async function CoachingPage() {
             </span>
           </div>
         </Link>
-      </section>
-
-      {/* Active Phase & Goals */}
-      <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-black text-[var(--c-ink)]">Phase &amp; Goals</h2>
-          <div className="flex gap-3">
-            <Link href="/roadmap" className="text-xs font-bold text-[var(--c-accent)]">Phase calendar</Link>
-            <Link href="/onboarding?step=goals" className="text-xs font-bold text-[var(--c-accent)]">Goals</Link>
-          </div>
-        </div>
-
-        {programData && (
-          <div className="mt-3 rounded-xl bg-[var(--c-surface-muted)] p-3.5">
-            <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[var(--c-accent)]">
-              {programData.phaseName}
-            </p>
-            <p className="mt-1 text-sm text-[var(--c-ink)]">
-              {programData.phaseGoal || programData.phaseOverview || programData.programName}
-            </p>
-          </div>
-        )}
-
-        <p className="mt-3 text-sm text-[var(--c-muted)]">
-          {client.athleteGoals.length
-            ? `${client.athleteGoals.length} active goal${client.athleteGoals.length === 1 ? "" : "s"} tracked across 28-day, medium, and long-term horizons.`
-            : "No active goals recorded yet."}
-        </p>
-      </section>
+      </section>}
 
       {/* Weekly Check-in Metrics (Weight / Sleep / Water / Hunger) */}
-      <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
+      {section === "habits" && <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
         <div className="flex items-center justify-between">
           <div className="flex items-baseline gap-1.5">
             <h2 className="text-base font-black text-[var(--c-ink)]">Check-in Metrics</h2>
@@ -204,10 +209,10 @@ export default async function CoachingPage() {
             Submit your first weekly check-in to start tracking weight, sleep, water, and recovery trends.
           </p>
         )}
-      </section>
+      </section>}
 
       {/* Upcoming Coaching Sessions */}
-      {client.calendarEvents.length > 0 && (
+      {section === "training" && client.calendarEvents.length > 0 && (
         <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
           <h2 className="text-base font-black text-[var(--c-ink)]">Schedule</h2>
           <div className="mt-3 divide-y divide-[var(--c-border)]">
