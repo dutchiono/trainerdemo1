@@ -41,3 +41,9 @@ Check both desktop and phone. Test the exact workflow you changed. Leave a note 
 Do not SSH to production. Do not paste production credentials into Claude. Do not ask Claude to bypass a failed check.
 
 Miono reviews the PR. When the PR is approved and merged into `main`, GitHub deploys that exact reviewed commit to [jontrainer.miono.live](https://jontrainer.miono.live).
+
+## Checking the data with Claude
+
+Open [Insights](https://jontrainer.miono.live/insights) while signed in. Claude can help write a PostgreSQL `SELECT` query for the read-only console. It cannot change production data.
+
+If the result shows that the app does not match the coaching workflow, open [Builder dashboard](https://jontrainer.miono.live/builder), add the client/program/record ID, describe expected versus actual behavior, and save the note. The note remains in the CRM for Miono even when no GitHub issue is opened.

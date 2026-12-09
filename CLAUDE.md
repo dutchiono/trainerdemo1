@@ -25,6 +25,13 @@ Jon is the coaching-domain owner and is learning GitHub. Explain branches, commi
 - Database: `crm/prisma/schema.prisma`
 - Sheet integration: `crm/src/lib/spreadsheet-*` and `crm/src/app/api/data-sync`
 
+## Inspecting what was built
+
+- Open `/insights` as a trainer for program usage, athlete schedule changes, immutable assignment history, and read-only SQL.
+- Production SQL is PostgreSQL. The console uses a separate database role that can only `SELECT` approved coaching tables; do not request or use the application database credential.
+- Assignment-specific changes live in `ProgramAssignmentOverride`. Historical actions live in `ProgramAssignmentEvent`. Do not update or delete old rows to rewrite history.
+- If the schema or behavior does not match Jon's coaching workflow, record it on `/builder` with the affected client/program/record ID. This creates a durable `BuilderNote`; use the GitHub issue checkbox when issue automation is configured.
+
 ## Required workflow
 
 1. Restate the single requested outcome.
