@@ -127,7 +127,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
   }
 
   return <div className="space-y-6">
-    <details className="border-y border-[#D9D5CC] bg-white" open={!draft.description || !draft.phaseOverview || !draft.phaseGoal}>
+    <details className="border-y border-[#D9D5CC] bg-white">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3"><span><strong>Program and phase setup</strong><small className="ml-2 text-[#6B665E]">{draft.durationWeeks} weeks · {draft.phaseName} · W{draft.startWeek}–{draft.endWeek} · {draft.trackKey}</small></span><span className="text-sm font-bold">Edit</span></summary>
     <section className="grid gap-4 border-t border-[#D9D5CC] p-4 lg:grid-cols-4">
       <label className="grid gap-1 font-bold lg:col-span-3">Program name<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={input} /></label>
