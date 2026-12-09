@@ -360,9 +360,26 @@ model ProgramAssignment {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   workoutSessions WorkoutSession[]
+  coachingDayMoves CoachingDayMove[]
 
   @@unique([programId, clientId, startsOn])
   @@index([clientId, status])
+}
+
+model CoachingDayMove {
+  id                  String            @id @default(cuid())
+  programAssignmentId String
+  programAssignment   ProgramAssignment @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
+  weekNumber          Int
+  sourceDayNumber     Int
+  scheduledFor        DateTime
+  mode                String            @default("WHOLE_DAY")
+  movedById           String
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@unique([programAssignmentId, weekNumber, sourceDayNumber])
+  @@index([programAssignmentId, weekNumber, scheduledFor])
 }
 
 model WorkoutPlanRevision {

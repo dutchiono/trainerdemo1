@@ -69,6 +69,8 @@ export type ClientSavedSession = {
 
 export type WeekDaySlot = {
   dayNumber: number; // 1 = Mon .. 7 = Sun
+  sourceDayNumber: number | null; // original program day before a client move
+  moveMode: "WHOLE_DAY" | "WORKOUT_ONLY";
   shortDay: string; // M, T, W, T, F, S, S
   threeLetterDay: string; // MON..SUN
   dateKey: string; // YYYY-MM-DD
@@ -145,6 +147,7 @@ export function buildWeekSlots(args: {
   todayKey: string;
   templates: ClientWorkoutTemplate[];
   sessions: ClientSavedSession[];
+  dayMoves?: { sourceDayNumber: number; scheduledFor: Date; mode: string }[];
 }): WeekDaySlot[] {
   const startMonday = mondayOfWeek(args.startsOn.toISOString().slice(0, 10));
   const weekMonday = addDays(startMonday, (args.weekNumber - 1) * 7);
@@ -155,7 +158,13 @@ export function buildWeekSlots(args: {
     const dayOfMonth = Number(dateKey.slice(8, 10));
     const isToday = dateKey === args.todayKey;
     const isPast = dateKey < args.todayKey;
-    const template = args.templates.find((item) => item.scheduledDays.includes(dayNumber)) || null;
+    const movedDay = (sourceDayNumber: number) => {
+      const move = args.dayMoves?.find((item) => item.sourceDayNumber === sourceDayNumber);
+      return { targetDayNumber: move ? isoDayOfWeek(move.scheduledFor.toISOString().slice(0, 10)) : sourceDayNumber, mode: move?.mode === "WORKOUT_ONLY" ? "WORKOUT_ONLY" as const : "WHOLE_DAY" as const };
+    };
+    const scheduled = args.templates.flatMap((item) => item.scheduledDays.map((sourceDayNumber) => ({ item, sourceDayNumber, ...movedDay(sourceDayNumber) })));
+    const match = scheduled.find((item) => item.targetDayNumber === dayNumber) || null;
+    const template = match?.item || null;
     const session = template
       ? args.sessions.find((item) => item.templateId === template.id && item.weekNumber === args.weekNumber) || null
       : null;
@@ -172,6 +181,8 @@ export function buildWeekSlots(args: {
 
     return {
       dayNumber,
+      sourceDayNumber: match?.sourceDayNumber || null,
+      moveMode: match?.mode || "WHOLE_DAY",
       shortDay: shortDays[index],
       threeLetterDay: threeLetterDays[index],
       dateKey,
@@ -242,6 +253,7 @@ export async function getClientWorkspaceData(args: {
         include: {
           program: {
             include: {
+              routines: { include: { items: { orderBy: { sortOrder: "asc" } } }, orderBy: { dayOffset: "asc" } },
               workoutRevisions: {
                 where: { active: true },
                 include: {
@@ -258,6 +270,7 @@ export async function getClientWorkspaceData(args: {
             include: { results: true },
             orderBy: [{ weekNumber: "desc" }, { updatedAt: "desc" }],
           },
+          coachingDayMoves: true,
         },
         orderBy: { startsOn: "desc" },
         take: 1,
@@ -296,6 +309,7 @@ export async function getClientWorkspaceData(args: {
     templates: ClientWorkoutTemplate[];
     sessions: ClientSavedSession[];
     currentWeekSlots: WeekDaySlot[];
+    routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null }[] }[];
   } | null = null;
 
   if (assignment && revision) {
@@ -357,6 +371,7 @@ export async function getClientWorkspaceData(args: {
       todayKey,
       templates,
       sessions,
+      dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === currentWeek),
     });
 
     programData = {
@@ -376,6 +391,7 @@ export async function getClientWorkspaceData(args: {
       templates,
       sessions,
       currentWeekSlots,
+      routines: assignment.program.routines,
     };
   }
 

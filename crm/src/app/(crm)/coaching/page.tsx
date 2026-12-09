@@ -6,6 +6,7 @@ import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData } from "@/lib/client-experience";
 import { WeekStrip } from "@/components/client/WeekStrip";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
+import { ClientCoachingCalendar } from "@/components/client/ClientCoachingCalendar";
 
 export default async function CoachingPage() {
   const session = await getServerSession(authOptions);
@@ -83,6 +84,14 @@ export default async function CoachingPage() {
           )}
         </Link>
       </section>
+
+      {programData && <ClientCoachingCalendar
+        assignmentId={programData.assignmentId}
+        weekNumber={programData.currentWeek}
+        slots={programData.currentWeekSlots}
+        nutritionLabel={client.nutritionPlan?.caloriesTarget ? `${client.nutritionPlan.caloriesTarget} kcal` : null}
+        routines={programData.routines.map((routine) => ({ dayOffset: routine.dayOffset, items: routine.items }))}
+      />}
 
       {/* Tasks */}
       <section>
