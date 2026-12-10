@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 
 export type SetLogItem = {
   set: number;
@@ -283,6 +284,8 @@ export async function getClientWorkspaceData(args: {
               },
             },
           },
+          nutritionProgram: { include: { routines: { include: { items: { orderBy: { sortOrder: "asc" } } }, orderBy: { dayOffset: "asc" } } } },
+          habitProgram: { include: { routines: { include: { items: { orderBy: { sortOrder: "asc" } } }, orderBy: { dayOffset: "asc" } } } },
           workoutSessions: {
             include: { results: true },
             orderBy: [{ weekNumber: "desc" }, { updatedAt: "desc" }],
@@ -302,12 +305,14 @@ export async function getClientWorkspaceData(args: {
 
   const libraryByName = new Map(exerciseLibrary.map((entry) => [entry.name.trim().toLowerCase(), entry]));
   const assignment = client.programAssignments[0] || null;
-  const durationWeeks = assignment?.program.durationWeeks || 4;
+  const templateSnapshot = parseAssignmentSnapshot(assignment?.templateSnapshot);
+  const workoutSource = templateSnapshot?.workout || assignment?.program || null;
+  const durationWeeks = workoutSource?.durationWeeks || assignment?.program.durationWeeks || 4;
   const currentWeek = assignment
     ? programWeek(computeCurrentProgramWeek(assignment.startsOn, todayKey, durationWeeks), assignment.weekOffset, durationWeeks)
     : 1;
   const requestedWeek = Math.max(1, Math.min(durationWeeks, args.weekNumber || currentWeek));
-  const revisions = assignment?.program.workoutRevisions || [];
+  const revisions = assignment?.workoutEnabled ? workoutSource?.workoutRevisions || [] : [];
   const revision = selectPhaseForWeek(revisions, assignment?.trackKey || "STANDARD", requestedWeek);
 
   let programData: {
@@ -331,11 +336,11 @@ export async function getClientWorkspaceData(args: {
     nutritionTargets: Record<string, number | null>;
   } | null = null;
 
-  if (assignment && revision) {
+  if (assignment) {
     const workoutOverrides = resolvedOverrides(assignment.overrides, "WORKOUT", requestedWeek);
     const habitOverrides = resolvedOverrides(assignment.overrides, "HABIT", requestedWeek);
     const nutritionOverrides = resolvedOverrides(assignment.overrides, "NUTRITION", requestedWeek);
-    const templates: ClientWorkoutTemplate[] = revision.templates.map((template) => ({
+    const templates: ClientWorkoutTemplate[] = (revision?.templates || []).map((template) => ({
       id: template.id,
       name: template.name,
       dayLabel: template.dayLabel,
@@ -397,16 +402,23 @@ export async function getClientWorkspaceData(args: {
       dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === currentWeek),
     });
 
+    const nutritionSource = templateSnapshot?.nutrition || assignment.nutritionProgram;
+    const habitSource = templateSnapshot?.habits || assignment.habitProgram;
+    const sourceRoutines = [
+      ...(nutritionSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "NUTRITION") })),
+      ...(habitSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "HABIT") })),
+    ].filter((routine) => routine.items.length > 0);
+    const sourceNames = [assignment.workoutEnabled ? workoutSource?.name : null, nutritionSource?.name, habitSource?.name].filter((item): item is string => Boolean(item));
     programData = {
       assignmentId: assignment.id,
       programId: assignment.program.id,
-      programName: assignment.program.name,
-      phaseName: revision.phaseName,
-      phaseOverview: revision.phaseOverview,
-      phaseGoal: revision.phaseGoal,
-      phaseStage: revision.phaseStage,
-      phaseStartWeek: revision.startWeek,
-      phaseEndWeek: revision.endWeek,
+      programName: sourceNames.join(" + ") || assignment.program.name,
+      phaseName: revision?.phaseName || "Client program",
+      phaseOverview: revision?.phaseOverview || null,
+      phaseGoal: revision?.phaseGoal || null,
+      phaseStage: revision?.phaseStage || "CUSTOM",
+      phaseStartWeek: revision?.startWeek || 1,
+      phaseEndWeek: revision?.endWeek || durationWeeks,
       trackKey: assignment.trackKey,
       durationWeeks,
       startsOn: assignment.startsOn,
@@ -414,8 +426,8 @@ export async function getClientWorkspaceData(args: {
       templates,
       sessions,
       currentWeekSlots,
-      routines: assignment.program.routines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, title: String(habitOverrides.get(`${item.id}:title`) ?? item.title), target: (habitOverrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (habitOverrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) })),
-      nutritionTargets: Object.fromEntries(Object.entries(jsonNumbers(assignment.program.nutritionDefaults)).map(([key, value]) => [key, nutritionOverrides.has(`:${key}`) ? nutritionOverrides.get(`:${key}`) as number : value])),
+      routines: sourceRoutines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, title: String(habitOverrides.get(`${item.id}:title`) ?? item.title), target: (habitOverrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (habitOverrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) })),
+      nutritionTargets: Object.fromEntries(["caloriesTarget", "proteinGrams", "carbsGrams", "fatGrams", "waterOunces"].flatMap((key) => { const defaults = jsonNumbers(nutritionSource?.nutritionDefaults); const hasOverride = nutritionOverrides.has(`:${key}`); return hasOverride || defaults[key] != null ? [[key, hasOverride ? nutritionOverrides.get(`:${key}`) as number : defaults[key]]] : []; })),
     };
   }
 

@@ -325,49 +325,59 @@ model Client {
 }
 
 model Program {
-  id                String                @id @default(cuid())
-  organizationId    String
-  organization      Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdById       String
-  createdBy         User                  @relation("ProgramCreator", fields: [createdById], references: [id])
-  name              String
-  description       String?
-  status            ProgramStatus         @default(DRAFT)
-  durationWeeks     Int?
-  nutritionDefaults Json?
-  sourceKey         String?
-  createdAt         DateTime              @default(now())
-  updatedAt         DateTime              @updatedAt
-  routines          Routine[]
-  assignments       ProgramAssignment[]
-  workoutRevisions  WorkoutPlanRevision[]
+  id                   String                @id @default(cuid())
+  organizationId       String
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById          String
+  createdBy            User                  @relation("ProgramCreator", fields: [createdById], references: [id])
+  name                 String
+  description          String?
+  status               ProgramStatus         @default(DRAFT)
+  durationWeeks        Int?
+  nutritionDefaults    Json?
+  sourceKey            String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  routines             Routine[]
+  assignments          ProgramAssignment[]   @relation("PrimaryProgramAssignments")
+  nutritionAssignments ProgramAssignment[]   @relation("NutritionProgramAssignments")
+  habitAssignments     ProgramAssignment[]   @relation("HabitProgramAssignments")
+  workoutRevisions     WorkoutPlanRevision[]
 
   @@unique([organizationId, sourceKey])
   @@index([organizationId, status])
 }
 
 model ProgramAssignment {
-  id               String                      @id @default(cuid())
-  programId        String
-  program          Program                     @relation(fields: [programId], references: [id], onDelete: Cascade)
-  clientId         String
-  client           Client                      @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  assignedById     String
-  assignedBy       User                        @relation("AssignedBy", fields: [assignedById], references: [id])
-  status           AssignmentStatus            @default(ACTIVE)
-  startsOn         DateTime
-  endsOn           DateTime?
-  trackKey         String                      @default("STANDARD")
-  weekOffset       Int                         @default(0)
-  createdAt        DateTime                    @default(now())
-  updatedAt        DateTime                    @updatedAt
-  workoutSessions  WorkoutSession[]
-  coachingDayMoves CoachingDayMove[]
-  overrides        ProgramAssignmentOverride[]
-  events           ProgramAssignmentEvent[]
+  id                 String                      @id @default(cuid())
+  programId          String
+  program            Program                     @relation("PrimaryProgramAssignments", fields: [programId], references: [id], onDelete: Cascade)
+  workoutEnabled     Boolean                     @default(true)
+  nutritionProgramId String?
+  nutritionProgram   Program?                    @relation("NutritionProgramAssignments", fields: [nutritionProgramId], references: [id], onDelete: SetNull)
+  habitProgramId     String?
+  habitProgram       Program?                    @relation("HabitProgramAssignments", fields: [habitProgramId], references: [id], onDelete: SetNull)
+  templateSnapshot   Json?
+  clientId           String
+  client             Client                      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  assignedById       String
+  assignedBy         User                        @relation("AssignedBy", fields: [assignedById], references: [id])
+  status             AssignmentStatus            @default(ACTIVE)
+  startsOn           DateTime
+  endsOn             DateTime?
+  trackKey           String                      @default("STANDARD")
+  weekOffset         Int                         @default(0)
+  createdAt          DateTime                    @default(now())
+  updatedAt          DateTime                    @updatedAt
+  workoutSessions    WorkoutSession[]
+  coachingDayMoves   CoachingDayMove[]
+  overrides          ProgramAssignmentOverride[]
+  events             ProgramAssignmentEvent[]
 
   @@unique([programId, clientId, startsOn])
   @@index([clientId, status])
+  @@index([nutritionProgramId])
+  @@index([habitProgramId])
 }
 
 model ProgramAssignmentOverride {

@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     select: { id: true, programId: true },
   });
   if (!assignment) return NextResponse.json({ error: "Workout assignment not found" }, { status: 404 });
-  const template = await prisma.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId, active: true } }, include: { exercises: { select: { id: true } } } });
+  const template = await prisma.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId } }, include: { exercises: { select: { id: true } } } });
   if (!template) return NextResponse.json({ error: "Workout template not found" }, { status: 404 });
   const allowedExercises = new Set(template.exercises.map((exercise) => exercise.id));
   if (parsed.data.results.some((result) => !allowedExercises.has(result.exerciseId))) return NextResponse.json({ error: "Workout contains an invalid exercise" }, { status: 400 });

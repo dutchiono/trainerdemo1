@@ -46,7 +46,7 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     void send({ action: "setNutritionDefaults", programId: active?.id, caloriesTarget: number("caloriesTarget"), proteinGrams: number("proteinGrams"), carbsGrams: number("carbsGrams"), fatGrams: number("fatGrams"), waterOunces: number("waterOunces") });
   }
 
-  if (!programs.length) return <p className="border-y border-[#D9D5CC] py-8 text-sm text-[#6B665E]">Create a workout program first. Nutrition and habits attach to its calendar.</p>;
+  if (!programs.length) return <p className="border-y border-[#D9D5CC] py-8 text-sm text-[#6B665E]">Create a template above first.</p>;
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end gap-3 border-y border-[#D9D5CC] py-4">

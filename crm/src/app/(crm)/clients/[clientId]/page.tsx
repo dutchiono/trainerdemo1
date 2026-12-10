@@ -29,9 +29,10 @@ export default async function ClientPage({
     include: {
       assignedTrainer: { select: { name: true } },
       programAssignments: {
-        where: { status: "ACTIVE" },
         include: {
           program: { select: { id: true, name: true, durationWeeks: true } },
+          nutritionProgram: { select: { id: true, name: true } },
+          habitProgram: { select: { id: true, name: true } },
           _count: { select: { workoutSessions: true } },
         },
         orderBy: { startsOn: "desc" },
@@ -170,7 +171,7 @@ export default async function ClientPage({
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
-          <h2 className="text-xl font-black">Workout programs</h2>
+          <h2 className="text-xl font-black">Client programs</h2>
           {client.programAssignments.length ? (
             <div className="mt-3 divide-y divide-[#E4E1D9]">
               {client.programAssignments.map((assignment) => (
@@ -178,24 +179,47 @@ export default async function ClientPage({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <strong className="block">
-                        {assignment.program.name}
+                        {[
+                          assignment.workoutEnabled
+                            ? assignment.program.name
+                            : null,
+                          assignment.nutritionProgram?.name,
+                          assignment.habitProgram?.name,
+                        ]
+                          .filter(Boolean)
+                          .join(" + ")}
                       </strong>
                       <span className="text-sm text-[#6B665E]">
-                        Started {date(assignment.startsOn)} ·{" "}
-                        {assignment._count.workoutSessions} logged workouts
+                        {assignment.status} · {date(assignment.startsOn)}
+                        {assignment.endsOn
+                          ? ` – ${date(assignment.endsOn)}`
+                          : " – current"}{" "}
+                        · {assignment._count.workoutSessions} logged workouts
                       </span>
                     </div>
-                  <div className="flex gap-3">
-                    <Link href={`/clients/${client.id}/programs/${assignment.id}`} className="font-bold text-[#2A2926] underline">Customize assignment</Link>
-                    <Link href={`/workouts/programs/${assignment.program.id}`} className="font-bold text-[#2A2926] underline">Edit template</Link>
-                  </div>
+                    <div className="flex gap-3">
+                      <Link
+                        href={`/clients/${client.id}/programs/${assignment.id}`}
+                        className="font-bold text-[#2A2926] underline"
+                      >
+                        Customize assignment
+                      </Link>
+                      {assignment.workoutEnabled && (
+                        <Link
+                          href={`/workouts/programs/${assignment.program.id}`}
+                          className="font-bold text-[#2A2926] underline"
+                        >
+                          Edit workout template
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}
             </div>
           ) : (
             <p className="mt-2 text-sm text-[#6B665E]">
-              No active workout program.
+              No client programs yet.
             </p>
           )}
         </section>

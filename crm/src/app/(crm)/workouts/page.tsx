@@ -4,13 +4,19 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
-import { WorkoutAssignmentForm } from "@/components/WorkoutAssignmentForm";
 import { CreateWorkoutProgram } from "@/components/CreateWorkoutProgram";
 import { ClientTrainingWeek } from "@/components/client/ClientTrainingWeek";
 import { getViewMode } from "@/lib/view-mode";
-import { buildWeekSlots, getClientWorkspaceData } from "@/lib/client-experience";
+import {
+  buildWeekSlots,
+  getClientWorkspaceData,
+} from "@/lib/client-experience";
 
-export default async function WorkoutsPage({ searchParams }: { searchParams: Promise<{ view?: string; clientId?: string; week?: string }> }) {
+export default async function WorkoutsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; week?: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   const organizationId = session.user.organizationId;
@@ -31,8 +37,12 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
     if (!programData) {
       return (
         <div className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-6">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--c-accent)]">Training</p>
-          <h1 className="mt-2 text-2xl font-black">No workout program assigned</h1>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--c-accent)]">
+            Training
+          </p>
+          <h1 className="mt-2 text-2xl font-black">
+            No workout program assigned
+          </h1>
           <p className="mt-2 text-sm text-[var(--c-muted)]">
             {clientPreview
               ? "Assign a workout program before previewing the client experience."
@@ -50,10 +60,18 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
     }
 
     const initialWeek =
-      Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= programData.durationWeeks
+      Number.isInteger(requestedWeek) &&
+      requestedWeek >= 1 &&
+      requestedWeek <= programData.durationWeeks
         ? requestedWeek
         : programData.currentWeek;
-    const slots = buildWeekSlots({ startsOn: programData.startsOn, weekNumber: initialWeek, todayKey, templates: programData.templates, sessions: programData.sessions });
+    const slots = buildWeekSlots({
+      startsOn: programData.startsOn,
+      weekNumber: initialWeek,
+      todayKey,
+      templates: programData.templates,
+      sessions: programData.sessions,
+    });
 
     return (
       <ClientTrainingWeek
@@ -68,11 +86,109 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const [programs, clients] = await Promise.all([
-    prisma.program.findMany({ where: { organizationId, status: { in: ["DRAFT", "ACTIVE"] }, workoutRevisions: { some: { active: true } } }, include: { workoutRevisions: { where: { active: true }, include: { templates: { select: { id: true } } }, take: 1 }, _count: { select: { assignments: true } } }, orderBy: [{ status: "asc" }, { name: "asc" }] }),
-    prisma.client.findMany({ where: { organizationId, status: { in: ["LEAD", "ACTIVE", "PAUSED"] } }, select: { id: true, firstName: true, lastName: true }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
-  ]);
-  const today = new Date().toISOString().slice(0, 10);
-  const assignablePrograms = programs.filter((program) => program.status === "ACTIVE");
-  return <><PageHeader eyebrow="WORKOUTS" title="Workout programs" description="Create a program, build its phases and sessions, then assign it to athletes." /><div className="mb-6"><CreateWorkoutProgram sources={programs.map((program) => ({ id: program.id, name: program.name, durationWeeks: program.durationWeeks || 1 }))} /></div><WorkoutAssignmentForm clients={clients.map((client) => ({ id: client.id, name: `${client.firstName} ${client.lastName}` }))} programs={assignablePrograms.map((program) => ({ id: program.id, name: program.name }))} today={today} defaultClientId={query.clientId} /><div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white"><table className="w-full min-w-[980px] text-left text-sm"><thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase text-[#6B665E]"><tr><th className="p-4">Program</th><th>Phase overview</th><th>Phase goal</th><th>Workouts</th><th>Assignments</th><th></th></tr></thead><tbody>{programs.map((program) => { const revision = program.workoutRevisions[0]; return <tr key={program.id} className="border-b border-[#E7E4DC] align-top last:border-0 hover:bg-[#F6F6F2]"><td className="p-4"><div className="flex items-center gap-2"><Link href={`/workouts/programs/${program.id}`} className="font-black text-[#2A2926] underline decoration-[#BDB2A1] underline-offset-4">{program.name}</Link>{program.status === "DRAFT" && <span className="rounded-full bg-[#EAE6DD] px-2 py-0.5 text-[10px] font-black uppercase text-[#6B665E]">Draft</span>}</div><small className="mt-1 block text-[#6B665E]">{program.durationWeeks || 1} weeks · {revision.phaseName}</small></td><td className="max-w-sm py-4 pr-5">{revision.phaseOverview || "Not set"}</td><td className="max-w-sm py-4 pr-5">{revision.phaseGoal || "Not set"}</td><td className="py-4 pr-5 font-bold">{revision.templates.length}</td><td className="py-4 pr-5 font-bold">{program._count.assignments}</td><td className="py-4 pr-4"><Link href={`/workouts/programs/${program.id}`} className="rounded-lg bg-[#2A2926] px-3 py-2 font-black text-white">{program.status === "DRAFT" ? "Continue building" : "Open program"}</Link></td></tr>; })}</tbody></table>{!programs.length && <p className="p-6 text-sm text-[#6B665E]">No programs yet. Create the first one above.</p>}</div></>;
+  const programs = await prisma.program.findMany({
+      where: {
+        organizationId,
+        status: { in: ["DRAFT", "ACTIVE"] },
+        workoutRevisions: { some: { active: true } },
+      },
+      include: {
+        workoutRevisions: {
+          where: { active: true },
+          include: { templates: { select: { id: true } } },
+          take: 1,
+        },
+        _count: { select: { assignments: true } },
+      },
+      orderBy: [{ status: "asc" }, { name: "asc" }],
+    });
+  return (
+    <>
+      <PageHeader
+        eyebrow="WORKOUTS"
+        title="Workout programs"
+        description="Create reusable workout templates and edit their phases, sessions, and exercises."
+      />
+      <div className="mb-6">
+        <CreateWorkoutProgram
+          sources={programs.map((program) => ({
+            id: program.id,
+            name: program.name,
+            durationWeeks: program.durationWeeks || 1,
+          }))}
+        />
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white">
+        <table className="w-full min-w-[980px] text-left text-sm">
+          <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase text-[#6B665E]">
+            <tr>
+              <th className="p-4">Program</th>
+              <th>Phase overview</th>
+              <th>Phase goal</th>
+              <th>Workouts</th>
+              <th>Assignments</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {programs.map((program) => {
+              const revision = program.workoutRevisions[0];
+              return (
+                <tr
+                  key={program.id}
+                  className="border-b border-[#E7E4DC] align-top last:border-0 hover:bg-[#F6F6F2]"
+                >
+                  <td className="p-4">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/workouts/programs/${program.id}`}
+                        className="font-black text-[#2A2926] underline decoration-[#BDB2A1] underline-offset-4"
+                      >
+                        {program.name}
+                      </Link>
+                      {program.status === "DRAFT" && (
+                        <span className="rounded-full bg-[#EAE6DD] px-2 py-0.5 text-[10px] font-black uppercase text-[#6B665E]">
+                          Draft
+                        </span>
+                      )}
+                    </div>
+                    <small className="mt-1 block text-[#6B665E]">
+                      {program.durationWeeks || 1} weeks · {revision.phaseName}
+                    </small>
+                  </td>
+                  <td className="max-w-sm py-4 pr-5">
+                    {revision.phaseOverview || "Not set"}
+                  </td>
+                  <td className="max-w-sm py-4 pr-5">
+                    {revision.phaseGoal || "Not set"}
+                  </td>
+                  <td className="py-4 pr-5 font-bold">
+                    {revision.templates.length}
+                  </td>
+                  <td className="py-4 pr-5 font-bold">
+                    {program._count.assignments}
+                  </td>
+                  <td className="py-4 pr-4">
+                    <Link
+                      href={`/workouts/programs/${program.id}`}
+                      className="rounded-lg bg-[#2A2926] px-3 py-2 font-black text-white"
+                    >
+                      {program.status === "DRAFT"
+                        ? "Continue building"
+                        : "Open program"}
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!programs.length && (
+          <p className="p-6 text-sm text-[#6B665E]">
+            No programs yet. Create the first one above.
+          </p>
+        )}
+      </div>
+    </>
+  );
 }

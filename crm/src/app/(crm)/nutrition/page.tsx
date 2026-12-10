@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgramRoutineManager } from "@/components/ProgramRoutineManager";
+import { ProgramForm } from "@/components/ProgramForm";
 
 function nutritionDefaults(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -70,8 +71,9 @@ export default async function NutritionPage() {
       <PageHeader
         eyebrow="PROGRAMMING"
         title="Nutrition"
-        description="Build nutrition into program days, then set each athlete’s targets."
+        description="Create reusable nutrition templates for client programs."
       />
+      <ProgramForm kind="Nutrition" />
       <ProgramRoutineManager
         type="NUTRITION"
         programs={programs.map((program) => ({

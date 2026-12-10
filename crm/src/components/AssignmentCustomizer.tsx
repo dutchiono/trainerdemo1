@@ -29,7 +29,7 @@ export function AssignmentCustomizer({
 }: {
   assignmentId: string;
   durationWeeks: number;
-  nutrition: Record<string, number | null>;
+  nutrition: Record<string, number | null> | null;
   habits: Option[];
   exercises: Option[];
   overrides: Override[];
@@ -91,124 +91,130 @@ export function AssignmentCustomizer({
   );
   return (
     <div className="space-y-8">
-      <section>
-        <h2 className="text-lg font-black">Nutrition</h2>
-        <p className="mb-3 text-sm text-[#6B665E]">
-          Program defaults remain unchanged. Set only what differs for this
-          athlete.
-        </p>
-        <form
-          onSubmit={(event) => payload(event, "NUTRITION")}
-          className="grid gap-2 border-y border-[#D9D5CC] py-3 md:grid-cols-[1fr_1fr_1fr_100px_auto]"
-        >
-          <select name="field" className={input}>
-            {Object.entries({
-              caloriesTarget: "Calories",
-              proteinGrams: "Protein (g)",
-              carbsGrams: "Carbs (g)",
-              fatGrams: "Fat (g)",
-              waterOunces: "Water (oz)",
-            }).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label} · template {nutrition[key] ?? "—"}
-              </option>
-            ))}
-          </select>
-          <input
-            name="value"
-            type="number"
-            min="0"
-            required
-            placeholder="Athlete target"
-            className={input}
-          />
-          {scope}
-          <button
-            disabled={busy}
-            className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+      {nutrition && (
+        <section>
+          <h2 className="text-lg font-black">Nutrition</h2>
+          <p className="mb-3 text-sm text-[#6B665E]">
+            Program defaults remain unchanged. Set only what differs for this
+            athlete.
+          </p>
+          <form
+            onSubmit={(event) => payload(event, "NUTRITION")}
+            className="grid gap-2 border-y border-[#D9D5CC] py-3 md:grid-cols-[1fr_1fr_1fr_100px_auto]"
           >
-            Save
-          </button>
-        </form>
-      </section>
-      <section>
-        <h2 className="text-lg font-black">Workout</h2>
-        <p className="mb-3 text-sm text-[#6B665E]">
-          Change one prescription field without editing the reusable program.
-        </p>
-        <form
-          onSubmit={(event) => payload(event, "WORKOUT")}
-          className="grid gap-2 border-y border-[#D9D5CC] py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
-        >
-          <select name="targetId" required className={input}>
-            {exercises.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <select name="field" className={input}>
-            {[
-              "movement",
-              "sets",
-              "reps",
-              "target",
-              "intensity",
-              "rest",
-              "cues",
-              "intent",
-            ].map((key) => (
-              <option key={key}>{key}</option>
-            ))}
-          </select>
-          <input
-            name="value"
-            required
-            placeholder="New value"
-            className={input}
-          />
-          {scope}
-          <button
-            disabled={busy}
-            className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+            <select name="field" className={input}>
+              {Object.entries({
+                caloriesTarget: "Calories",
+                proteinGrams: "Protein (g)",
+                carbsGrams: "Carbs (g)",
+                fatGrams: "Fat (g)",
+                waterOunces: "Water (oz)",
+              }).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label} · template {nutrition[key] ?? "—"}
+                </option>
+              ))}
+            </select>
+            <input
+              name="value"
+              type="number"
+              min="0"
+              required
+              placeholder="Athlete target"
+              className={input}
+            />
+            {scope}
+            <button
+              disabled={busy}
+              className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+            >
+              Save
+            </button>
+          </form>
+        </section>
+      )}
+      {exercises.length > 0 && (
+        <section>
+          <h2 className="text-lg font-black">Workout</h2>
+          <p className="mb-3 text-sm text-[#6B665E]">
+            Change one prescription field without editing the reusable program.
+          </p>
+          <form
+            onSubmit={(event) => payload(event, "WORKOUT")}
+            className="grid gap-2 border-y border-[#D9D5CC] py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
           >
-            Save
-          </button>
-        </form>
-      </section>
-      <section>
-        <h2 className="text-lg font-black">Habits</h2>
-        <form
-          onSubmit={(event) => payload(event, "HABIT")}
-          className="mt-3 grid gap-2 border-y border-[#D9D5CC] py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
-        >
-          <select name="targetId" required className={input}>
-            {habits.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <select name="field" className={input}>
-            <option value="target">target</option>
-            <option value="title">title</option>
-            <option value="instructions">instructions</option>
-          </select>
-          <input
-            name="value"
-            required
-            placeholder="Athlete-specific value"
-            className={input}
-          />
-          {scope}
-          <button
-            disabled={busy}
-            className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+            <select name="targetId" required className={input}>
+              {exercises.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <select name="field" className={input}>
+              {[
+                "movement",
+                "sets",
+                "reps",
+                "target",
+                "intensity",
+                "rest",
+                "cues",
+                "intent",
+              ].map((key) => (
+                <option key={key}>{key}</option>
+              ))}
+            </select>
+            <input
+              name="value"
+              required
+              placeholder="New value"
+              className={input}
+            />
+            {scope}
+            <button
+              disabled={busy}
+              className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+            >
+              Save
+            </button>
+          </form>
+        </section>
+      )}
+      {habits.length > 0 && (
+        <section>
+          <h2 className="text-lg font-black">Habits</h2>
+          <form
+            onSubmit={(event) => payload(event, "HABIT")}
+            className="mt-3 grid gap-2 border-y border-[#D9D5CC] py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
           >
-            Save
-          </button>
-        </form>
-      </section>
+            <select name="targetId" required className={input}>
+              {habits.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <select name="field" className={input}>
+              <option value="target">target</option>
+              <option value="title">title</option>
+              <option value="instructions">instructions</option>
+            </select>
+            <input
+              name="value"
+              required
+              placeholder="Athlete-specific value"
+              className={input}
+            />
+            {scope}
+            <button
+              disabled={busy}
+              className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+            >
+              Save
+            </button>
+          </form>
+        </section>
+      )}
       {message && <p className="text-sm font-bold">{message}</p>}
       <section>
         <h2 className="text-lg font-black">Change history</h2>

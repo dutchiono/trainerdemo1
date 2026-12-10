@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/client-experience";
 import { selectPhaseForWeek } from "@/lib/program-phases";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 
 const schema = z.object({
   assignmentId: z.string().min(1),
@@ -31,7 +32,9 @@ export async function POST(request: Request) {
   });
   if (!assignment || (session.user.role === "CLIENT" && assignment.client.userId !== session.user.id)) return NextResponse.json({ error: "Program assignment not found" }, { status: 404 });
 
-  const revision = selectPhaseForWeek(assignment.program.workoutRevisions, assignment.trackKey, payload.weekNumber);
+  const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
+  const revisions: Array<{ trackKey: string; startWeek: number; endWeek: number; templates: Array<{ id: string; scheduledDays: number[] }> }> = snapshot?.workout?.workoutRevisions || assignment.program.workoutRevisions;
+  const revision = selectPhaseForWeek(revisions, assignment.trackKey, payload.weekNumber);
   if (!revision) return NextResponse.json({ error: "No active phase for this week" }, { status: 409 });
   const sourceTemplate = revision.templates.find((template) => template.scheduledDays.includes(payload.sourceDayNumber));
   if (!sourceTemplate) return NextResponse.json({ error: "That program day has no workout to move" }, { status: 409 });
