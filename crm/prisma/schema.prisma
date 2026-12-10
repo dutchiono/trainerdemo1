@@ -587,7 +587,7 @@ model WorkoutSession {
   results                   WorkoutExerciseResult[]
 
   @@unique([programAssignmentId, workoutTemplateId, weekNumber])
-  @@unique([programAssignmentId, assignedWorkoutTemplateId, weekNumber])
+  @@index([programAssignmentId, assignedWorkoutTemplateId, weekNumber])
   @@index([programAssignmentId, status])
 }
 
@@ -610,7 +610,7 @@ model WorkoutExerciseResult {
   updatedAt                 DateTime                 @updatedAt
 
   @@unique([workoutSessionId, workoutExerciseId])
-  @@unique([workoutSessionId, assignedWorkoutExerciseId])
+  @@index([workoutSessionId, assignedWorkoutExerciseId])
   @@index([workoutSessionId, completed])
 }
 
