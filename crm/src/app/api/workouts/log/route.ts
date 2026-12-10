@@ -42,47 +42,65 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the workout log" }, { status: 400 });
   const assignment = await prisma.programAssignment.findFirst({
     where: { id: parsed.data.assignmentId, client: { organizationId: session.user.organizationId, ...(session.user.role === "CLIENT" ? { userId: session.user.id } : {}) } },
-    select: { id: true, programId: true },
+    select: { id: true, programId: true, workoutEnabled: true },
   });
   if (!assignment) return NextResponse.json({ error: "Workout assignment not found" }, { status: 404 });
-  const template = await prisma.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId } }, include: { exercises: { select: { id: true } } } });
-  if (!template) return NextResponse.json({ error: "Workout template not found" }, { status: 404 });
-  const allowedExercises = new Set(template.exercises.map((exercise) => exercise.id));
+  if (!assignment.workoutEnabled) return NextResponse.json({ error: "This client program has no workout component" }, { status: 400 });
+  const assignedTemplate = await prisma.assignedWorkoutTemplate.findFirst({
+    where: { id: parsed.data.templateId, programAssignmentId: assignment.id, active: true },
+    include: { exercises: { where: { active: true }, select: { id: true } } },
+  });
+  const sourceTemplate = assignedTemplate
+    ? null
+    : await prisma.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId } }, include: { exercises: { select: { id: true } } } });
+  if (!assignedTemplate && !sourceTemplate) return NextResponse.json({ error: "Workout template not found" }, { status: 404 });
+  const allowedExercises = new Set((assignedTemplate?.exercises || sourceTemplate?.exercises || []).map((exercise) => exercise.id));
   if (parsed.data.results.some((result) => !allowedExercises.has(result.exerciseId))) return NextResponse.json({ error: "Workout contains an invalid exercise" }, { status: 400 });
   const now = new Date();
   const workout = await prisma.$transaction(async (tx) => {
-    const current = await tx.workoutSession.upsert({
-      where: { programAssignmentId_workoutTemplateId_weekNumber: { programAssignmentId: assignment.id, workoutTemplateId: template.id, weekNumber: parsed.data.weekNumber } },
-      update: { status: parsed.data.status, painLevel: parsed.data.painLevel, notes: parsed.data.notes || null, startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null },
-      create: { programAssignmentId: assignment.id, workoutTemplateId: template.id, weekNumber: parsed.data.weekNumber, status: parsed.data.status, painLevel: parsed.data.painLevel, notes: parsed.data.notes || null, startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null },
+    const currentSession = await tx.workoutSession.findFirst({
+      where: {
+        programAssignmentId: assignment.id,
+        weekNumber: parsed.data.weekNumber,
+        ...(assignedTemplate
+          ? { assignedWorkoutTemplateId: assignedTemplate.id }
+          : { workoutTemplateId: sourceTemplate!.id }),
+      },
     });
+    const sessionData = { status: parsed.data.status, painLevel: parsed.data.painLevel, notes: parsed.data.notes || null, startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null };
+    const current = currentSession
+      ? await tx.workoutSession.update({ where: { id: currentSession.id }, data: sessionData })
+      : await tx.workoutSession.create({ data: { programAssignmentId: assignment.id, workoutTemplateId: sourceTemplate?.id || null, assignedWorkoutTemplateId: assignedTemplate?.id || null, weekNumber: parsed.data.weekNumber, status: parsed.data.status, painLevel: parsed.data.painLevel, notes: parsed.data.notes || null, startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null } });
     for (const result of parsed.data.results) {
       const setLogsValue = result.setLogs ? (result.setLogs as Prisma.InputJsonValue) : undefined;
-      await tx.workoutExerciseResult.upsert({
-        where: { workoutSessionId_workoutExerciseId: { workoutSessionId: current.id, workoutExerciseId: result.exerciseId } },
-        update: {
-          completed: result.completed,
-          actualSets: result.actualSets || null,
-          actualReps: result.actualReps || null,
-          load: result.load || null,
-          rpe: result.rpe,
-          rir: result.rir,
-          notes: result.notes || null,
-          ...(setLogsValue !== undefined ? { setLogs: setLogsValue } : {}),
-        },
-        create: {
+      const currentResult = await tx.workoutExerciseResult.findFirst({
+        where: {
           workoutSessionId: current.id,
-          workoutExerciseId: result.exerciseId,
-          completed: result.completed,
-          actualSets: result.actualSets || null,
-          actualReps: result.actualReps || null,
-          load: result.load || null,
-          rpe: result.rpe,
-          rir: result.rir,
-          notes: result.notes || null,
-          ...(setLogsValue !== undefined ? { setLogs: setLogsValue } : {}),
+          ...(assignedTemplate
+            ? { assignedWorkoutExerciseId: result.exerciseId }
+            : { workoutExerciseId: result.exerciseId }),
         },
       });
+      const resultData = {
+          completed: result.completed,
+          actualSets: result.actualSets || null,
+          actualReps: result.actualReps || null,
+          load: result.load || null,
+          rpe: result.rpe,
+          rir: result.rir,
+          notes: result.notes || null,
+          ...(setLogsValue !== undefined ? { setLogs: setLogsValue } : {}),
+      };
+      if (currentResult) {
+        await tx.workoutExerciseResult.update({ where: { id: currentResult.id }, data: resultData });
+      } else {
+        await tx.workoutExerciseResult.create({ data: {
+          workoutSessionId: current.id,
+          workoutExerciseId: sourceTemplate ? result.exerciseId : null,
+          assignedWorkoutExerciseId: assignedTemplate ? result.exerciseId : null,
+          ...resultData,
+        } });
+      }
     }
     return current;
   });

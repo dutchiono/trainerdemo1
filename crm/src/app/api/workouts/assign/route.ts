@@ -100,7 +100,8 @@ export async function POST(request: Request) {
         : null,
     }),
   );
-  const assignment = await prisma.programAssignment.create({
+  const assignment = await prisma.$transaction(async (tx) => {
+    const createdAssignment = await tx.programAssignment.create({
     data: {
       clientId: client.id,
       programId: primaryProgramId,
@@ -114,29 +115,45 @@ export async function POST(request: Request) {
       weekOffset: parsed.data.weekOffset,
     },
   });
-  await prisma.programAssignmentEvent.create({
+  const workoutSource = workoutProgramId ? templateById.get(workoutProgramId) : null;
+  for (const revision of workoutSource?.workoutRevisions || []) {
+    for (const template of revision.templates) {
+      await tx.assignedWorkoutTemplate.create({ data: { programAssignmentId: createdAssignment.id, sourceTemplateId: template.id, phaseName: revision.phaseName, phaseOverview: revision.phaseOverview, phaseGoal: revision.phaseGoal, phaseStage: revision.phaseStage, startWeek: revision.startWeek, endWeek: revision.endWeek, trackKey: revision.trackKey, name: template.name, dayLabel: template.dayLabel, scheduledDays: template.scheduledDays, sessionFocus: template.sessionFocus, bodyFocus: template.bodyFocus, purpose: template.purpose, sortOrder: template.sortOrder, exercises: { create: template.exercises.map((exercise) => ({ sourceExerciseId: exercise.id, movement: exercise.movement, sets: exercise.sets, reps: exercise.reps, target: exercise.target, intensity: exercise.intensity, intensityDescription: exercise.intensityDescription, rest: exercise.rest, cues: exercise.cues, intent: exercise.intent, videoUrl: exercise.videoUrl, weekOverrides: exercise.weekOverrides ?? undefined, sortOrder: exercise.sortOrder })) } } });
+    }
+  }
+  for (const [type, sourceId] of [["NUTRITION", parsed.data.nutritionProgramId], ["HABIT", parsed.data.habitProgramId]] as const) {
+    const source = sourceId ? templateById.get(sourceId) : null;
+    for (const [sortOrder, routine] of (source?.routines || []).entries()) {
+      const items = routine.items.filter((item) => item.type === type);
+      if (!items.length) continue;
+      await tx.assignedRoutine.create({ data: { programAssignmentId: createdAssignment.id, sourceRoutineId: routine.id, type, name: routine.name, dayOffset: routine.dayOffset, sortOrder, items: { create: items.map((item) => ({ sourceItemId: item.id, title: item.title, target: item.target, instructions: item.instructions, mediaUrl: item.mediaUrl, sortOrder: item.sortOrder })) } } });
+    }
+  }
+  await tx.programAssignmentEvent.create({
     data: {
-      programAssignmentId: assignment.id,
+      programAssignmentId: createdAssignment.id,
       actorId: session.user.id,
       type: "ASSIGNED",
       metadata: {
         startsOn: parsed.data.startsOn,
         workoutProgramId,
-        nutritionProgramId: assignment.nutritionProgramId,
-        habitProgramId: assignment.habitProgramId,
-        trackKey: assignment.trackKey,
-        weekOffset: assignment.weekOffset,
+        nutritionProgramId: createdAssignment.nutritionProgramId,
+        habitProgramId: createdAssignment.habitProgramId,
+        trackKey: createdAssignment.trackKey,
+        weekOffset: createdAssignment.weekOffset,
       },
     },
   });
-  await prisma.auditEvent.create({
+  await tx.auditEvent.create({
     data: {
       organizationId,
       actorId: session.user.id,
       action: "workout_program.assigned",
       entityType: "ProgramAssignment",
-      entityId: assignment.id,
+      entityId: createdAssignment.id,
     },
+  });
+  return createdAssignment;
   });
   return NextResponse.json({ id: assignment.id }, { status: 201 });
 }

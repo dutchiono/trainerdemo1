@@ -349,30 +349,32 @@ model Program {
 }
 
 model ProgramAssignment {
-  id                 String                      @id @default(cuid())
-  programId          String
-  program            Program                     @relation("PrimaryProgramAssignments", fields: [programId], references: [id], onDelete: Cascade)
-  workoutEnabled     Boolean                     @default(true)
-  nutritionProgramId String?
-  nutritionProgram   Program?                    @relation("NutritionProgramAssignments", fields: [nutritionProgramId], references: [id], onDelete: SetNull)
-  habitProgramId     String?
-  habitProgram       Program?                    @relation("HabitProgramAssignments", fields: [habitProgramId], references: [id], onDelete: SetNull)
-  templateSnapshot   Json?
-  clientId           String
-  client             Client                      @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  assignedById       String
-  assignedBy         User                        @relation("AssignedBy", fields: [assignedById], references: [id])
-  status             AssignmentStatus            @default(ACTIVE)
-  startsOn           DateTime
-  endsOn             DateTime?
-  trackKey           String                      @default("STANDARD")
-  weekOffset         Int                         @default(0)
-  createdAt          DateTime                    @default(now())
-  updatedAt          DateTime                    @updatedAt
-  workoutSessions    WorkoutSession[]
-  coachingDayMoves   CoachingDayMove[]
-  overrides          ProgramAssignmentOverride[]
-  events             ProgramAssignmentEvent[]
+  id                       String                      @id @default(cuid())
+  programId                String
+  program                  Program                     @relation("PrimaryProgramAssignments", fields: [programId], references: [id], onDelete: Cascade)
+  workoutEnabled           Boolean                     @default(true)
+  nutritionProgramId       String?
+  nutritionProgram         Program?                    @relation("NutritionProgramAssignments", fields: [nutritionProgramId], references: [id], onDelete: SetNull)
+  habitProgramId           String?
+  habitProgram             Program?                    @relation("HabitProgramAssignments", fields: [habitProgramId], references: [id], onDelete: SetNull)
+  templateSnapshot         Json?
+  clientId                 String
+  client                   Client                      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  assignedById             String
+  assignedBy               User                        @relation("AssignedBy", fields: [assignedById], references: [id])
+  status                   AssignmentStatus            @default(ACTIVE)
+  startsOn                 DateTime
+  endsOn                   DateTime?
+  trackKey                 String                      @default("STANDARD")
+  weekOffset               Int                         @default(0)
+  createdAt                DateTime                    @default(now())
+  updatedAt                DateTime                    @updatedAt
+  workoutSessions          WorkoutSession[]
+  coachingDayMoves         CoachingDayMove[]
+  overrides                ProgramAssignmentOverride[]
+  events                   ProgramAssignmentEvent[]
+  assignedWorkoutTemplates AssignedWorkoutTemplate[]
+  assignedRoutines         AssignedRoutine[]
 
   @@unique([programId, clientId, startsOn])
   @@index([clientId, status])
@@ -566,44 +568,135 @@ model WorkoutTemplateExercise {
 }
 
 model WorkoutSession {
-  id                  String                  @id @default(cuid())
-  programAssignmentId String
-  programAssignment   ProgramAssignment       @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
-  workoutTemplateId   String
-  workoutTemplate     WorkoutTemplate         @relation(fields: [workoutTemplateId], references: [id])
-  weekNumber          Int                     @default(1)
-  status              WorkoutSessionStatus    @default(NOT_STARTED)
-  scheduledFor        DateTime?
-  startedAt           DateTime?
-  completedAt         DateTime?
-  painLevel           Int?
-  notes               String?
-  createdAt           DateTime                @default(now())
-  updatedAt           DateTime                @updatedAt
-  results             WorkoutExerciseResult[]
+  id                        String                   @id @default(cuid())
+  programAssignmentId       String
+  programAssignment         ProgramAssignment        @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
+  workoutTemplateId         String?
+  workoutTemplate           WorkoutTemplate?         @relation(fields: [workoutTemplateId], references: [id])
+  assignedWorkoutTemplateId String?
+  assignedWorkoutTemplate   AssignedWorkoutTemplate? @relation(fields: [assignedWorkoutTemplateId], references: [id])
+  weekNumber                Int                      @default(1)
+  status                    WorkoutSessionStatus     @default(NOT_STARTED)
+  scheduledFor              DateTime?
+  startedAt                 DateTime?
+  completedAt               DateTime?
+  painLevel                 Int?
+  notes                     String?
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
+  results                   WorkoutExerciseResult[]
 
   @@unique([programAssignmentId, workoutTemplateId, weekNumber])
+  @@unique([programAssignmentId, assignedWorkoutTemplateId, weekNumber])
   @@index([programAssignmentId, status])
 }
 
 model WorkoutExerciseResult {
-  id                String                  @id @default(cuid())
-  workoutSessionId  String
-  workoutSession    WorkoutSession          @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
-  workoutExerciseId String
-  workoutExercise   WorkoutTemplateExercise @relation(fields: [workoutExerciseId], references: [id])
-  completed         Boolean                 @default(false)
-  actualSets        String?
-  actualReps        String?
-  load              String?
-  rpe               Decimal?                @db.Decimal(3, 1)
-  rir               Decimal?                @db.Decimal(3, 1)
-  notes             String?
-  setLogs           Json?
-  updatedAt         DateTime                @updatedAt
+  id                        String                   @id @default(cuid())
+  workoutSessionId          String
+  workoutSession            WorkoutSession           @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  workoutExerciseId         String?
+  workoutExercise           WorkoutTemplateExercise? @relation(fields: [workoutExerciseId], references: [id])
+  assignedWorkoutExerciseId String?
+  assignedWorkoutExercise   AssignedWorkoutExercise? @relation(fields: [assignedWorkoutExerciseId], references: [id])
+  completed                 Boolean                  @default(false)
+  actualSets                String?
+  actualReps                String?
+  load                      String?
+  rpe                       Decimal?                 @db.Decimal(3, 1)
+  rir                       Decimal?                 @db.Decimal(3, 1)
+  notes                     String?
+  setLogs                   Json?
+  updatedAt                 DateTime                 @updatedAt
 
   @@unique([workoutSessionId, workoutExerciseId])
+  @@unique([workoutSessionId, assignedWorkoutExerciseId])
   @@index([workoutSessionId, completed])
+}
+
+model AssignedWorkoutTemplate {
+  id                  String                    @id @default(cuid())
+  programAssignmentId String
+  programAssignment   ProgramAssignment         @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
+  sourceTemplateId    String?
+  phaseName           String
+  phaseOverview       String?
+  phaseGoal           String?
+  phaseStage          String                    @default("CUSTOM")
+  startWeek           Int                       @default(1)
+  endWeek             Int                       @default(1)
+  trackKey            String                    @default("STANDARD")
+  name                String
+  dayLabel            String
+  scheduledDays       Int[]
+  sessionFocus        String
+  bodyFocus           String?
+  purpose             String?
+  active              Boolean                   @default(true)
+  sortOrder           Int                       @default(0)
+  exercises           AssignedWorkoutExercise[]
+  workoutSessions     WorkoutSession[]
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+
+  @@index([programAssignmentId, sortOrder])
+}
+
+model AssignedWorkoutExercise {
+  id                   String                  @id @default(cuid())
+  assignedTemplateId   String
+  assignedTemplate     AssignedWorkoutTemplate @relation(fields: [assignedTemplateId], references: [id], onDelete: Cascade)
+  sourceExerciseId     String?
+  movement             String
+  sets                 String?
+  reps                 String?
+  target               String?
+  intensity            String?
+  intensityDescription String?
+  rest                 String?
+  cues                 String?
+  intent               String?
+  videoUrl             String?
+  weekOverrides        Json?
+  active               Boolean                 @default(true)
+  sortOrder            Int                     @default(0)
+  results              WorkoutExerciseResult[]
+
+  @@index([assignedTemplateId, sortOrder])
+}
+
+model AssignedRoutine {
+  id                  String                @id @default(cuid())
+  programAssignmentId String
+  programAssignment   ProgramAssignment     @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
+  sourceRoutineId     String?
+  type                RoutineItemType
+  name                String
+  dayOffset           Int                   @default(0)
+  active              Boolean               @default(true)
+  sortOrder           Int                   @default(0)
+  items               AssignedRoutineItem[]
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([programAssignmentId, type, dayOffset])
+}
+
+model AssignedRoutineItem {
+  id                String          @id @default(cuid())
+  assignedRoutineId String
+  assignedRoutine   AssignedRoutine @relation(fields: [assignedRoutineId], references: [id], onDelete: Cascade)
+  sourceItemId      String?
+  title             String
+  instructions      String?
+  target            String?
+  mediaUrl          String?
+  active            Boolean         @default(true)
+  sortOrder         Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([assignedRoutineId, sortOrder])
 }
 
 model Routine {

@@ -292,6 +292,8 @@ export async function getClientWorkspaceData(args: {
           },
           coachingDayMoves: true,
           overrides: { orderBy: [{ createdAt: "asc" }, { revision: "asc" }] },
+          assignedWorkoutTemplates: { where: { active: true }, include: { exercises: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
+          assignedRoutines: { where: { active: true }, include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
         },
         orderBy: { startsOn: "desc" },
         take: 1,
@@ -313,7 +315,9 @@ export async function getClientWorkspaceData(args: {
     : 1;
   const requestedWeek = Math.max(1, Math.min(durationWeeks, args.weekNumber || currentWeek));
   const revisions = assignment?.workoutEnabled ? workoutSource?.workoutRevisions || [] : [];
-  const revision = selectPhaseForWeek(revisions, assignment?.trackKey || "STANDARD", requestedWeek);
+  const assignedPhaseTemplates = assignment?.assignedWorkoutTemplates.filter((template) => requestedWeek >= template.startWeek && requestedWeek <= template.endWeek && (template.trackKey === assignment.trackKey || template.trackKey === "STANDARD")) || [];
+  const assignedPhase = assignedPhaseTemplates.find((template) => template.trackKey === assignment?.trackKey) || assignedPhaseTemplates[0] || null;
+  const revision = assignedPhase ? { phaseName: assignedPhase.phaseName, phaseOverview: assignedPhase.phaseOverview, phaseGoal: assignedPhase.phaseGoal, phaseStage: assignedPhase.phaseStage, startWeek: assignedPhase.startWeek, endWeek: assignedPhase.endWeek, templates: assignedPhaseTemplates.filter((template) => template.trackKey === assignedPhase.trackKey) } : selectPhaseForWeek(revisions, assignment?.trackKey || "STANDARD", requestedWeek);
 
   let programData: {
     assignmentId: string;
@@ -373,7 +377,7 @@ export async function getClientWorkspaceData(args: {
 
     const sessions: ClientSavedSession[] = assignment.workoutSessions.map((workout) => ({
       id: workout.id,
-      templateId: workout.workoutTemplateId,
+      templateId: workout.assignedWorkoutTemplateId || workout.workoutTemplateId || "",
       weekNumber: workout.weekNumber,
       status: workout.status,
       startedAt: workout.startedAt?.toISOString() || null,
@@ -381,7 +385,7 @@ export async function getClientWorkspaceData(args: {
       painLevel: workout.painLevel,
       notes: workout.notes || "",
       results: workout.results.map((result) => ({
-        exerciseId: result.workoutExerciseId,
+        exerciseId: result.assignedWorkoutExerciseId || result.workoutExerciseId || "",
         completed: result.completed,
         actualSets: result.actualSets || "",
         actualReps: result.actualReps || "",
@@ -404,7 +408,8 @@ export async function getClientWorkspaceData(args: {
 
     const nutritionSource = templateSnapshot?.nutrition || assignment.nutritionProgram;
     const habitSource = templateSnapshot?.habits || assignment.habitProgram;
-    const sourceRoutines = [
+    const materializedRoutines = assignment.assignedRoutines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, type: routine.type })) }));
+    const sourceRoutines = materializedRoutines.length ? materializedRoutines : [
       ...(nutritionSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "NUTRITION") })),
       ...(habitSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "HABIT") })),
     ].filter((routine) => routine.items.length > 0);
@@ -426,7 +431,10 @@ export async function getClientWorkspaceData(args: {
       templates,
       sessions,
       currentWeekSlots,
-      routines: sourceRoutines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, title: String(habitOverrides.get(`${item.id}:title`) ?? item.title), target: (habitOverrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (habitOverrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) })),
+      routines: sourceRoutines.map((routine) => {
+        const overrides = routine.items[0]?.type === "NUTRITION" ? nutritionOverrides : habitOverrides;
+        return { ...routine, items: routine.items.map((item) => ({ ...item, title: String(overrides.get(`${item.id}:title`) ?? item.title), target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) };
+      }),
       nutritionTargets: Object.fromEntries(["caloriesTarget", "proteinGrams", "carbsGrams", "fatGrams", "waterOunces"].flatMap((key) => { const defaults = jsonNumbers(nutritionSource?.nutritionDefaults); const hasOverride = nutritionOverrides.has(`:${key}`); return hasOverride || defaults[key] != null ? [[key, hasOverride ? nutritionOverrides.get(`:${key}`) as number : defaults[key]]] : []; })),
     };
   }

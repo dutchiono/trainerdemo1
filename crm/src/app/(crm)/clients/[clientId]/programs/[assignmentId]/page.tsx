@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { AssignmentCustomizer } from "@/components/AssignmentCustomizer";
+import { ClientProgramStructureEditor } from "@/components/ClientProgramStructureEditor";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 
 function nutritionDefaults(value: unknown) {
@@ -78,21 +79,51 @@ export default async function AssignmentPage({
           },
         },
       },
+      assignedWorkoutTemplates: {
+        where: { active: true },
+        include: {
+          exercises: {
+            where: { active: true },
+            orderBy: { sortOrder: "asc" },
+          },
+        },
+        orderBy: [{ startWeek: "asc" }, { sortOrder: "asc" }],
+      },
+      assignedRoutines: {
+        where: { active: true },
+        include: {
+          items: { where: { active: true }, orderBy: { sortOrder: "asc" } },
+        },
+        orderBy: [{ type: "asc" }, { dayOffset: "asc" }, { sortOrder: "asc" }],
+      },
     },
   });
   if (!assignment) notFound();
+  const exerciseLibrary = await prisma.exerciseLibraryEntry.findMany({
+    where: { organizationId: session.user.organizationId, active: true },
+    select: { name: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
   const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
   const exercises = new Map<string, string>();
   const workoutRevisions =
     snapshot?.workout?.workoutRevisions || assignment.program.workoutRevisions;
-  if (assignment.workoutEnabled)
+  if (assignment.assignedWorkoutTemplates.length) {
+    for (const template of assignment.assignedWorkoutTemplates)
+      for (const exercise of template.exercises)
+        exercises.set(exercise.id, `${template.name} · ${exercise.movement}`);
+  } else if (assignment.workoutEnabled) {
     for (const revision of workoutRevisions)
       for (const template of revision.templates)
         for (const exercise of template.exercises)
           exercises.set(exercise.id, `${template.name} · ${exercise.movement}`);
+  }
   const habitSource = snapshot?.habits || assignment.habitProgram;
   const nutritionSource = snapshot?.nutrition || assignment.nutritionProgram;
-  const habits = (habitSource?.routines || []).flatMap((routine) =>
+  const habits = (assignment.assignedRoutines.length
+    ? assignment.assignedRoutines.filter((routine) => routine.type === "HABIT")
+    : habitSource?.routines || []
+  ).flatMap((routine) =>
     routine.items.map((item) => ({
       id: item.id,
       label: `${routine.name} · ${item.title}`,
@@ -111,6 +142,37 @@ export default async function AssignmentPage({
         title={`${assignment.client.firstName} ${assignment.client.lastName} · Client program`}
         description="Assignment-only changes. The reusable program and athlete baseline stay unchanged."
       />
+      <ClientProgramStructureEditor
+        assignmentId={assignment.id}
+        sessions={assignment.assignedWorkoutTemplates.map((template) => ({
+          id: template.id,
+          name: template.name,
+          dayLabel: template.dayLabel,
+          dayNumber: template.scheduledDays[0] || 1,
+          startWeek: template.startWeek,
+          endWeek: template.endWeek,
+          exercises: template.exercises.map((exercise) => ({
+            id: exercise.id,
+            movement: exercise.movement,
+            sets: exercise.sets,
+            reps: exercise.reps,
+          })),
+        }))}
+        routines={assignment.assignedRoutines.map((routine) => ({
+          id: routine.id,
+          name: routine.name,
+          dayOffset: routine.dayOffset,
+          type: routine.type,
+          items: routine.items.map((item) => ({
+            id: item.id,
+            title: item.title,
+            target: item.target,
+          })),
+        }))}
+        exerciseLibrary={exerciseLibrary.map((item) => item.name)}
+      />
+      <div className="mt-10 border-t border-[#BDB2A1]/50 pt-8">
+        <h2 className="mb-6 text-xl font-black">Athlete-specific values</h2>
       <AssignmentCustomizer
         assignmentId={assignment.id}
         durationWeeks={
@@ -130,6 +192,7 @@ export default async function AssignmentPage({
           createdAt: item.createdAt.toISOString(),
         }))}
       />
+      </div>
     </>
   );
 }
