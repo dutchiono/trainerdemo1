@@ -79,6 +79,17 @@ export async function POST(request: Request) {
       { error: "Client or template not found" },
       { status: 404 },
     );
+  const selectedKinds = [
+    [parsed.data.workoutProgramId || parsed.data.programId, "WORKOUT"],
+    [parsed.data.nutritionProgramId, "NUTRITION"],
+    [parsed.data.habitProgramId, "HABIT"],
+  ] as const;
+  const kindById = new Map(templates.map((template) => [template.id, template.kind]));
+  if (selectedKinds.some(([id, kind]) => id && kindById.get(id) !== kind))
+    return NextResponse.json(
+      { error: "One or more templates were selected from the wrong editor" },
+      { status: 400 },
+    );
   const workoutProgramId =
     parsed.data.workoutProgramId || parsed.data.programId || null;
   const primaryProgramId =

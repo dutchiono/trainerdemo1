@@ -43,6 +43,7 @@ export function ProgramForm({ kind = "Program" }: { kind?: "Nutrition" | "Habit"
         <h2 className="text-lg font-black">New {kind.toLowerCase()} template</h2>
         <button type="button" onClick={() => { setOpen(false); setError(""); }} className="text-sm font-bold underline">Cancel</button>
       </div>
+      <input type="hidden" name="kind" value={kind === "Nutrition" ? "NUTRITION" : "HABIT"} />
       <input
         name="name"
         required

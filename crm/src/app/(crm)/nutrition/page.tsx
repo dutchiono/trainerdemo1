@@ -19,7 +19,11 @@ export default async function NutritionPage() {
   const organizationId = session.user.organizationId;
   const [programs, clients] = await Promise.all([
     prisma.program.findMany({
-      where: { organizationId, status: { in: ["DRAFT", "ACTIVE"] } },
+      where: {
+        organizationId,
+        kind: "NUTRITION",
+        status: { in: ["DRAFT", "ACTIVE"] },
+      },
       select: {
         id: true,
         name: true,

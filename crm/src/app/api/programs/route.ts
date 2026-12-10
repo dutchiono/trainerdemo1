@@ -4,7 +4,12 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-const schema = z.object({ name: z.string().trim().min(1).max(120), description: z.string().trim().max(2000).optional(), durationWeeks: z.coerce.number().int().min(1).max(260) });
+const schema = z.object({
+  name: z.string().trim().min(1).max(120),
+  kind: z.enum(["NUTRITION", "HABIT"]),
+  description: z.string().trim().max(2000).optional(),
+  durationWeeks: z.coerce.number().int().min(1).max(260),
+});
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);

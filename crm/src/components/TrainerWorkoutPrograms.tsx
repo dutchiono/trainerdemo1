@@ -7,6 +7,7 @@ export async function TrainerWorkoutPrograms({ organizationId }: { organizationI
   const programs = await prisma.program.findMany({
     where: {
       organizationId,
+      kind: "WORKOUT",
       status: { in: ["DRAFT", "ACTIVE"] },
       workoutRevisions: { some: { active: true } },
     },

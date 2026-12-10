@@ -32,6 +32,7 @@ export default async function ClientEditorPage() {
       select: {
         id: true,
         name: true,
+        kind: true,
         nutritionDefaults: true,
         workoutRevisions: {
           where: { active: true },
@@ -106,7 +107,7 @@ export default async function ClientEditorPage() {
         }))}
         workoutPrograms={programs
           .filter((program) =>
-            program.workoutRevisions.some(
+            program.kind === "WORKOUT" && program.workoutRevisions.some(
               (revision) => revision.templates.length > 0,
             ),
           )
@@ -114,18 +115,11 @@ export default async function ClientEditorPage() {
         nutritionPrograms={programs
           .filter(
             (program) =>
-              program.nutritionDefaults ||
-              program.routines.some((routine) =>
-                routine.items.some((item) => item.type === "NUTRITION"),
-              ),
+              program.kind === "NUTRITION",
           )
           .map(({ id, name }) => ({ id, name }))}
         habitPrograms={programs
-          .filter((program) =>
-            program.routines.some((routine) =>
-              routine.items.some((item) => item.type === "HABIT"),
-            ),
-          )
+          .filter((program) => program.kind === "HABIT")
           .map(({ id, name }) => ({ id, name }))}
         today={todayKey}
       />

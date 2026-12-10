@@ -9,6 +9,7 @@ const typeSchema = z.enum(["NUTRITION", "HABIT"]);
 const createRoutineSchema = z.object({
   action: z.literal("createRoutine"),
   programId: z.string().min(1),
+  type: typeSchema,
   name: z.string().trim().min(1).max(120),
   week: z.number().int().min(1).max(260),
   day: z.number().int().min(1).max(7),
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   if (body.action === "setNutritionDefaults") {
     const parsed = nutritionDefaultsSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Check the nutrition targets" }, { status: 400 });
-    const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId }, select: { id: true } });
+    const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId, kind: "NUTRITION" }, select: { id: true } });
     if (!program) return NextResponse.json({ error: "Program not found" }, { status: 404 });
     const nutritionDefaults = { caloriesTarget: parsed.data.caloriesTarget, proteinGrams: parsed.data.proteinGrams, carbsGrams: parsed.data.carbsGrams, fatGrams: parsed.data.fatGrams, waterOunces: parsed.data.waterOunces };
     await prisma.program.update({ where: { id: program.id }, data: { nutritionDefaults } });
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
   if (body.action === "createRoutine") {
     const parsed = createRoutineSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Check the program day" }, { status: 400 });
-    const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId }, select: { id: true, durationWeeks: true } });
+    const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId, kind: parsed.data.type }, select: { id: true, durationWeeks: true } });
     if (!program) return NextResponse.json({ error: "Program not found" }, { status: 404 });
     if (parsed.data.week > (program.durationWeeks || 1)) return NextResponse.json({ error: "Week is outside this program" }, { status: 400 });
     const routine = await prisma.routine.create({ data: { organizationId, programId: program.id, name: parsed.data.name, dayOffset: (parsed.data.week - 1) * 7 + parsed.data.day - 1 } });
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
   if (body.action === "addItem") {
     const parsed = addItemSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Check the item details" }, { status: 400 });
-    const routine = await prisma.routine.findFirst({ where: { id: parsed.data.routineId, organizationId }, select: { id: true, items: { select: { sortOrder: true }, orderBy: { sortOrder: "desc" }, take: 1 } } });
+    const routine = await prisma.routine.findFirst({ where: { id: parsed.data.routineId, organizationId, program: { kind: parsed.data.type } }, select: { id: true, items: { select: { sortOrder: true }, orderBy: { sortOrder: "desc" }, take: 1 } } });
     if (!routine) return NextResponse.json({ error: "Program day not found" }, { status: 404 });
     const item = await prisma.routineItem.create({ data: { routineId: routine.id, type: parsed.data.type, title: parsed.data.title, target: parsed.data.target || null, instructions: parsed.data.instructions || null, sortOrder: (routine.items[0]?.sortOrder || 0) + 1 } });
     return NextResponse.json({ id: item.id });

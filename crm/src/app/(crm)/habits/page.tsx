@@ -13,6 +13,7 @@ export default async function HabitsPage() {
   const programs = await prisma.program.findMany({
     where: {
       organizationId: session.user.organizationId,
+      kind: "HABIT",
       status: { in: ["DRAFT", "ACTIVE"] },
     },
     select: {

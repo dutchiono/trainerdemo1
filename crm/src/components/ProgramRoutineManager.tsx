@@ -29,7 +29,7 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
   function createDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void send({ action: "createRoutine", programId: active?.id, name: data.get("name"), week: Number(data.get("week")), day: Number(data.get("day")) });
+    void send({ action: "createRoutine", programId: active?.id, type, name: data.get("name"), week: Number(data.get("week")), day: Number(data.get("day")) });
     event.currentTarget.reset();
     setAddingDay(false);
   }

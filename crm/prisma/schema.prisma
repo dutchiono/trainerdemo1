@@ -28,6 +28,12 @@ enum ProgramStatus {
   ARCHIVED
 }
 
+enum ProgramKind {
+  WORKOUT
+  NUTRITION
+  HABIT
+}
+
 enum AssignmentStatus {
   ACTIVE
   COMPLETED
@@ -331,6 +337,7 @@ model Program {
   createdById          String
   createdBy            User                  @relation("ProgramCreator", fields: [createdById], references: [id])
   name                 String
+  kind                 ProgramKind           @default(WORKOUT)
   description          String?
   status               ProgramStatus         @default(DRAFT)
   durationWeeks        Int?

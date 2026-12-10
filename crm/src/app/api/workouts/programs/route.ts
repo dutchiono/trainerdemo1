@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       organizationId: session.user.organizationId,
       createdById: session.user.id,
       name: payload.name,
+      kind: "WORKOUT",
       description: payload.description || null,
       durationWeeks: source?.durationWeeks || payload.durationWeeks,
       nutritionDefaults: source?.nutritionDefaults ?? undefined,
