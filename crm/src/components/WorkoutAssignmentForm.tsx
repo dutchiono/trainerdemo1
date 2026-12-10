@@ -19,6 +19,7 @@ export function ClientProgramForm({
   defaultClientId?: string;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,7 +35,10 @@ export function ClientProgramForm({
         ? "Program assigned."
         : result.error || "Could not assign program",
     );
-    if (response.ok) router.refresh();
+    if (response.ok) {
+      setOpen(false);
+      router.refresh();
+    }
   }
   if (
     !clients.length ||
@@ -43,11 +47,24 @@ export function ClientProgramForm({
       !habitPrograms.length)
   )
     return null;
+  if (!open) {
+    return (
+      <div className="mb-6 flex justify-end">
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">
+          New client program
+        </button>
+      </div>
+    );
+  }
   return (
     <form
       onSubmit={submit}
       className="mb-6 grid gap-2 border-y border-[#D9D5CC] py-4 md:grid-cols-2 xl:grid-cols-4"
     >
+      <div className="flex items-center justify-between gap-3 md:col-span-2 xl:col-span-4">
+        <h2 className="text-lg font-black">New client program</h2>
+        <button type="button" onClick={() => { setOpen(false); setMessage(""); }} className="text-sm font-bold underline">Cancel</button>
+      </div>
       <select
         name="clientId"
         defaultValue={defaultClientId || ""}
@@ -117,15 +134,15 @@ export function ClientProgramForm({
         title="Use 0 for week 1, 5 to begin at week 6"
         className="rounded-lg border border-[#C7C0B3] px-3 py-2"
       />
-      <button className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">
-        Create client program
-      </button>
       <p className="text-sm text-[#6B665E] md:col-span-2 xl:col-span-4">
         Select at least one template. Any combination of workout, nutrition, and
         habits is valid. Track selects the athlete level. Week offset 0 starts
         at week 1; 5 starts at week 6. The program changes phases automatically
         as calendar weeks pass.
       </p>
+      <div className="flex justify-end md:col-span-2 xl:col-span-4">
+        <button className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Create client program</button>
+      </div>
       {message && (
         <p
           role="status"

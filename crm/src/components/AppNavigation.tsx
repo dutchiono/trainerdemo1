@@ -123,10 +123,10 @@ const staffSections: NavSection[] = [
   {
     label: "Programming",
     items: [
-      { href: "/client-editor", label: "Client program editor", icon: icons.clients },
-      { href: "/programs", label: "Workout programs", icon: icons.workouts },
-      { href: "/nutrition", label: "Nutrition", icon: icons.nutrition },
-      { href: "/habits", label: "Habits", icon: icons.habits },
+      { href: "/client-editor", label: "Client programs", icon: icons.clients },
+      { href: "/programs", label: "Workout templates", icon: icons.workouts },
+      { href: "/nutrition", label: "Nutrition templates", icon: icons.nutrition },
+      { href: "/habits", label: "Habit templates", icon: icons.habits },
       { href: "/training-library", label: "Training library", icon: icons.library },
     ],
   },

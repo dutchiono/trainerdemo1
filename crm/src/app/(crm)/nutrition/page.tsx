@@ -70,8 +70,8 @@ export default async function NutritionPage() {
     <>
       <PageHeader
         eyebrow="PROGRAMMING"
-        title="Nutrition"
-        description="Create reusable nutrition templates for client programs."
+        title="Nutrition templates"
+        description="Build reusable nutrition schedules and targets for client programs."
       />
       <ProgramForm kind="Nutrition" />
       <ProgramRoutineManager
@@ -121,7 +121,7 @@ export default async function NutritionPage() {
                   <td className="text-right">
                     <Link
                       href={`/clients/${client.id}#nutrition`}
-                      className="font-black underline"
+                      className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-black"
                     >
                       Edit targets
                     </Link>

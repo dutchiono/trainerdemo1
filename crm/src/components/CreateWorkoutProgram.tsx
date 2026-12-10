@@ -37,15 +37,16 @@ export function CreateWorkoutProgram({ sources }: { sources: { id: string; name:
   }
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">Create new program</button>;
+    return <div className="flex justify-end"><button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">New workout template</button></div>;
   }
 
-  return <form onSubmit={submit} className="grid gap-3 rounded-2xl border border-[#BDB2A1] bg-[#F6F6F2] p-4 md:grid-cols-[1fr_180px_auto]">
+  return <form onSubmit={submit} className="grid gap-3 border-y border-[#D9D5CC] py-4 md:grid-cols-[1fr_180px]">
+    <div className="flex items-center justify-between gap-3 md:col-span-2"><h2 className="text-lg font-black">New workout template</h2><button type="button" onClick={() => { setOpen(false); setError(""); }} className="text-sm font-bold underline">Cancel</button></div>
     <label className="grid gap-1 text-sm font-bold">Program name<input name="name" required maxLength={120} autoFocus placeholder="Example: Strength Foundation" className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2" /></label>
     <label className="grid gap-1 text-sm font-bold">Total weeks<input name="durationWeeks" type="number" min="1" max="260" value={durationWeeks} onChange={(event) => setDurationWeeks(Number(event.target.value))} required className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2" /></label>
-    <div className="flex items-end gap-2"><button disabled={saving} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white disabled:opacity-60">{saving ? "Creating…" : "Create & build"}</button><button type="button" onClick={() => { setOpen(false); setError(""); }} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">Cancel</button></div>
-    <label className="grid gap-1 text-sm font-bold md:col-span-3">Start from<select value={sourceId} onChange={(event) => { const next = event.target.value; setSourceId(next); const source = sources.find((item) => item.id === next); if (source) setDurationWeeks(source.durationWeeks); }} className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2"><option value="">Blank program</option>{sources.map((source) => <option key={source.id} value={source.id}>Copy all phases and sessions from {source.name}</option>)}</select><span className="font-normal text-[#6B665E]">The copy is independent. Editing it will not change the source or past workout history.</span></label>
-    <label className="grid gap-1 text-sm font-bold md:col-span-3">Description <span className="font-normal text-[#6B665E]">(optional)</span><textarea name="description" maxLength={2000} placeholder="Who this program is for and what it is designed to accomplish" className="min-h-20 rounded-lg border border-[#C7C0B3] bg-white px-3 py-2" /></label>
-    {error && <p role="alert" className="text-sm font-bold text-red-700 md:col-span-3">{error}</p>}
+    <label className="grid gap-1 text-sm font-bold md:col-span-2">Start from<select value={sourceId} onChange={(event) => { const next = event.target.value; setSourceId(next); const source = sources.find((item) => item.id === next); if (source) setDurationWeeks(source.durationWeeks); }} className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2"><option value="">Blank template</option>{sources.map((source) => <option key={source.id} value={source.id}>Copy all phases and sessions from {source.name}</option>)}</select><span className="font-normal text-[#6B665E]">The copy is independent. Editing it will not change the source or past workout history.</span></label>
+    <label className="grid gap-1 text-sm font-bold md:col-span-2">Description <span className="font-normal text-[#6B665E]">(optional)</span><textarea name="description" maxLength={2000} placeholder="Who this template is for and what it is designed to accomplish" className="min-h-20 rounded-lg border border-[#C7C0B3] bg-white px-3 py-2" /></label>
+    <div className="flex justify-end md:col-span-2"><button disabled={saving} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white disabled:opacity-60">{saving ? "Creating…" : "Create template"}</button></div>
+    {error && <p role="alert" className="text-sm font-bold text-red-700 md:col-span-2">{error}</p>}
   </form>;
 }

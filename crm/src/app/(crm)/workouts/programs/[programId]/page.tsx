@@ -51,10 +51,9 @@ export default async function EditWorkoutProgramPage({ params, searchParams }: {
   };
 
   return <>
-    <div className="mb-5"><Link href="/programs" className="text-sm font-bold text-[#2A2926] underline">Workout programs</Link></div>
-    <PageHeader eyebrow="PROGRAM DETAIL" title={program.name} description={`${program.durationWeeks || 1} weeks · ${revision.templates.length} workout templates`} />
-    <nav aria-label="Program phases" className="mb-5 flex flex-wrap gap-2">{program.workoutRevisions.map((item) => <Link key={item.id} href={`/workouts/programs/${program.id}?phase=${item.id}`} className={`rounded-full border px-4 py-2 text-sm font-black ${!creatingPhase && item.id === revision.id ? "border-[#2A2926] bg-[#2A2926] text-white" : "border-[#BDB2A1] bg-white text-[#2A2926]"}`}>{item.phaseName} · W{item.startWeek}–{item.endWeek} · {item.trackKey}</Link>)}<Link href={`/workouts/programs/${program.id}?phase=${revision.id}&new=1`} className="rounded-full border border-dashed border-[#2A2926] px-4 py-2 text-sm font-black">+ Copy selected phase forward</Link></nav>
-    <div className="mb-4 flex justify-end"><Link href="/training-library" className="text-sm font-black underline underline-offset-4">Training library</Link></div>
+    <div className="mb-5"><Link href="/programs" className="text-sm font-bold text-[#2A2926] underline">Workout templates</Link></div>
+    <PageHeader eyebrow="WORKOUT TEMPLATE" title={program.name} description={`${program.durationWeeks || 1} weeks · ${revision.templates.length} sessions in this phase`} />
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-[#D9D5CC] py-3"><nav aria-label="Program phases" className="flex flex-wrap gap-2">{program.workoutRevisions.map((item) => <Link key={item.id} href={`/workouts/programs/${program.id}?phase=${item.id}`} className={`rounded-full border px-4 py-2 text-sm font-black ${!creatingPhase && item.id === revision.id ? "border-[#2A2926] bg-[#2A2926] text-white" : "border-[#BDB2A1] bg-white text-[#2A2926]"}`}>{item.phaseName} · W{item.startWeek}–{item.endWeek} · {item.trackKey}</Link>)}</nav><div className="ml-auto flex flex-wrap items-center gap-2"><Link href="/training-library" className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 text-sm font-black">Training library</Link><Link href={`/workouts/programs/${program.id}?phase=${revision.id}&new=1`} className="rounded-lg bg-[#2A2926] px-4 py-2 text-sm font-black text-white">New phase from selected</Link></div></div>
     <WorkoutProgramEditor
       programId={program.id}
       initial={initial}

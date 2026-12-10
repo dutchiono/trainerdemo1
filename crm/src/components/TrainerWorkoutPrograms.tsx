@@ -25,8 +25,8 @@ export async function TrainerWorkoutPrograms({ organizationId }: { organizationI
     <>
       <PageHeader
         eyebrow="WORKOUTS"
-        title="Workout programs"
-        description="Create reusable workout templates and edit their phases, sessions, and exercises."
+        title="Workout templates"
+        description="Build reusable workout phases, sessions, exercises, and progressions."
       />
       <div className="mb-6">
         <CreateWorkoutProgram
@@ -37,7 +37,7 @@ export async function TrainerWorkoutPrograms({ organizationId }: { organizationI
           }))}
         />
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white">
+      <div className="overflow-x-auto border-y border-[#D9D5CC]">
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase text-[#6B665E]">
             <tr>

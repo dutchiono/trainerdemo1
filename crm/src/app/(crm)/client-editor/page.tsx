@@ -96,8 +96,8 @@ export default async function ClientEditorPage() {
     <>
       <PageHeader
         eyebrow="PROGRAMMING"
-        title="Client program editor"
-        description="Combine workout, nutrition, and habit templates for a client, then edit that client’s calendar and overrides."
+        title="Client programs"
+        description="Assign workout, nutrition, and habit templates, then manage each client’s live version."
       />
       <ClientProgramForm
         clients={clients.map((client) => ({

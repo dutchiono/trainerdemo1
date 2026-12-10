@@ -13,6 +13,7 @@ const field = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm";
 export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | "HABIT"; programs: Program[] }) {
   const router = useRouter();
   const [programId, setProgramId] = useState(programs[0]?.id || "");
+  const [addingDay, setAddingDay] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const active = useMemo(() => programs.find((program) => program.id === programId) || programs[0], [programId, programs]);
@@ -30,6 +31,7 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     const data = new FormData(event.currentTarget);
     void send({ action: "createRoutine", programId: active?.id, name: data.get("name"), week: Number(data.get("week")), day: Number(data.get("day")) });
     event.currentTarget.reset();
+    setAddingDay(false);
   }
 
   function addItem(event: FormEvent<HTMLFormElement>, routineId: string) {
@@ -49,17 +51,21 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
   if (!programs.length) return <p className="border-y border-[#D9D5CC] py-8 text-sm text-[#6B665E]">Create a template above first.</p>;
 
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-end gap-3 border-y border-[#D9D5CC] py-4">
-      <label className="grid min-w-72 gap-1 text-xs font-black uppercase tracking-wide text-[#6B665E]">Program<select value={active?.id} onChange={(event) => setProgramId(event.target.value)} className={field}>{programs.map((program) => <option key={program.id} value={program.id}>{program.name} · {program.durationWeeks} weeks</option>)}</select></label>
-      <form onSubmit={createDay} className="flex flex-1 flex-wrap items-end gap-2">
-        <label className="grid flex-1 gap-1 text-xs font-bold">Day name<input name="name" required placeholder={type === "NUTRITION" ? "Training-day nutrition" : "Daily fundamentals"} className={field} /></label>
-        <label className="grid w-24 gap-1 text-xs font-bold">Week<input name="week" type="number" min="1" max={active?.durationWeeks || 1} defaultValue="1" required className={field} /></label>
-        <label className="grid w-24 gap-1 text-xs font-bold">Day<select name="day" className={field}>{[1,2,3,4,5,6,7].map((day) => <option key={day}>{day}</option>)}</select></label>
-        <button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add program day</button>
-      </form>
+    <div className="border-y border-[#D9D5CC] py-4">
+      <label className="grid max-w-xl gap-1 text-xs font-black uppercase tracking-wide text-[#6B665E]">Template<select value={active?.id} onChange={(event) => setProgramId(event.target.value)} className={field}>{programs.map((program) => <option key={program.id} value={program.id}>{program.name} · {program.durationWeeks} weeks</option>)}</select></label>
     </div>
 
     {type === "NUTRITION" && <form key={active?.id} onSubmit={saveNutritionDefaults} className="grid gap-3 border-b border-[#D9D5CC] pb-5 sm:grid-cols-5"><p className="text-sm font-black sm:col-span-5">Program nutrition template</p>{([['caloriesTarget','Calories'],['proteinGrams','Protein (g)'],['carbsGrams','Carbs (g)'],['fatGrams','Fat (g)'],['waterOunces','Water (oz)']] as const).map(([key,label]) => <label key={key} className="grid gap-1 text-xs font-bold">{label}<input name={key} type="number" min="0" defaultValue={active?.nutritionDefaults?.[key] ?? ""} className={field} /></label>)}<div className="sm:col-span-5 flex justify-end"><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Save template targets</button></div></form>}
+
+    <section>
+      <div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-black">Program days</h2><p className="text-sm text-[#6B665E]">Build the schedule in week and day order.</p></div>{!addingDay && <button type="button" onClick={() => setAddingDay(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">New program day</button>}</div>
+      {addingDay && <form onSubmit={createDay} className="mt-3 grid items-end gap-2 border-y border-[#D9D5CC] py-4 md:grid-cols-[1fr_100px_100px_auto]">
+        <label className="grid gap-1 text-xs font-bold">Day name<input name="name" required placeholder={type === "NUTRITION" ? "Training-day nutrition" : "Daily fundamentals"} className={field} /></label>
+        <label className="grid gap-1 text-xs font-bold">Week<input name="week" type="number" min="1" max={active?.durationWeeks || 1} defaultValue="1" required className={field} /></label>
+        <label className="grid gap-1 text-xs font-bold">Day<select name="day" className={field}>{[1,2,3,4,5,6,7].map((day) => <option key={day}>{day}</option>)}</select></label>
+        <div className="flex justify-end gap-2"><button type="button" onClick={() => setAddingDay(false)} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">Cancel</button><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add day</button></div>
+      </form>}
+    </section>
 
     <div className="divide-y divide-[#D9D5CC] border-y border-[#D9D5CC]">
       {active?.routines.map((routine) => {

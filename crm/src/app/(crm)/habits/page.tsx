@@ -40,8 +40,8 @@ export default async function HabitsPage() {
     <>
       <PageHeader
         eyebrow="PROGRAMMING"
-        title="Habits"
-        description="Create reusable habit templates for client programs."
+        title="Habit templates"
+        description="Build reusable habit schedules and targets for client programs."
       />
       <ProgramForm kind="Habit" />
       <ProgramRoutineManager
