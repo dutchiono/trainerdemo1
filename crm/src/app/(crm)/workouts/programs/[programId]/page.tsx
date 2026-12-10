@@ -51,7 +51,7 @@ export default async function EditWorkoutProgramPage({ params, searchParams }: {
   };
 
   return <>
-    <div className="mb-5"><Link href="/workouts" className="text-sm font-bold text-[#2A2926] underline">Workout programs</Link></div>
+    <div className="mb-5"><Link href="/programs" className="text-sm font-bold text-[#2A2926] underline">Workout programs</Link></div>
     <PageHeader eyebrow="PROGRAM DETAIL" title={program.name} description={`${program.durationWeeks || 1} weeks · ${revision.templates.length} workout templates`} />
     <nav aria-label="Program phases" className="mb-5 flex flex-wrap gap-2">{program.workoutRevisions.map((item) => <Link key={item.id} href={`/workouts/programs/${program.id}?phase=${item.id}`} className={`rounded-full border px-4 py-2 text-sm font-black ${!creatingPhase && item.id === revision.id ? "border-[#2A2926] bg-[#2A2926] text-white" : "border-[#BDB2A1] bg-white text-[#2A2926]"}`}>{item.phaseName} · W{item.startWeek}–{item.endWeek} · {item.trackKey}</Link>)}<Link href={`/workouts/programs/${program.id}?phase=${revision.id}&new=1`} className="rounded-full border border-dashed border-[#2A2926] px-4 py-2 text-sm font-black">+ Copy selected phase forward</Link></nav>
     <div className="mb-4 flex justify-end"><Link href="/training-library" className="text-sm font-black underline underline-offset-4">Training library</Link></div>

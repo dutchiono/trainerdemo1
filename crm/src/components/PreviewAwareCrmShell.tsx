@@ -18,6 +18,7 @@ const trainerOnlyPrefixes = [
   "/launch-checklist",
   "/nutrition",
   "/onboarding/setup",
+  "/programs",
   "/team",
   "/training-library",
   "/workouts/programs",

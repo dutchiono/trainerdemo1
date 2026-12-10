@@ -29,7 +29,7 @@ const launchLinks = [
   { label: "Stripe + billing", href: "/billing" },
   { label: "Edit onboarding", href: "/onboarding/setup" },
   { label: "Test client flow", href: "/onboarding" },
-  { label: "Programs", href: "/workouts" },
+  { label: "Programs", href: "/programs" },
   { label: "Nutrition", href: "/clients" },
   { label: "Sheet sync", href: "/data-sync" },
   { label: "Accounts", href: "/team" },

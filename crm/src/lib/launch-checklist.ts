@@ -84,7 +84,7 @@ export const launchChecklist = [
     doneWhen: "Registration, onboarding, check-in submission, trend data, and coach reply all work on a new account.",
   },
   {
-    key: "program-qa", section: "Programs, nutrition & data", title: "QA every program used at launch", owner: "Together", href: "/workouts",
+    key: "program-qa", section: "Programs, nutrition & data", title: "QA every program used at launch", owner: "Together", href: "/programs",
     detail: "Check the trainer builder and the exact workout each assigned athlete receives.",
     needs: "The final launch program list, intended tracks, phase dates, and one test athlete per track.",
     steps: [
