@@ -199,7 +199,7 @@ export function ClientAppShell({
                     aria-current={active ? "page" : undefined}
                     className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10.5px] font-semibold tracking-wide transition ${
                       active
-                        ? "bg-[var(--c-ink)] text-[var(--c-bg)] shadow-md"
+                        ? "bg-[var(--c-accent)] text-[var(--c-accent-on)] shadow-[0_8px_24px_rgba(24,91,71,0.22)]"
                         : "text-[var(--c-muted)] hover:text-[var(--c-ink)]"
                     }`}
                   >

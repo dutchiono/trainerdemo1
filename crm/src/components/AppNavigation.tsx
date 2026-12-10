@@ -167,7 +167,7 @@ function NavigationLinks({ sections, alertCount = 0 }: { sections: NavSection[];
     <nav className="space-y-5">
       {sections.map((section) => (
         <section key={section.label}>
-          <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[.16em] text-[#BDB2A1]/70">
+          <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[.16em] text-[#C9F36A]/65">
             {section.label}
           </p>
           <div className="grid gap-1">
@@ -181,14 +181,14 @@ function NavigationLinks({ sections, alertCount = 0 }: { sections: NavSection[];
                   href={item.href}
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
                     active
-                      ? "bg-[#EEF0EA] text-[#2A2926]"
-                      : "text-[#EEF0EA]/75 hover:bg-[#EEF0EA]/10 hover:text-[#EEF0EA]"
+                      ? "bg-[#C9F36A] text-[#17231F] shadow-[0_8px_24px_rgba(201,243,106,0.18)]"
+                      : "text-[#F3F6EE]/75 hover:bg-[#C9F36A]/10 hover:text-[#F3F6EE]"
                   }`}
                 >
                   {item.icon}
                   <span>{item.label}</span>
                   {item.href === "/dashboard" && alertCount > 0 && (
-                    <span className="ml-auto rounded-full bg-[#BDB2A1] px-2 py-0.5 text-[10px] font-bold text-[#2A2926]">
+                    <span className="ml-auto rounded-full bg-[#FF8A68] px-2 py-0.5 text-[10px] font-bold text-[#17231F]">
                       {alertCount}
                     </span>
                   )}
@@ -218,20 +218,20 @@ export function AppNavigation({
 
   return (
     <>
-      <header className="border-b border-[#BDB2A1]/20 bg-[#2A2926] px-4 py-3 text-[#EEF0EA] md:hidden">
+      <header className="border-b border-[#C9F36A]/15 bg-[#123B30] px-4 py-3 text-[#F3F6EE] md:hidden">
         <div className="flex items-center justify-between gap-4">
           {brand}
           <details className="relative">
             <summary className="cursor-pointer list-none rounded-lg border border-[#BDB2A1]/30 px-3 py-2 text-sm font-bold text-[#EEF0EA]">
               Menu
             </summary>
-            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#BDB2A1]/20 bg-[#2A2926] p-4 shadow-2xl">
+            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#C9F36A]/15 bg-[#123B30] p-4 shadow-2xl">
               <NavigationLinks sections={sections} alertCount={alertCount} />
             </div>
           </details>
         </div>
       </header>
-      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-[#BDB2A1]/20 bg-[#2A2926] px-5 py-5 text-[#EEF0EA] md:flex">
+      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-[#C9F36A]/15 bg-[linear-gradient(180deg,#123B30_0%,#17231F_58%,#102019_100%)] px-5 py-5 text-[#F3F6EE] md:flex">
         <div className="mb-7">{brand}</div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavigationLinks sections={sections} alertCount={alertCount} />

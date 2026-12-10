@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --mist: #eef0ea;
-  --graphite: #2a2926;
-  --warm-stone: #bdb2a1;
-  --soft-gray: #6b665e;
-  --background: #eef0ea;
-  --foreground: #2a2926;
+  --mist: #f3f6ee;
+  --graphite: #17231f;
+  --warm-stone: #b9b8a9;
+  --soft-gray: #626b64;
+  --brand-forest: #185b47;
+  --brand-green: #2d8a64;
+  --brand-lime: #c9f36a;
+  --brand-coral: #ff8a68;
+  --background: #f3f6ee;
+  --foreground: #17231f;
 }
 
 @theme inline {
@@ -17,7 +21,11 @@
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(900px 520px at 92% -10%, rgba(201, 243, 106, 0.18), transparent 62%),
+    radial-gradient(760px 520px at -8% 108%, rgba(255, 138, 104, 0.10), transparent 60%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: "Avenir Next", var(--font-brand-body), Arial, Helvetica, sans-serif;
 }
@@ -38,18 +46,18 @@ textarea {
 }
 
 .client-shell {
-  --c-bg: #eef0ea;
-  --c-surface: rgba(255, 255, 255, 0.58);
-  --c-surface-muted: rgba(42, 41, 38, 0.055);
-  --c-border: rgba(42, 41, 38, 0.09);
-  --c-ink: #2a2926;
-  --c-muted: #6b665e;
-  --c-accent: #2a2926;
-  --c-accent-strong: #1e1d1b;
-  --c-accent-soft: #e6e2d9;
-  --c-accent-text: #2a2926;
-  --c-accent-on: #eef0ea;
-  --c-nav-bg: rgba(238, 240, 234, 0.62);
+  --c-bg: #f3f6ee;
+  --c-surface: rgba(255, 255, 255, 0.68);
+  --c-surface-muted: rgba(24, 91, 71, 0.07);
+  --c-border: rgba(23, 35, 31, 0.11);
+  --c-ink: #17231f;
+  --c-muted: #626b64;
+  --c-accent: #237a59;
+  --c-accent-strong: #185b47;
+  --c-accent-soft: #e2f6bd;
+  --c-accent-text: #184b3b;
+  --c-accent-on: #ffffff;
+  --c-nav-bg: rgba(247, 249, 242, 0.72);
   --c-miss-bg: #f8ecea;
   --c-miss-border: #e5c6c1;
   --c-miss-ink: #993932;
@@ -57,24 +65,24 @@ textarea {
   --c-warn-border: #dfd0b1;
   --c-warn-ink: #7d5b24;
   --c-input-bg: #f6f7f3;
-  --c-shadow: 0 1px 0 rgba(255,255,255,0.7) inset, 0 8px 30px rgba(42, 41, 38, 0.06);
+  --c-shadow: 0 1px 0 rgba(255,255,255,0.82) inset, 0 10px 32px rgba(24, 91, 71, 0.09);
   background: var(--c-bg);
   color: var(--c-ink);
 }
 
 .client-shell[data-client-theme="dark"] {
-  --c-bg: #2a2926;
+  --c-bg: #11251f;
   --c-surface: rgba(255, 255, 255, 0.07);
   --c-surface-muted: rgba(255, 255, 255, 0.07);
   --c-border: rgba(255, 255, 255, 0.1);
-  --c-ink: #eef0ea;
-  --c-muted: #bdb2a1;
-  --c-accent: #eef0ea;
-  --c-accent-strong: #bdb2a1;
-  --c-accent-soft: rgba(189, 178, 161, 0.16);
-  --c-accent-text: #eef0ea;
-  --c-accent-on: #2a2926;
-  --c-nav-bg: rgba(42, 41, 38, 0.55);
+  --c-ink: #f3f6ee;
+  --c-muted: #b8c4bb;
+  --c-accent: #c9f36a;
+  --c-accent-strong: #dcff8f;
+  --c-accent-soft: rgba(201, 243, 106, 0.15);
+  --c-accent-text: #dfff91;
+  --c-accent-on: #17231f;
+  --c-nav-bg: rgba(17, 37, 31, 0.68);
   --c-miss-bg: rgba(196, 86, 76, 0.16);
   --c-miss-border: rgba(196, 86, 76, 0.35);
   --c-miss-ink: #f1b2ac;
@@ -90,9 +98,9 @@ textarea {
 
 .client-shell {
   background:
-    radial-gradient(900px 520px at 85% -8%, rgba(189, 178, 161, 0.42), transparent 60%),
-    radial-gradient(700px 480px at -10% 30%, rgba(255, 255, 255, 0.85), transparent 60%),
-    radial-gradient(800px 600px at 60% 110%, rgba(189, 178, 161, 0.28), transparent 60%),
+    radial-gradient(900px 520px at 88% -8%, rgba(201, 243, 106, 0.34), transparent 60%),
+    radial-gradient(700px 480px at -10% 30%, rgba(255, 255, 255, 0.92), transparent 60%),
+    radial-gradient(800px 600px at 60% 110%, rgba(255, 138, 104, 0.16), transparent 60%),
     var(--c-bg);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
@@ -100,9 +108,9 @@ textarea {
 
 .client-shell[data-client-theme="dark"] {
   background:
-    radial-gradient(900px 520px at 85% -8%, rgba(189, 178, 161, 0.18), transparent 60%),
-    radial-gradient(700px 480px at -10% 30%, rgba(255, 255, 255, 0.05), transparent 60%),
-    radial-gradient(800px 600px at 60% 110%, rgba(189, 178, 161, 0.1), transparent 60%),
+    radial-gradient(900px 520px at 85% -8%, rgba(45, 138, 100, 0.34), transparent 60%),
+    radial-gradient(700px 480px at -10% 30%, rgba(201, 243, 106, 0.09), transparent 60%),
+    radial-gradient(800px 600px at 60% 110%, rgba(255, 138, 104, 0.10), transparent 60%),
     var(--c-bg);
   background-attachment: fixed;
 }
@@ -212,4 +220,27 @@ textarea {
     -webkit-backdrop-filter: blur(18px) saturate(150%);
     backdrop-filter: blur(18px) saturate(150%);
   }
+}
+
+/* Trainer workspace palette: dark forest navigation, energetic actions, and
+   a warmer canvas. Existing page markup keeps its layout while inheriting the
+   refreshed system. */
+.trainer-shell {
+  background:
+    radial-gradient(1000px 620px at 100% -12%, rgba(201, 243, 106, 0.20), transparent 62%),
+    radial-gradient(780px 520px at 28% 112%, rgba(255, 138, 104, 0.10), transparent 62%),
+    #f3f6ee;
+  color: #17231f;
+}
+
+.trainer-shell [class*="bg-[#2A2926]"] {
+  background-color: #185b47;
+}
+
+.trainer-shell [class*="text-[#2A2926]"] {
+  color: #17231f;
+}
+
+.trainer-shell [class*="focus-visible:outline-[#2A2926]"] {
+  outline-color: #2d8a64;
 }

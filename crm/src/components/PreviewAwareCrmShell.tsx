@@ -59,7 +59,7 @@ export function PreviewAwareCrmShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#EEF0EA] text-[#2A2926]">
+    <div className="trainer-shell min-h-screen">
       <AppNavigation
         isClient={false}
         userName={userName}
