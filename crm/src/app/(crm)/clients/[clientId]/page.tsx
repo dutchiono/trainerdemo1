@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
+import { DeleteClientButton } from "@/components/DeleteClientButton";
 
 function date(value: Date | null | undefined) {
   return value
@@ -73,6 +74,7 @@ export default async function ClientPage({
       onboardingAgreement: { select: { acknowledgedAt: true } },
       nutritionPlan: true,
       nutritionHistory: { orderBy: { createdAt: "desc" }, take: 24 },
+      _count: { select: { invoices: true, subscriptions: true } },
     },
   });
   if (!client) notFound();
@@ -335,6 +337,21 @@ export default async function ClientPage({
             }))}
           />
         </div>
+        <section className="border-t border-red-200 pt-5 xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-black text-red-900">Delete client</h2>
+              <p className="mt-1 text-sm text-[#6B665E]">
+                For duplicate or test clients. Clients with billing history are protected.
+              </p>
+            </div>
+            <DeleteClientButton
+              clientId={client.id}
+              clientName={fullName}
+              hasBillingHistory={Boolean(client._count.invoices || client._count.subscriptions)}
+            />
+          </div>
+        </section>
       </div>
     </>
   );

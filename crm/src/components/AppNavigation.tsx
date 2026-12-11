@@ -233,7 +233,7 @@ export function AppNavigation({
       </header>
       <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-[#C9F36A]/15 bg-[linear-gradient(180deg,#123B30_0%,#17231F_58%,#102019_100%)] px-5 py-5 text-[#F3F6EE] md:flex">
         <div className="mb-7">{brand}</div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="trainer-nav-scroll min-h-0 flex-1 overflow-y-auto">
           <NavigationLinks sections={sections} alertCount={alertCount} />
         </div>
         <div className="border-t border-[#BDB2A1]/20 pt-4 text-sm">
