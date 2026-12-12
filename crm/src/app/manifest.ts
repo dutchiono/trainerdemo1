@@ -5,15 +5,17 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "JMDeLoCoaching",
     short_name: "JMDeLo",
     description: "Training, check-ins, nutrition and billing for JMDeLoCoaching.",
-    start_url: "/client",
+    id: "/client", // Preserve the identity of installations from the previous manifest.
+    start_url: "/open",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
     background_color: "#F3F6EE",
     theme_color: "#123B30",
     icons: [
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+      { src: "/app-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/app-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/app-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

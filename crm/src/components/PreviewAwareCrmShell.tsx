@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppNavigation } from "@/components/AppNavigation";
+import { WorkspaceGuide } from "@/components/WorkspaceGuide";
 import { ViewModeSwitch } from "@/components/ViewModeSwitch";
 import { ClientAppShell } from "@/components/client/ClientAppShell";
 
@@ -54,6 +55,7 @@ export function PreviewAwareCrmShell({
     return (
       <ClientAppShell isPreview={!isClient} athleteName={athleteName}>
         {children}
+        <WorkspaceGuide key="athlete" mode="athlete" autoStart={isClient} />
       </ClientAppShell>
     );
   }
@@ -70,6 +72,7 @@ export function PreviewAwareCrmShell({
         <ViewModeSwitch clientView={false} />
         {children}
       </main>
+      <WorkspaceGuide key="coach" mode="coach" />
     </div>
   );
 }

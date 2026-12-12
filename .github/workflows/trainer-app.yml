@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: crm/package-lock.json
       - run: npm ci
       - run: npx prisma generate
-      - run: npx tsx --test src/lib/program-phases.test.ts
+      - run: node --import tsx --test src/lib/*.test.ts tests/*.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

@@ -8,7 +8,8 @@ import { ClientTodayView } from "@/components/client/ClientTodayView";
 import { dailyCoachingPlan, latestDailyEntries } from "@/lib/daily-coaching";
 import { AlertInbox } from "@/components/AlertInbox";
 import { getViewMode } from "@/lib/view-mode";
-import { getClientWorkspaceData, zonedDateKey } from "@/lib/client-experience";
+import { getClientWorkspaceData } from "@/lib/client-experience";
+import { getAthleteUpcomingSchedule } from "@/lib/schedule-reminders";
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
@@ -93,22 +94,7 @@ export default async function DashboardPage() {
           ]),
     ];
 
-    const upcomingEvents = client.calendarEvents
-      .filter((event) => zonedDateKey(event.startsAt, organization.timezone) >= todayKey)
-      .slice(0, 3)
-      .map((event) => ({
-        id: event.id,
-        title: event.title,
-        type: event.type,
-        timeLabel: event.startsAt.toLocaleString("en-US", {
-          timeZone: organization.timezone,
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        }),
-      }));
+    const upcomingEvents = getAthleteUpcomingSchedule(client.calendarEvents, new Date(), organization.timezone);
 
     const latestCoachReply = latestCheckIn?.trainerReply
       ? {

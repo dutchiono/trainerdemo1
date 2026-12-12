@@ -48,6 +48,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   ]);
   const startKey = utcDateKey(start);
   const endKey = utcDateKey(end);
+  const timeField = new Intl.DateTimeFormat("en-GB", { timeZone: organization.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const visibleEvents = events.map((item) => ({
     id: item.id,
     title: item.title,
@@ -56,6 +57,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     client: item.client,
     trainer: item.trainer,
     dateKey: zonedDateKey(item.startsAt, organization.timezone),
+    endDate: zonedDateKey(item.endsAt, organization.timezone),
+    startTime: timeField.format(item.startsAt),
+    endTime: timeField.format(item.endsAt),
     timeLabel: item.startsAt.toLocaleTimeString("en-US", { timeZone: organization.timezone, hour: "numeric", minute: "2-digit" }),
   })).filter((item) => item.dateKey >= startKey && item.dateKey < endKey);
   const weekDays = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setUTCDate(day.getUTCDate() + index); return day; });
@@ -71,5 +75,5 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     assignee: task.assignee,
     mentions: task.mentions.map((mention) => mention.user),
   })));
-  return <><PageHeader eyebrow="SCHEDULE" title="Schedule board" description="Plan tasks and appointments. Drag tasks to another day, repeat them, assign an owner, and tag teammates." /><CalendarManager weekStart={startKey} events={visibleEvents} tasks={visibleTasks} clients={clients.map((item) => ({ id: item.id, name: `${item.firstName} ${item.lastName}` }))} trainers={trainers} /></>;
+  return <><PageHeader eyebrow="SCHEDULE" title="Schedule board" description="Plan tasks and appointments. Drag tasks to another day, repeat them, assign an owner, and tag teammates." /><CalendarManager timeZone={organization.timezone} weekStart={startKey} events={visibleEvents} tasks={visibleTasks} clients={clients.map((item) => ({ id: item.id, name: `${item.firstName} ${item.lastName}` }))} trainers={trainers} /></>;
 }

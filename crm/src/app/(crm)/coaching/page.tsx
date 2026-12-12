@@ -503,11 +503,13 @@ export default async function CoachingPage({
       )}
 
       {/* Upcoming Coaching Sessions */}
-      {section === "training" && client.calendarEvents.length > 0 && (
-        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-          <h2 className="text-base font-black text-[var(--c-ink)]">Schedule</h2>
+      {section === "training" && (
+        <section id="appointments" className="scroll-mt-24 rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
+          <h2 className="text-base font-black text-[var(--c-ink)]">Upcoming appointments</h2>
+          <p className="mt-1 text-xs text-[var(--c-muted)]">Coaching timezone: {organization.timezone}</p>
+          {client.calendarEvents.length === 0 && <p className="mt-3 text-sm text-[var(--c-muted)]">No appointments scheduled yet.</p>}
           <div className="mt-3 divide-y divide-[var(--c-border)]">
-            {client.calendarEvents.slice(0, 4).map((event) => (
+            {client.calendarEvents.map((event) => (
               <div
                 key={event.id}
                 className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-sm"
@@ -517,14 +519,11 @@ export default async function CoachingPage({
                     {event.title}
                   </strong>
                   <span className="text-xs text-[var(--c-muted)]">
-                    {event.startsAt.toLocaleString("en-US", {
+                    {new Intl.DateTimeFormat("en-US", {
                       timeZone: organization.timezone,
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                      weekday: "short", month: "short", day: "numeric", year: "numeric",
+                      hour: "numeric", minute: "2-digit",
+                    }).formatRange(event.startsAt, event.endsAt)}
                   </span>
                 </div>
                 <span className="rounded-full bg-[var(--c-surface-muted)] px-2.5 py-1 text-[11px] font-bold uppercase text-[var(--c-muted)]">
