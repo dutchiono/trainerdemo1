@@ -121,6 +121,18 @@ export default async function DashboardPage() {
       : null;
     const nutritionTargets = { caloriesTarget: client.nutritionPlan?.caloriesTarget ?? null, proteinGrams: client.nutritionPlan?.proteinGrams ?? null, carbsGrams: client.nutritionPlan?.carbsGrams ?? null, fatGrams: client.nutritionPlan?.fatGrams ?? null, waterOunces: client.nutritionPlan?.waterOunces ?? null, ...programData?.nutritionTargets };
 
+    const linkedDay = todaySlot?.moveMode === "WHOLE_DAY"
+      ? todaySlot.sourceDayNumber || todaySlot.dayNumber
+      : todaySlot?.dayNumber;
+    const todayRoutineItems = programData && linkedDay != null
+      ? programData.routines
+          .filter((routine) => routine.dayOffset === (programData.currentWeek - 1) * 7 + linkedDay - 1)
+          .flatMap((routine) => routine.items)
+      : [];
+    const nutritionSchedule = Array.isArray(client.nutritionPlan?.schedule)
+      ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string")
+      : [];
+
     return (
       <ClientTodayView
         firstName={client.firstName}
@@ -133,15 +145,16 @@ export default async function DashboardPage() {
             hour12: false,
           }).format(new Date()),
         ) % 24}
+        routineItems={todayRoutineItems}
         nutrition={
-          nutritionTargets.caloriesTarget
+          (Object.values(nutritionTargets).some((value) => value != null) || nutritionSchedule.length > 0)
             ? {
                 calories: nutritionTargets.caloriesTarget,
                 protein: nutritionTargets.proteinGrams,
                 carbs: nutritionTargets.carbsGrams,
                 fat: nutritionTargets.fatGrams,
                 water: nutritionTargets.waterOunces,
-                schedule: Array.isArray(client.nutritionPlan?.schedule) ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string") : [],
+                schedule: nutritionSchedule,
               }
             : null
         }
