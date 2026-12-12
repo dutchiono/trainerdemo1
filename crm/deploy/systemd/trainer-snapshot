@@ -1,0 +1,39 @@
+#!/bin/bash
+# Operator-only: stages installed build and credentials. Does NOT activate a service.
+set -euo pipefail
+umask 077
+case "${1:-}" in
+  production) user=site-trainer; app=jontrainer ;;
+  staging) user=site-trainer-stage; app=jontrainer-staging ;;
+  *) echo 'Usage: trainer-snapshot production|staging EXPECTED_SHA' >&2; exit 2 ;;
+esac
+[[ $EUID = 0 && ${2:-} =~ ^[0-9a-f]{40}$ ]] || { echo 'Root and exact expected SHA are required' >&2; exit 2; }
+getent passwd "$user" | grep -q ':/usr/sbin/nologin$'
+source_root=/srv/miono/apps/$app
+target=/srv/trainer-isolated/$user
+credentials=/etc/trainer-isolated/$user
+
+# Wait for a running deployment, and prevent its host deploy body during snapshot creation.
+exec 9</srv/miono/locks/trainer-build.lock
+flock -w 120 9
+source_release=$(readlink -e "$source_root/current")
+[[ $source_release == "$source_root"/releases/*-"$2" && -f "$source_release/.next/BUILD_ID" ]]
+[[ ! -e "$target/current" && ! -L "$target/current" ]] || { echo 'Snapshot already prepared; review instead of overwriting' >&2; exit 1; }
+[[ -f "$source_root/shared/.env" && ! -L "$source_root/shared/.env" ]]
+[[ -f "$source_root/shared/resend.env" && ! -L "$source_root/shared/resend.env" ]]
+install -d -o root -g "$user" -m 0750 "$target" "$target/releases"
+install -d -o root -g root -m 0700 "$credentials"
+install -o root -g root -m 0400 "$source_root/shared/.env" "$credentials/app.env"
+install -o root -g root -m 0400 "$source_root/shared/resend.env" "$credentials/mail.env"
+release="$target/releases/${source_release##*/}"
+install -d -o root -g "$user" -m 0750 "$release"
+rsync -a --safe-links --chown="root:$user" --chmod='Du=rwx,Dg=rx,Do=,Fu=rwX,Fg=rX,Fo=' \
+  --exclude='/.env' --exclude='/.env.*' --exclude='/.next/cache' \
+  "$source_release/" "$release/"
+[[ ! -e "$release/.env" && -f "$release/.next/BUILD_ID" && -r "$release/node_modules/next/dist/bin/next" ]]
+cmp -s "$source_release/.next/BUILD_ID" "$release/.next/BUILD_ID"
+test "$(readlink -e "$source_root/current")" = "$source_release"
+install -d -o "$user" -g "$user" -m 0700 "/var/lib/trainer-isolated-$user" "/var/lib/trainer-isolated-$user/cache"
+ln -s "/var/lib/trainer-isolated-$user/cache" "$release/.next/cache"
+ln -s "$release" "$target/current"
+printf 'Prepared %s for %s (%s), no service started.\n' "$user" "$app" "$2"

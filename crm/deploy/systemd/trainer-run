@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+case "${1:-}:${2:-}" in
+  site-trainer:live) port=3015 ;;
+  site-trainer-stage:live) port=3016 ;;
+  site-trainer:trial) port=13015 ;;
+  site-trainer-stage:trial) port=13016 ;;
+  *) echo 'Unknown Trainer runtime instance/mode' >&2; exit 2 ;;
+esac
+[[ ${CREDENTIALS_DIRECTORY:?Missing systemd credentials} = /* ]]
+[[ -r "$CREDENTIALS_DIRECTORY/app.env" && -r "$CREDENTIALS_DIRECTORY/mail.env" ]]
+exec /usr/bin/node --env-file="$CREDENTIALS_DIRECTORY/app.env" --env-file="$CREDENTIALS_DIRECTORY/mail.env" \
+  ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port"

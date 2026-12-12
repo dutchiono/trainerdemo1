@@ -1,0 +1,49 @@
+#!/bin/bash
+# Explicit operator action after the same instance passed signed-out trial.
+set -euo pipefail
+case "${1:-}" in
+  staging) account=site-trainer-stage; app=jontrainer-staging; proc=jontrainer-staging; port=3016; host=delocotraining-staging.miono.live ;;
+  production) account=site-trainer; app=jontrainer; proc=jontrainer-crm; port=3015; host=delocotraining.miono.live ;;
+  *) echo 'Usage: trainer-cutover staging|production EXPECTED_SHA' >&2; exit 2 ;;
+esac
+[[ $EUID = 0 && ${2:-} =~ ^[0-9a-f]{40}$ ]]
+[[ -f "/etc/trainer-isolated/ci-frozen/$app" ]] || { echo 'CI guard must be verified active first' >&2; exit 1; }
+exec 9</srv/miono/locks/trainer-build.lock
+flock -w 120 9
+old="$(readlink -e "/srv/miono/apps/$app/current")"
+new="$(readlink -e "/srv/trainer-isolated/$account/current")"
+[[ ${old##*/} == ${new##*/} && $new == /srv/trainer-isolated/"$account"/releases/*-"$2" ]]
+trial="trainer-trial@$account.service"
+unit="trainer-portal@$account.service"
+systemctl is-active --quiet "$trial"
+systemctl is-active --quiet "$unit" && { echo 'Systemd target already active' >&2; exit 1; }
+pm2() { runuser -u miono -- env HOME=/home/miono PM2_HOME=/home/miono/.pm2 /usr/local/bin/pm2 "$@"; }
+probe() {
+  local code
+  for _ in {1..15}; do
+    code="$(curl -sS --max-time 3 --noproxy '*' -H "Host: $host" -H 'X-Forwarded-Proto: https' -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/login" || true)"
+    [[ $code == 200 ]] && break
+    sleep 1
+  done
+  [[ $code == 200 ]] || return 1
+  code="$(curl -sS --max-time 8 --noproxy '*' -o /dev/null -w '%{http_code}' "https://$host/" || true)"
+  [[ $code == 200 ]] || return 1
+  code="$(curl -sS --max-time 8 --noproxy '*' -o /dev/null -w '%{http_code}' "https://$host/login" || true)"
+  [[ $code == 200 ]]
+}
+rollback() {
+  local failure=${1:-1}
+  trap - ERR INT TERM
+  systemctl stop "$unit" || true
+  if ! pm2 restart "$proc"; then echo 'Rollback restart failed: escalate to the on-call operator' >&2; fi
+  exit "$failure"
+}
+systemctl stop "$trial"
+trap 'rollback $?' ERR
+trap 'rollback 130' INT
+trap 'rollback 143' TERM
+pm2 stop "$proc"
+systemctl start "$unit"
+probe
+trap - ERR INT TERM
+printf '%s moved to %s. Boot persistence and old PM2 removal still require acceptance.\n' "$proc" "$unit"

@@ -1,0 +1,36 @@
+[Unit]
+Description=Trainer CRM (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+WorkingDirectory=/srv/trainer-isolated/%i/current
+LoadCredential=app.env:/etc/trainer-isolated/%i/app.env
+LoadCredential=mail.env:/etc/trainer-isolated/%i/mail.env
+ExecStart=/usr/local/libexec/trainer-run %i live
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+StateDirectory=trainer-isolated-%i
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectProc=invisible
+InaccessiblePaths=-/srv/miono/apps
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=30s
+
+[Install]
+WantedBy=multi-user.target
