@@ -325,6 +325,7 @@ model Client {
   coachAlerts         CoachAlert[]
   nutritionPlan       NutritionPlan?
   nutritionHistory    NutritionPlanHistory[]
+  dailyCoachingLogs   DailyCoachingLog[]
 
   @@index([organizationId, status])
   @@index([organizationId, assignedTrainerId])
@@ -1127,4 +1128,28 @@ model LaunchChecklistItem {
 
   @@unique([organizationId, key])
   @@index([organizationId, checked])
+}
+
+ // Append-only athlete entries: corrections create new revisions, never erase history.
+enum DailyCoachingStatus {
+  PENDING
+  COMPLETED
+  SKIPPED
+}
+
+model DailyCoachingLog {
+  id           BigInt              @id @default(autoincrement())
+  clientId     String
+  client       Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  dayKey       String
+  itemKey      String
+  assignmentId String?
+  kind         RoutineItemType
+  title        String
+  target       String?
+  actual       String?
+  status       DailyCoachingStatus
+  createdAt    DateTime            @default(now())
+
+  @@index([clientId, dayKey, itemKey, id])
 }

@@ -78,6 +78,12 @@ export default async function ClientPage({
     },
   });
   if (!client) notFound();
+  const recentLogs = await prisma.dailyCoachingLog.findMany({
+    where: { clientId: client.id },
+    orderBy: { id: "desc" },
+    take: 300,
+  });
+  const latestLogs = Array.from(new Map(recentLogs.slice().reverse().map((row) => [row.dayKey + ":" + row.itemKey, row])).values()).sort((a, b) => b.dayKey.localeCompare(a.dayKey) || a.title.localeCompare(b.title));
   const fullName = `${client.firstName} ${client.lastName}`;
   const nutrition = client.nutritionPlan;
   const schedule = Array.isArray(nutrition?.schedule)
@@ -320,6 +326,18 @@ export default async function ClientPage({
           ) : (
             <p className="mt-2 text-sm text-[#6B665E]">No invoices.</p>
           )}
+        </section>
+        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5 xl:col-span-2">
+          <h2 className="text-xl font-black">Daily nutrition &amp; habit logs</h2>
+          <p className="mt-1 text-sm text-[#6B665E]">Latest saved entries from up to 300 recent revisions. Targets reflect what was assigned when the athlete logged.</p>
+          {latestLogs.length ? (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead><tr className="border-b border-[#D9D5CC]"><th className="py-2">Day</th><th>Item</th><th>Target</th><th>Actual</th><th>Status</th></tr></thead>
+                <tbody>{latestLogs.map((row) => <tr key={String(row.id)} className="border-b border-[#E7E4DC]"><td className="py-2">{row.dayKey}</td><td>{row.title}</td><td>{row.target ?? "—"}</td><td>{row.actual ?? "—"}</td><td>{row.status === "PENDING" ? "In progress" : row.status === "COMPLETED" ? "Done" : "Skipped"}</td></tr>)}</tbody>
+              </table>
+            </div>
+          ) : <p className="mt-3 text-sm text-[#6B665E]">No daily entries saved yet.</p>}
         </section>
         <div id="nutrition" className="xl:col-span-2">
           <NutritionPlanEditor

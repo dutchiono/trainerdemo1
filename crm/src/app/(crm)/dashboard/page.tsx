@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientTodayView } from "@/components/client/ClientTodayView";
+import { dailyCoachingPlan, latestDailyEntries } from "@/lib/daily-coaching";
 import { AlertInbox } from "@/components/AlertInbox";
 import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData, zonedDateKey } from "@/lib/client-experience";
@@ -119,19 +120,13 @@ export default async function DashboardPage() {
           }),
         }
       : null;
-    const nutritionTargets = { caloriesTarget: client.nutritionPlan?.caloriesTarget ?? null, proteinGrams: client.nutritionPlan?.proteinGrams ?? null, carbsGrams: client.nutritionPlan?.carbsGrams ?? null, fatGrams: client.nutritionPlan?.fatGrams ?? null, waterOunces: client.nutritionPlan?.waterOunces ?? null, ...programData?.nutritionTargets };
-
-    const linkedDay = todaySlot?.moveMode === "WHOLE_DAY"
-      ? todaySlot.sourceDayNumber || todaySlot.dayNumber
-      : todaySlot?.dayNumber;
-    const todayRoutineItems = programData && linkedDay != null
-      ? programData.routines
-          .filter((routine) => routine.dayOffset === (programData.currentWeek - 1) * 7 + linkedDay - 1)
-          .flatMap((routine) => routine.items)
-      : [];
-    const nutritionSchedule = Array.isArray(client.nutritionPlan?.schedule)
-      ? client.nutritionPlan.schedule.filter((item): item is string => typeof item === "string")
-      : [];
+    const dailyPlan = dailyCoachingPlan(programData, client.nutritionPlan);
+    const dailyRows = await prisma.dailyCoachingLog.findMany({
+      where: { clientId: client.id, dayKey: todayKey },
+      orderBy: { id: "desc" },
+      select: { itemKey: true, status: true, actual: true },
+    });
+    const dailyEntries = Object.fromEntries(latestDailyEntries(dailyRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
 
     return (
       <ClientTodayView
@@ -145,19 +140,10 @@ export default async function DashboardPage() {
             hour12: false,
           }).format(new Date()),
         ) % 24}
-        routineItems={todayRoutineItems}
-        nutrition={
-          (Object.values(nutritionTargets).some((value) => value != null) || nutritionSchedule.length > 0)
-            ? {
-                calories: nutritionTargets.caloriesTarget,
-                protein: nutritionTargets.proteinGrams,
-                carbs: nutritionTargets.carbsGrams,
-                fat: nutritionTargets.fatGrams,
-                water: nutritionTargets.waterOunces,
-                schedule: nutritionSchedule,
-              }
-            : null
-        }
+        dailyPlan={dailyPlan}
+        dailyEntries={dailyEntries}
+        dayKey={todayKey}
+        canLogDaily={session.user.role === "CLIENT"}
         currentWeek={programData?.currentWeek || 1}
         durationWeeks={programData?.durationWeeks || 1}
         phaseName={programData?.phaseName || null}
