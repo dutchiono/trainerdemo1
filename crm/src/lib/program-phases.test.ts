@@ -30,3 +30,39 @@ test("returns only the selected week override", () => {
   assert.deepEqual(resolveWeekOverride<{ movement: string; sets: string }>(raw, 3), { movement: "Front Squat", sets: "4" });
   assert.deepEqual(resolveWeekOverride(raw, 4), {});
 });
+
+ 
+// Daily coaching shares the same program-week and move semantics.
+import { dailyCoachingPlan, latestDailyEntries, validDailyActual, routineItemsForDay } from "./daily-coaching";
+const dailyRoutine = { id: "habit-1", type: "HABIT", title: "Walk", target: "20 min", instructions: null };
+test("daily coaching follows whole-day moves but not workout-only moves", () => {
+  const plan = { assignmentId: "a", currentWeek: 2, nutritionTargets: {}, currentWeekSlots: [{ isToday: true, dayNumber: 2, sourceDayNumber: 1, moveMode: "WHOLE_DAY" }], routines: [{ dayOffset: 7, items: [dailyRoutine] }] };
+  assert.equal(dailyCoachingPlan(plan, null).items[0].key, "routine:a:habit-1");
+  plan.currentWeekSlots[0].moveMode = "WORKOUT_ONLY";
+  assert.equal(dailyCoachingPlan(plan, null).items.length, 0);
+});
+test("partial nutrition targets work without an active workout program", () => {
+  const result = dailyCoachingPlan(null, { waterOunces: 80 });
+  assert.equal(result.items[0].target, "80 oz");
+  assert.equal(validDailyActual(result.items[0], "COMPLETED", ""), false);
+  assert.equal(validDailyActual(result.items[0], "COMPLETED", "60.5"), true);
+  assert.equal(validDailyActual(result.items[0], "COMPLETED", "-1"), false);
+  assert.equal(validDailyActual(result.items[0], "SKIPPED", "1"), false);
+  assert.equal(validDailyActual(result.items[0], "SKIPPED", ""), true);
+});
+test("latest revisions win without deleting history", () => {
+  assert.deepEqual(latestDailyEntries([{ itemKey: "a", actual: "2" }, { itemKey: "a", actual: "1" }, { itemKey: "b", actual: "3" }]).map((row) => row.actual), ["2", "3"]);
+});
+
+test("whole-day moves do not duplicate source routines or erase rest-day habits", () => {
+  const slots = [{ dayNumber: 1, sourceDayNumber: null, moveMode: "WHOLE_DAY" }, { dayNumber: 2, sourceDayNumber: 1, moveMode: "WHOLE_DAY" }];
+  const routines = [{ dayOffset: 0, items: ["moved"] }, { dayOffset: 1, items: ["rest-day"] }];
+  assert.deepEqual(routineItemsForDay(1, 1, slots, routines), []);
+  assert.deepEqual(routineItemsForDay(1, 2, slots, routines), ["moved", "rest-day"]);
+  slots[1].moveMode = "WORKOUT_ONLY";
+  assert.deepEqual(routineItemsForDay(1, 1, slots, routines), ["moved"]);
+  assert.deepEqual(routineItemsForDay(1, 2, slots, routines), ["rest-day"]);
+});
+test("history keeps separate dates for recurring targets", () => {
+  assert.equal(latestDailyEntries([{ dayKey: "2026-12-11", itemKey: "water" }, { dayKey: "2026-12-10", itemKey: "water" }]).length, 2);
+});

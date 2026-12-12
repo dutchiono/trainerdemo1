@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
+import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
+import type { DailyItem, DailyEntry, DailyHistoryEntry } from "@/lib/daily-coaching";
 import { feedback } from "@/lib/tactile";
 import type { WeekDaySlot } from "@/lib/client-experience";
 
@@ -18,15 +20,6 @@ type TodayTask = {
 
 type UpcomingEventItem = { id: string; title: string; timeLabel: string; type: string };
 type GoalItem = { id: string; title: string; horizon: string; measurement: string | null };
-export type TodayNutrition = {
-  calories: number | null;
-  protein: number | null;
-  carbs: number | null;
-  fat: number | null;
-  water: number | null;
-  schedule: string[];
-};
-
 function greeting(hour: number) {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
@@ -50,7 +43,11 @@ export function ClientTodayView({
   goals,
   completedThisWeek,
   scheduledThisWeek,
-  nutrition,
+  dailyPlan,
+  dailyEntries,
+  dailyHistory,
+  dayKey,
+  canLogDaily,
 }: {
   firstName: string;
   coachName: string | null;
@@ -68,7 +65,11 @@ export function ClientTodayView({
   goals: GoalItem[];
   completedThisWeek: number;
   scheduledThisWeek: number;
-  nutrition: TodayNutrition | null;
+  dailyPlan: { items: DailyItem[]; schedule: string[] };
+  dailyEntries: Record<string, DailyEntry>;
+  dailyHistory: DailyHistoryEntry[];
+  dayKey: string;
+  canLogDaily: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const pending = tasks.filter((t) => !t.done);
@@ -172,40 +173,7 @@ export function ClientTodayView({
         </section>
       )}
 
-      {/* Fuel */}
-      {nutrition?.calories && (
-        <section className="rise-in" style={{ animationDelay: "180ms" }}>
-          <div className="rounded-3xl bg-[var(--c-surface)] p-5">
-            <div className="flex items-baseline justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--c-muted)]">
-                Today&apos;s fuel
-              </span>
-              <span className="text-xs text-[var(--c-muted)]">Daily targets</span>
-            </div>
-            <div className="mt-3 flex items-end justify-between">
-              <div>
-                <span className="num text-4xl font-bold text-[var(--c-ink)]">{nutrition.calories}</span>
-                <span className="ml-1 text-sm text-[var(--c-muted)]">kcal</span>
-              </div>
-              <div className="flex gap-4 text-right">
-                {[
-                  ["P", nutrition.protein],
-                  ["C", nutrition.carbs],
-                  ["F", nutrition.fat],
-                ].map(([label, value]) => (
-                  <div key={String(label)}>
-                    <div className="num text-lg font-semibold text-[var(--c-ink)]">{value ?? "—"}</div>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--c-muted)]">
-                      {label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {nutrition.schedule.length > 0 && <div className="mt-4 border-t border-[var(--c-border)] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--c-muted)]">Today&apos;s schedule</p><ul className="mt-2 space-y-1">{nutrition.schedule.map((item, index) => <li key={`${item}-${index}`} className="text-sm text-[var(--c-ink)]">{item}</li>)}</ul></div>}
-          </div>
-        </section>
-      )}
+      <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} />
 
       {/* Needs attention (only when something is pending) */}
       {(firstMissed?.template || pending.length > 0 || latestCoachReply) && (
