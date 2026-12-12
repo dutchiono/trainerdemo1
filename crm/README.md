@@ -2,7 +2,7 @@
 
 Trainer Jon's coaching platform: client management, workout programming and tracking, interactive onboarding and weekly check-ins, scheduling, billing, Stripe checkout plumbing, and trainer/client workspaces.
 
-Live demo: [jontrainer.miono.live](https://jontrainer.miono.live)
+Live demo: [delocotraining.miono.live](https://delocotraining.miono.live)
 
 ## Local setup
 
