@@ -27,8 +27,19 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
         if (!result?.ok || result.error) throw new Error("Could not sign in with those athlete credentials.");
         router.replace("/dashboard"); router.refresh(); return;
       }
-      const requesting = mode === "register" || mode === "forgot";
-      const purpose = mode === "register" || mode === "verify" ? "SIGNUP" : "RESET";
+      if (mode === "register") {
+        const response = await fetch("/api/client-access/register", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password") }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not create your account.");
+        const result = await signIn("credentials", { email: form.get("email"), password: form.get("password"), portal: "client", redirect: false });
+        if (!result?.ok || result.error) { router.replace("/client/login"); return; }
+        router.replace("/onboarding"); router.refresh(); return;
+      }
+      const requesting = mode === "forgot";
+      const purpose = mode === "verify" ? "SIGNUP" : "RESET";
       const password = String(form.get("password") || "");
       if (!requesting && password !== form.get("confirm")) throw new Error("Passwords do not match.");
       const response = await fetch(requesting ? "/api/client-access/request" : "/api/client-access/complete", {
@@ -62,15 +73,15 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
             {(mode === "login" || mode === "register" || mode === "forgot") && <label className="block text-sm font-semibold">Email<input className={input} name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
-            {mode === "register" && <p className="text-sm text-[#626B64]">Use your coaching or payment email if you already have one. We verify your email before creating the account.</p>}
-            {mode === "verify" && <>
+            {mode === "register" && <p className="text-sm text-[#626B64]">Create your athlete account and start onboarding. No payment is required.</p>}
+            {(mode === "register" || mode === "verify") && <>
               <label className="block text-sm font-semibold">First name<input name="firstName" autoComplete="given-name" required maxLength={80} className={input} /></label>
               <label className="block text-sm font-semibold">Last name<input name="lastName" autoComplete="family-name" required maxLength={80} className={input} /></label>
             </>}
-            {(mode === "login" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
+            {(mode === "login" || mode === "register" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
             {(mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} className={input} /></label>}
             {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-            <button disabled={busy || ((mode === "verify" || mode === "reset") && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "register" || mode === "forgot" ? "Send secure email link" : mode === "verify" ? "Create account" : "Update password"}</button>
+            <button disabled={busy || ((mode === "verify" || mode === "reset") && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send secure email link" : mode === "register" || mode === "verify" ? "Create account" : "Update password"}</button>
             {(mode === "verify" || mode === "reset") && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
           </form>
         )}
