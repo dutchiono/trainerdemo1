@@ -1,0 +1,9 @@
+const pages = new Set(["/dashboard", "/coaching", "/workouts", "/roadmap", "/check-ins", "/onboarding", "/profile"]);
+const api = new Set(["/api/onboarding", "/api/check-ins", "/api/onboarding/billing/start", "/api/billing/portal", "/api/workouts/log", "/api/coaching-days/move", "/api/daily-coaching", "/api/alerts", "/api/clients"]);
+export function clientPortalAllowed(path: string, method: string) {
+  if (path === "/" || path === "/client" || path.startsWith("/client/") || path === "/login" || path === "/admin") return true;
+  if (path.startsWith("/api/auth/") || path.startsWith("/api/client-access/") || path.startsWith("/api/pay/") || path.startsWith("/pay/")) return true;
+  if (path === "/api/clients" || path === "/api/alerts") return method === (path === "/api/clients" ? "GET" : "POST");
+  if (path.startsWith("/api/")) return api.has(path);
+  return pages.has(path) || /^\/workouts\/[^/]+$/.test(path) && path !== "/workouts/programs";
+}
