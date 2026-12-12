@@ -35,6 +35,10 @@ jobs:
 
   deploy:
     needs: validate
+    # Staging and production share one physical build host.
+    concurrency:
+      group: trainer-shared-server-deploy
+      cancel-in-progress: false
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'production' || 'staging' }}
@@ -56,9 +60,16 @@ jobs:
           SSH_HOST: ${{ secrets.MIONO_HOST }}
           SSH_USER: ${{ secrets.MIONO_USER }}
         run: scp /tmp/trainer-${GITHUB_SHA}.tar.gz "$SSH_USER@$SSH_HOST:/tmp/trainer-${GITHUB_SHA}.tar.gz"
+      - name: Report server resources (no secrets)
+        env:
+          SSH_HOST: ${{ secrets.MIONO_HOST }}
+          SSH_USER: ${{ secrets.MIONO_USER }}
+        run: |
+          ssh "$SSH_USER@$SSH_HOST" 'node --version; npm --version; free -h; df -h /srv/miono /tmp; uptime; swapon --show'
       - name: Deploy exact commit
         env:
           SSH_HOST: ${{ secrets.MIONO_HOST }}
           SSH_USER: ${{ secrets.MIONO_USER }}
           TARGET: ${{ github.event_name == 'push' && 'production' || 'staging' }}
-        run: ssh "$SSH_USER@$SSH_HOST" "GITHUB_SHA=$GITHUB_SHA /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"
+        run: |
+          ssh "$SSH_USER@$SSH_HOST" "flock -w 900 /tmp/jontrainer-deploy.lock env GITHUB_SHA=$GITHUB_SHA npm_config_jobs=2 npm_config_maxsockets=4 /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"
