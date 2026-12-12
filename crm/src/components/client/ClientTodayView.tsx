@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
-import type { DailyItem, DailyEntry } from "@/lib/daily-coaching";
+import type { DailyItem, DailyEntry, DailyHistoryEntry } from "@/lib/daily-coaching";
 import { feedback } from "@/lib/tactile";
 import type { WeekDaySlot } from "@/lib/client-experience";
 
@@ -45,6 +45,7 @@ export function ClientTodayView({
   scheduledThisWeek,
   dailyPlan,
   dailyEntries,
+  dailyHistory,
   dayKey,
   canLogDaily,
 }: {
@@ -66,6 +67,7 @@ export function ClientTodayView({
   scheduledThisWeek: number;
   dailyPlan: { items: DailyItem[]; schedule: string[] };
   dailyEntries: Record<string, DailyEntry>;
+  dailyHistory: DailyHistoryEntry[];
   dayKey: string;
   canLogDaily: boolean;
 }) {
@@ -171,7 +173,7 @@ export function ClientTodayView({
         </section>
       )}
 
-      <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} canLog={canLogDaily} />
+      <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} />
 
       {/* Needs attention (only when something is pending) */}
       {(firstMissed?.template || pending.length > 0 || latestCoachReply) && (

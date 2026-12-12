@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { feedback } from "@/lib/tactile";
-import type { DailyItem, DailyEntry, DailyStatus } from "@/lib/daily-coaching";
+import type { DailyItem, DailyEntry, DailyStatus, DailyHistoryEntry } from "@/lib/daily-coaching";
 
 function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; entry?: DailyEntry; dayKey: string; canLog: boolean; onSaved: (entry: DailyEntry) => void }) {
   const [actual, setActual] = useState(entry?.actual ?? "");
@@ -67,10 +67,11 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
   );
 }
 
-export function DailyCoachingSection({ plan, initialEntries, dayKey, canLog }: { plan: { items: DailyItem[]; schedule: string[] }; initialEntries: Record<string, DailyEntry>; dayKey: string; canLog: boolean }) {
+export function DailyCoachingSection({ plan, initialEntries, history, dayKey, canLog }: { plan: { items: DailyItem[]; schedule: string[] }; initialEntries: Record<string, DailyEntry>; history: DailyHistoryEntry[]; dayKey: string; canLog: boolean }) {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState(initialEntries);
   const [visited, setVisited] = useState(false);
+  const historyDays = [...new Set(history.map((row) => row.dayKey))];
   const completed = plan.items.filter((item) => entries[item.key]?.status === "COMPLETED").length;
   const skipped = plan.items.filter((item) => entries[item.key]?.status === "SKIPPED").length;
   const started = plan.items.some((item) => entries[item.key] != null);
@@ -87,6 +88,25 @@ export function DailyCoachingSection({ plan, initialEntries, dayKey, canLog }: {
           <span className="text-lg font-semibold tracking-tight">{open ? "Hide today's plan" : finished || !canLog || !plan.items.length ? "View today's plan" : started ? "Resume today's plan" : "Start today's plan"}</span>
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[var(--c-bg)]/15">{open ? "−" : "+"}</span>
         </button>
+      )}
+      {historyDays.length > 0 && (
+        <details className="mt-3 rounded-2xl bg-[var(--c-surface)] p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--c-ink)]">Recent daily history</summary>
+          <p className="mt-2 text-xs text-[var(--c-muted)]">Saved entries from up to 300 recent revisions. Unlogged items are not counted.</p>
+          {historyDays.map((day) => (
+            <details key={day} className="mt-3 border-t border-[var(--c-border)] pt-3">
+              <summary className="cursor-pointer text-sm font-semibold text-[var(--c-ink)]">{day} · {history.filter((row) => row.dayKey === day && row.status === "COMPLETED").length} done</summary>
+              <ul className="mt-2 divide-y divide-[var(--c-border)]">
+                {history.filter((row) => row.dayKey === day).map((row) => (
+                  <li key={row.itemKey} className="py-2 text-sm text-[var(--c-ink)]">
+                    <strong>{row.title}</strong>
+                    <span className="block text-xs text-[var(--c-muted)]">{row.target ? "Target: " + row.target + " · " : ""}{row.actual != null ? "Actual: " + row.actual + " · " : ""}{row.status === "COMPLETED" ? "Done" : row.status === "SKIPPED" ? "Skipped" : "In progress"}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </details>
       )}
       {visited && (
         <div id="daily-coaching-details" hidden={!open} className="mt-3 space-y-3">

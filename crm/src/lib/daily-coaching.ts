@@ -9,9 +9,22 @@ export type DailyItem = {
   assignmentId: string | null;
 };
 export type DailyEntry = { status: DailyStatus; actual: string | null };
+export type DailyHistoryEntry = DailyEntry & { dayKey: string; itemKey: string; title: string; target: string | null; kind: string };
 type Targets = { caloriesTarget?: number | null; proteinGrams?: number | null; carbsGrams?: number | null; fatGrams?: number | null; waterOunces?: number | null };
 type RoutineItem = { id: string; type: string; title: string; target: string | null; instructions: string | null };
-type Plan = { assignmentId: string; currentWeek: number; nutritionTargets: Targets; currentWeekSlots: { isToday: boolean; dayNumber: number; sourceDayNumber: number | null; moveMode: string }[]; routines: { dayOffset: number; items: RoutineItem[] }[] };
+type RoutineSlot = { dayNumber: number; sourceDayNumber: number | null; moveMode: string };
+type Plan = { assignmentId: string; currentWeek: number; nutritionTargets: Targets; currentWeekSlots: (RoutineSlot & { isToday: boolean })[]; routines: { dayOffset: number; items: RoutineItem[] }[] };
+
+// Move each source day's routines exactly once. A rest day's own routines remain
+// on that date when a workout day moves there; workout-only moves leave all routines alone.
+export function routineItemsForDay<T>(week: number, day: number, slots: RoutineSlot[], routines: { dayOffset: number; items: T[] }[]): T[] {
+  return routines.filter((routine) => {
+    const source = routine.dayOffset - (week - 1) * 7 + 1;
+    if (source < 1 || source > 7) return false;
+    const moved = slots.find((slot) => slot.sourceDayNumber === source && slot.moveMode === "WHOLE_DAY");
+    return (moved?.dayNumber ?? source) === day;
+  }).flatMap((routine) => routine.items);
+}
 
 export function dailyCoachingPlan(plan: Plan | null, nutrition: (Targets & { schedule?: unknown }) | null) {
   const targets = { ...nutrition, ...plan?.nutritionTargets };
@@ -27,13 +40,9 @@ export function dailyCoachingPlan(plan: Plan | null, nutrition: (Targets & { sch
   }
   const slot = plan?.currentWeekSlots.find((day) => day.isToday);
   if (plan && slot) {
-    const linkedDay = slot.moveMode === "WHOLE_DAY" ? slot.sourceDayNumber ?? slot.dayNumber : slot.dayNumber;
-    const offset = (plan.currentWeek - 1) * 7 + linkedDay - 1;
-    for (const routine of plan.routines.filter((item) => item.dayOffset === offset)) {
-      for (const item of routine.items) {
-        if (item.type !== "NUTRITION" && item.type !== "HABIT") continue;
-        items.push({ key: "routine:" + plan.assignmentId + ":" + item.id, kind: item.type, title: item.title, target: item.target, instructions: item.instructions, unit: null, assignmentId: plan.assignmentId });
-      }
+    for (const item of routineItemsForDay(plan.currentWeek, slot.dayNumber, plan.currentWeekSlots, plan.routines)) {
+      if (item.type !== "NUTRITION" && item.type !== "HABIT") continue;
+      items.push({ key: "routine:" + plan.assignmentId + ":" + item.id, kind: item.type, title: item.title, target: item.target, instructions: item.instructions, unit: null, assignmentId: plan.assignmentId });
     }
   }
   return { items, schedule };
@@ -46,11 +55,12 @@ export function validDailyActual(item: DailyItem, status: DailyStatus, actual: s
 }
 
 // The caller orders rows by descending revision ID. First row is authoritative.
-export function latestDailyEntries<T extends { itemKey: string }>(rows: T[]): T[] {
+export function latestDailyEntries<T extends { itemKey: string; dayKey?: string }>(rows: T[]): T[] {
   const seen = new Set<string>();
   return rows.filter((row) => {
-    if (seen.has(row.itemKey)) return false;
-    seen.add(row.itemKey);
+    const key = (row.dayKey ?? "") + ":" + row.itemKey;
+    if (seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
 }

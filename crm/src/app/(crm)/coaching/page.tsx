@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData } from "@/lib/client-experience";
+import { routineItemsForDay } from "@/lib/daily-coaching";
 import { WeekStrip } from "@/components/client/WeekStrip";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { ClientCoachingCalendar } from "@/components/client/ClientCoachingCalendar";
@@ -77,14 +78,7 @@ export default async function CoachingPage({
     type: "NUTRITION" | "HABIT",
   ) => {
     if (!programData) return [];
-    const linkedDay =
-      slot.moveMode === "WHOLE_DAY"
-        ? slot.sourceDayNumber || slot.dayNumber
-        : slot.dayNumber;
-    const offset = (programData.currentWeek - 1) * 7 + linkedDay - 1;
-    return programData.routines
-      .filter((routine) => routine.dayOffset === offset)
-      .flatMap((routine) => routine.items)
+    return routineItemsForDay(programData.currentWeek, slot.dayNumber, currentWeekSlots, programData.routines)
       .filter((item) => item.type === type);
   };
 
