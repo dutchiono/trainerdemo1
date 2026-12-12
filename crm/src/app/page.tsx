@@ -31,8 +31,8 @@ export default function Home() {
                   <h2 className="font-bold">{page.name}</h2>
                   <p className="mt-1 text-xs leading-relaxed text-[#626B64] sm:text-sm">{page.description}</p>
                 </div>
-                <Link href={"https://jontrainer.miono.live" + page.path} aria-label={"Open live " + page.name} className="rounded-lg bg-[#185B47] px-3 py-2 text-sm font-semibold text-white hover:bg-[#123B30]">Open</Link>
-                <Link href={"https://jontrainer-staging.miono.live" + page.path} aria-label={"Open staging " + page.name} className="rounded-lg border border-[#185B47] px-3 py-2 text-sm font-semibold text-[#185B47] hover:bg-[#E8EDE3]">Open</Link>
+                <Link href={"https://delocotraining.miono.live" + page.path} aria-label={"Open live " + page.name} className="rounded-lg bg-[#185B47] px-3 py-2 text-sm font-semibold text-white hover:bg-[#123B30]">Open</Link>
+                <Link href={"https://delocotraining-staging.miono.live" + page.path} aria-label={"Open staging " + page.name} className="rounded-lg border border-[#185B47] px-3 py-2 text-sm font-semibold text-[#185B47] hover:bg-[#E8EDE3]">Open</Link>
               </li>
             ))}
           </ul>
@@ -41,7 +41,7 @@ export default function Home() {
         <section className="mt-8 rounded-2xl bg-[#123B30] p-5 text-[#F3F6EE]">
           <h2 className="font-bold">Share with athletes</h2>
           <p className="mt-2 text-sm text-[#F3F6EE]/80">Send athletes directly to their own entrance:</p>
-          <Link href="https://jontrainer.miono.live/client" className="mt-3 block break-all font-semibold text-[#C9F36A] underline">https://jontrainer.miono.live/client</Link>
+          <Link href="https://delocotraining.miono.live/client" className="mt-3 block break-all font-semibold text-[#C9F36A] underline">https://delocotraining.miono.live/client</Link>
         </section>
       </div>
     </main>

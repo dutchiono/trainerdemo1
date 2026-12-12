@@ -56,9 +56,18 @@ jobs:
           SSH_HOST: ${{ secrets.MIONO_HOST }}
           SSH_USER: ${{ secrets.MIONO_USER }}
         run: scp /tmp/trainer-${GITHUB_SHA}.tar.gz "$SSH_USER@$SSH_HOST:/tmp/trainer-${GITHUB_SHA}.tar.gz"
+      - name: Report server resources (no secrets)
+        env:
+          SSH_HOST: ${{ secrets.MIONO_HOST }}
+          SSH_USER: ${{ secrets.MIONO_USER }}
+        run: |
+          ssh "$SSH_USER@$SSH_HOST" 'node --version; npm --version; free -h; df -h /srv/miono /tmp; uptime; swapon --show'
+      # Serialize on the host, not in a shared Actions concurrency group:
+      # GitHub can replace a pending production job with a staging job.
       - name: Deploy exact commit
         env:
           SSH_HOST: ${{ secrets.MIONO_HOST }}
           SSH_USER: ${{ secrets.MIONO_USER }}
           TARGET: ${{ github.event_name == 'push' && 'production' || 'staging' }}
-        run: ssh "$SSH_USER@$SSH_HOST" "GITHUB_SHA=$GITHUB_SHA /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"
+        run: |
+          ssh "$SSH_USER@$SSH_HOST" "flock -w 900 /tmp/jontrainer-deploy.lock env GITHUB_SHA=$GITHUB_SHA npm_config_jobs=2 npm_config_maxsockets=4 /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"
