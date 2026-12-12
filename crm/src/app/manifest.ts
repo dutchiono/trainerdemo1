@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "JMDeLoCoaching",
     short_name: "JMDeLo",
     description: "Training, check-ins, nutrition and billing for JMDeLoCoaching.",
-    start_url: "/dashboard",
+    start_url: "/client",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

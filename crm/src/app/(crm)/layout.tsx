@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 
 export default async function CrmLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect("/client/login");
   const isClient = session.user.role === "CLIENT";
   const view = await getViewMode(session.user.role);
   const [athlete, alertCount] = await Promise.all([

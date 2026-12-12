@@ -189,6 +189,7 @@ model User {
   organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   email            String              @unique
   passwordHash     String
+  authVersion      Int                 @default(0)
   name             String
   phone            String?
   role             UserRole            @default(TRAINER)
@@ -1152,4 +1153,19 @@ model DailyCoachingLog {
   createdAt    DateTime            @default(now())
 
   @@index([clientId, dayKey, itemKey, id])
+}
+
+enum ClientAccessPurpose {
+  SIGNUP
+  RESET
+}
+model ClientAccessToken {
+  id          String              @id @default(cuid())
+  email       String
+  purpose     ClientAccessPurpose
+  tokenHash   String              @unique
+  expiresAt   DateTime
+  requestedAt DateTime            @default(now())
+  @@unique([email, purpose])
+  @@index([requestedAt])
 }
