@@ -1,5 +1,6 @@
 "use client";
 
+import { LegalLinks } from "@/components/LegalLinks";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { signIn } from "next-auth/react";
@@ -72,6 +73,7 @@ export function TrainerLoginForm({ demoEmail, demoPassword }: { demoEmail: strin
           {loading ? "Signing in…" : "Open workspace"}
         </button>
         <div className="mt-5 text-sm"><Link href="/">Back to landing page</Link></div>
+        <LegalLinks className="mt-4 border-t border-[#BDB2A1]/25 pt-4 text-sm" />
       </form>
     </main>
   );
