@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "@/components/LegalLinks";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
@@ -91,6 +92,7 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
           {mode !== "forgot" && <Link href="/client/forgot">Forgot password?</Link>}
           <Link href="/client">Athlete home</Link>
         </div>
+        <LegalLinks className="mt-6 border-t border-[#C9D0C5] pt-4 text-sm text-[#185B47]" />
       </section>
     </main>
   );

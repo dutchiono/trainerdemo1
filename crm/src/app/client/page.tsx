@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/LegalLinks";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -22,6 +23,7 @@ export default async function AthleteLanding() {
           </div>
         </section>
         <p className="text-xs text-[#F3F6EE]/60">Your account is personal. Use the same email you use with your coach.</p>
+        <LegalLinks className="mt-4 text-xs text-[#F3F6EE]" />
       </div>
     </main>
   );
