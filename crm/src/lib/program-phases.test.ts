@@ -66,3 +66,24 @@ test("whole-day moves do not duplicate source routines or erase rest-day habits"
 test("history keeps separate dates for recurring targets", () => {
   assert.equal(latestDailyEntries([{ dayKey: "2026-12-11", itemKey: "water" }, { dayKey: "2026-12-10", itemKey: "water" }]).length, 2);
 });
+
+import { accessToken, tokenHash, validPassword, accessLink } from "./client-access";
+import { clientPortalAllowed } from "./client-portal-policy";
+test("athlete entry tokens are random, hashed, URL safe and purpose specific", () => {
+  const token = accessToken();
+  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(token, accessToken());
+  assert.match(tokenHash(token), /^[a-f0-9]{64}$/);
+  assert.equal(new URL(accessLink("https://example.com", "SIGNUP", token)).pathname, "/client/verify");
+  assert.equal(new URL(accessLink("https://example.com", "RESET", token)).searchParams.get("token"), token);
+  assert.equal(validPassword("long-enough-password"), true);
+  assert.equal(validPassword("short"), false);
+  assert.equal(validPassword("é".repeat(40)), false);
+});
+test("client role is denied trainer routes and APIs while keeping real coaching flows", () => {
+  for (const path of ["/team", "/clients", "/workouts/programs", "/workouts/programs/x", "/api/programs", "/api/clients/x", "/api/view-mode/trainer", "/api/insights/sql"]) assert.equal(clientPortalAllowed(path, "GET"), false, path);
+  for (const path of ["/dashboard", "/workouts/x", "/onboarding", "/client/login", "/api/auth/session", "/api/check-ins", "/api/daily-coaching", "/api/pay/x/checkout"]) assert.equal(clientPortalAllowed(path, "GET"), true, path);
+  assert.equal(clientPortalAllowed("/api/clients", "POST"), false);
+  assert.equal(clientPortalAllowed("/api/clients", "GET"), false);
+  assert.equal(clientPortalAllowed("/api/alerts", "GET"), false);
+});

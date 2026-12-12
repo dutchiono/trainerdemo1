@@ -1,0 +1,86 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { BrandWordmark } from "@/components/BrandLogo";
+
+type Mode = "login" | "register" | "forgot" | "verify" | "reset";
+const input = "mt-1 w-full rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-[#17231F]";
+const primary = "w-full rounded-full bg-[#185B47] px-5 py-3 font-bold text-white disabled:opacity-50";
+const headings: Record<Mode,string> = { login: "Welcome back", register: "Create your account", forgot: "Reset your password", verify: "Finish creating your account", reset: "Choose a new password" };
+
+export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  const [complete, setComplete] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true); setError("");
+    try {
+      if (mode === "login") {
+        const result = await signIn("credentials", { email: form.get("email"), password: form.get("password"), portal: "client", redirect: false });
+        if (!result?.ok || result.error) throw new Error("Could not sign in with those athlete credentials.");
+        router.replace("/dashboard"); router.refresh(); return;
+      }
+      const requesting = mode === "register" || mode === "forgot";
+      const purpose = mode === "register" || mode === "verify" ? "SIGNUP" : "RESET";
+      const password = String(form.get("password") || "");
+      if (!requesting && password !== form.get("confirm")) throw new Error("Passwords do not match.");
+      const response = await fetch(requesting ? "/api/client-access/request" : "/api/client-access/complete", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requesting ? { email: form.get("email"), purpose } : { token, purpose, password, firstName: form.get("firstName") || undefined, lastName: form.get("lastName") || undefined }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Something went wrong. Try again.");
+      if (requesting) setSent(true); else setComplete(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Something went wrong. Try again.");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#F3F6EE] px-5 py-10 text-[#17231F]">
+      <section className="w-full max-w-md">
+        <Link href="/client"><BrandWordmark variant="on-light" subtitle="Athlete app" /></Link>
+        <h1 className="mt-9 text-3xl font-black tracking-tight">{headings[mode]}</h1>
+        {sent ? (
+          <div className="mt-5 space-y-5 rounded-2xl border border-[#C9D0C5] bg-white p-5" role="status">
+            <strong>Check your email.</strong>
+            <p className="text-sm text-[#626B64]">If this address is eligible, we sent a secure link. Check spam if needed. The link expires in 30 minutes.</p>
+            <button type="button" onClick={() => setSent(false)} className="text-sm font-semibold underline">Try again or use a different email</button>
+          </div>
+        ) : complete ? (
+          <div className="mt-5 space-y-5" role="status">
+            <p>{mode === "verify" ? "Your athlete account is ready." : "Your password has been updated."}</p>
+            <Link href="/client/login" className="block rounded-full bg-[#185B47] px-5 py-3 text-center font-bold text-white">Sign in</Link>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            {(mode === "login" || mode === "register" || mode === "forgot") && <label className="block text-sm font-semibold">Email<input className={input} name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
+            {mode === "register" && <p className="text-sm text-[#626B64]">Use your coaching or payment email if you already have one. We verify your email before creating the account.</p>}
+            {mode === "verify" && <>
+              <label className="block text-sm font-semibold">First name<input name="firstName" autoComplete="given-name" required maxLength={80} className={input} /></label>
+              <label className="block text-sm font-semibold">Last name<input name="lastName" autoComplete="family-name" required maxLength={80} className={input} /></label>
+            </>}
+            {(mode === "login" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
+            {(mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} className={input} /></label>}
+            {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+            <button disabled={busy || ((mode === "verify" || mode === "reset") && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "register" || mode === "forgot" ? "Send secure email link" : mode === "verify" ? "Create account" : "Update password"}</button>
+            {(mode === "verify" || mode === "reset") && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
+          </form>
+        )}
+        <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#185B47]">
+          {mode !== "login" && <Link href="/client/login">Sign in</Link>}
+          {mode !== "register" && <Link href="/client/register">Create account</Link>}
+          {mode !== "forgot" && <Link href="/client/forgot">Forgot password?</Link>}
+          <Link href="/client">Athlete home</Link>
+        </div>
+      </section>
+    </main>
+  );
+}

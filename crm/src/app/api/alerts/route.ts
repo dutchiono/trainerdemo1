@@ -56,6 +56,6 @@ export async function POST(request: Request) {
   });
   if (!client) return NextResponse.json({ error: "Client not found" }, { status: 404 });
 
-  const result = await createCoachAlert({ organizationId, clientId: client.id, ...parsed.data });
+  const result = await createCoachAlert({ ...parsed.data, organizationId, clientId: client.id });
   return NextResponse.json({ ok: true, ...result }, { status: 201 });
 }

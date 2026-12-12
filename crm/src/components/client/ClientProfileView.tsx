@@ -412,7 +412,7 @@ export function ClientProfileView({
         {!isPreview && (
           <button
             type="button"
-            onClick={() => void signOut({ callbackUrl: "/login" })}
+            onClick={() => void signOut({ callbackUrl: "/client/login" })}
             className="w-full rounded-xl border border-[var(--c-miss-border)] bg-[var(--c-miss-bg)] py-3 text-sm font-bold text-[var(--c-miss-ink)] transition hover:opacity-90"
           >
             Sign out
