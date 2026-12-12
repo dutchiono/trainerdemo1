@@ -16,16 +16,16 @@ export function TrainerLoginForm({ demoEmail, demoPassword }: { demoEmail: strin
     setLoading(true);
     setError("");
     const form = new FormData(event.currentTarget);
-    const result = await signIn("credentials", {
-      email: form.get("email"),
-      password: form.get("password"),
-      portal: "trainer",
-      redirect: false,
-    });
-    setLoading(false);
-    if (result?.error) return setError("Email or password is incorrect.");
-    router.push("/dashboard");
-    router.refresh();
+    try {
+      const result = await signIn("credentials", {
+        email: form.get("email"), password: form.get("password"), portal: "trainer", redirect: false,
+      });
+      if (!result?.ok || result.error) throw new Error("Email or password is incorrect.");
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign in.");
+    } finally { setLoading(false); }
   }
 
   return (

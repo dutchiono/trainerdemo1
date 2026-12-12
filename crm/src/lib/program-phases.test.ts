@@ -84,5 +84,6 @@ test("client role is denied trainer routes and APIs while keeping real coaching 
   for (const path of ["/team", "/clients", "/workouts/programs", "/workouts/programs/x", "/api/programs", "/api/clients/x", "/api/view-mode/trainer", "/api/insights/sql"]) assert.equal(clientPortalAllowed(path, "GET"), false, path);
   for (const path of ["/dashboard", "/workouts/x", "/onboarding", "/client/login", "/api/auth/session", "/api/check-ins", "/api/daily-coaching", "/api/pay/x/checkout"]) assert.equal(clientPortalAllowed(path, "GET"), true, path);
   assert.equal(clientPortalAllowed("/api/clients", "POST"), false);
+  assert.equal(clientPortalAllowed("/api/clients", "GET"), false);
   assert.equal(clientPortalAllowed("/api/alerts", "GET"), false);
 });

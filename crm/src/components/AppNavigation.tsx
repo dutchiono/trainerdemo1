@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrandWordmark } from "@/components/BrandLogo";
@@ -227,6 +228,7 @@ export function AppNavigation({
             </summary>
             <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#C9F36A]/15 bg-[#123B30] p-4 shadow-2xl">
               <NavigationLinks sections={sections} alertCount={alertCount} />
+              <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-4 text-sm font-semibold text-[#F3F6EE] underline">Sign out</button>
             </div>
           </details>
         </div>
@@ -239,6 +241,7 @@ export function AppNavigation({
         <div className="border-t border-[#BDB2A1]/20 pt-4 text-sm">
           <strong className="block truncate text-[#EEF0EA]">{userName}</strong>
           <span className="text-[#BDB2A1]">{role.toLowerCase()}</span>
+          <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-3 block text-xs font-semibold text-[#F3F6EE] underline">Sign out</button>
         </div>
       </aside>
     </>
