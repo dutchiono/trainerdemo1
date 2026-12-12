@@ -48,6 +48,7 @@ export function ClientTodayView({
   dailyHistory,
   dayKey,
   canLogDaily,
+  showDailyPrivacyNotice,
 }: {
   firstName: string;
   coachName: string | null;
@@ -70,6 +71,7 @@ export function ClientTodayView({
   dailyHistory: DailyHistoryEntry[];
   dayKey: string;
   canLogDaily: boolean;
+  showDailyPrivacyNotice: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const pending = tasks.filter((t) => !t.done);
@@ -173,6 +175,7 @@ export function ClientTodayView({
         </section>
       )}
 
+      {showDailyPrivacyNotice && <p className="text-sm text-[var(--c-muted)]">Optional daily logging is off. <Link href="/profile#privacy" className="font-bold underline">Privacy settings</Link></p>}
       <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} />
 
       {/* Needs attention (only when something is pending) */}

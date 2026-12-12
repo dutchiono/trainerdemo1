@@ -1,5 +1,5 @@
 const pages = new Set(["/dashboard", "/coaching", "/workouts", "/roadmap", "/check-ins", "/onboarding", "/profile"]);
-const api = new Set(["/api/onboarding", "/api/check-ins", "/api/onboarding/billing/start", "/api/billing/portal", "/api/workouts/log", "/api/coaching-days/move", "/api/daily-coaching", "/api/alerts"]);
+const api = new Set(["/api/onboarding", "/api/check-ins", "/api/onboarding/billing/start", "/api/billing/portal", "/api/workouts/log", "/api/coaching-days/move", "/api/daily-coaching", "/api/privacy/preferences", "/api/alerts"]);
 export function clientPortalAllowed(path: string, method: string) {
   if (path === "/legal/terms" || path === "/legal/privacy") return method === "GET" || method === "HEAD";
   if (path === "/" || path === "/client" || path.startsWith("/client/") || path === "/login" || path === "/admin") return true;

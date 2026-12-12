@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData } from "@/lib/client-experience";
 import { getStripeStatus } from "@/lib/stripe";
+import { CoachingPrivacySettings } from "@/components/client/CoachingPrivacySettings";
 import { ClientProfileView } from "@/components/client/ClientProfileView";
 
 export default async function ProfilePage() {
@@ -67,6 +68,8 @@ export default async function ProfilePage() {
   const initials = `${client.firstName[0] || ""}${client.lastName[0] || ""}`.toUpperCase() || "AT";
 
   return (
+    <div className="space-y-5">
+    {session.user.role === "CLIENT" && <CoachingPrivacySettings initialEnabled={Boolean(client.optionalCoachingDataOptInAt)} />}
     <ClientProfileView
       fullName={fullName}
       initials={initials}
@@ -110,5 +113,6 @@ export default async function ProfilePage() {
         )
       }
     />
+    </div>
   );
 }

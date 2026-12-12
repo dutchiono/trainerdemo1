@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { authOptions } from "@/lib/auth";
+import { coreWorkoutSets, lockOptionalCoachingData, optionalWorkoutFields } from "@/lib/optional-coaching-data";
 import { prisma } from "@/lib/prisma";
 
 const setLogSchema = z.object({
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the workout log" }, { status: 400 });
   const assignment = await prisma.programAssignment.findFirst({
     where: { id: parsed.data.assignmentId, client: { organizationId: session.user.organizationId, ...(session.user.role === "CLIENT" ? { userId: session.user.id } : {}) } },
-    select: { id: true, programId: true, workoutEnabled: true },
+    select: { id: true, programId: true, workoutEnabled: true, clientId: true },
   });
   if (!assignment) return NextResponse.json({ error: "Workout assignment not found" }, { status: 404 });
   if (!assignment.workoutEnabled) return NextResponse.json({ error: "This client program has no workout component" }, { status: 400 });
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
   if (parsed.data.results.some((result) => !allowedExercises.has(result.exerciseId))) return NextResponse.json({ error: "Workout contains an invalid exercise" }, { status: 400 });
   const now = new Date();
   const workout = await prisma.$transaction(async (tx) => {
+    const optionalAllowed = await lockOptionalCoachingData(tx, assignment.clientId);
     const currentSession = await tx.workoutSession.findFirst({
       where: {
         programAssignmentId: assignment.id,
@@ -67,12 +69,11 @@ export async function POST(request: Request) {
           : { workoutTemplateId: sourceTemplate!.id }),
       },
     });
-    const sessionData = { status: parsed.data.status, painLevel: parsed.data.painLevel, notes: parsed.data.notes || null, startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null };
+    const sessionData = { status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null };
     const current = currentSession
       ? await tx.workoutSession.update({ where: { id: currentSession.id }, data: sessionData })
-      : await tx.workoutSession.create({ data: { programAssignmentId: assignment.id, workoutTemplateId: sourceTemplate?.id || null, assignedWorkoutTemplateId: assignedTemplate?.id || null, weekNumber: parsed.data.weekNumber, status: parsed.data.status, painLevel: parsed.data.painLevel, notes: parsed.data.notes || null, startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null } });
+      : await tx.workoutSession.create({ data: { programAssignmentId: assignment.id, workoutTemplateId: sourceTemplate?.id || null, assignedWorkoutTemplateId: assignedTemplate?.id || null, weekNumber: parsed.data.weekNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null } });
     for (const result of parsed.data.results) {
-      const setLogsValue = result.setLogs ? (result.setLogs as Prisma.InputJsonValue) : undefined;
       const currentResult = await tx.workoutExerciseResult.findFirst({
         where: {
           workoutSessionId: current.id,
@@ -81,14 +82,15 @@ export async function POST(request: Request) {
             : { workoutExerciseId: result.exerciseId }),
         },
       });
+      const setLogsValue = result.setLogs
+        ? (optionalAllowed ? result.setLogs : coreWorkoutSets(result.setLogs, currentResult?.setLogs)) as Prisma.InputJsonValue
+        : undefined;
       const resultData = {
           completed: result.completed,
           actualSets: result.actualSets || null,
           actualReps: result.actualReps || null,
           load: result.load || null,
-          rpe: result.rpe,
-          rir: result.rir,
-          notes: result.notes || null,
+          ...optionalWorkoutFields(optionalAllowed, { rpe: result.rpe, rir: result.rir, notes: result.notes || null }),
           ...(setLogsValue !== undefined ? { setLogs: setLogsValue } : {}),
       };
       if (currentResult) {

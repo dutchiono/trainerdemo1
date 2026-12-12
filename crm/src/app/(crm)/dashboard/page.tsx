@@ -151,7 +151,8 @@ export default async function DashboardPage() {
         dailyEntries={dailyEntries}
         dailyHistory={dailyHistory}
         dayKey={todayKey}
-        canLogDaily={session.user.role === "CLIENT"}
+        canLogDaily={session.user.role === "CLIENT" && Boolean(client.optionalCoachingDataOptInAt)}
+        showDailyPrivacyNotice={session.user.role === "CLIENT" && !client.optionalCoachingDataOptInAt}
         currentWeek={programData?.currentWeek || 1}
         durationWeeks={programData?.durationWeeks || 1}
         phaseName={programData?.phaseName || null}

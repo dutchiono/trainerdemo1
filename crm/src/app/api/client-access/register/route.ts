@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { z } from "zod";
+import { athleteTermsVersion } from "@/lib/athlete-terms";
 import { prisma } from "@/lib/prisma";
 import { organizationSlug, validPassword } from "@/lib/client-access";
 
@@ -9,12 +10,14 @@ const schema = z.object({
   lastName: z.string().trim().min(1).max(80),
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().max(72).refine(validPassword),
+  acceptedTermsVersion: z.string().optional(),
 });
 class RegistrationConflict extends Error {}
 
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter your name, valid email and a password of at least 12 characters (maximum 72 UTF-8 bytes)." }, { status: 400 });
+  if (parsed.data.acceptedTermsVersion !== athleteTermsVersion) return NextResponse.json({ error: "Accept the current Terms of Service to create your account." }, { status: 400 });
   const { firstName, lastName, email, password } = parsed.data;
   const organization = await prisma.organization.findUnique({ where: { slug: organizationSlug }, select: { id: true } });
   if (!organization) return NextResponse.json({ error: "Athlete registration is not configured." }, { status: 503 });
@@ -26,6 +29,7 @@ export async function POST(request: Request) {
       if (existing || profile) throw new RegistrationConflict();
       const user = await tx.user.create({ data: { organizationId: organization.id, email, passwordHash, name: firstName + " " + lastName, role: "CLIENT", isActive: true } });
       await tx.client.create({ data: { organizationId: organization.id, userId: user.id, firstName, lastName, email, status: "LEAD", joinedAt: new Date() } });
+      await tx.auditEvent.create({ data: { organizationId: organization.id, actorId: user.id, action: "athlete.terms.accepted", entityType: "User", entityId: user.id, metadata: { version: athleteTermsVersion } } });
       await tx.auditEvent.create({ data: { organizationId: organization.id, actorId: user.id, action: "athlete.registered", entityType: "User", entityId: user.id } });
     }, { isolationLevel: "Serializable" });
   } catch (error) {

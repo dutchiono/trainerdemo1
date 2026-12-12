@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { z } from "zod";
+import { athleteTermsVersion } from "@/lib/athlete-terms";
 import { prisma } from "@/lib/prisma";
 import { tokenHash, organizationSlug, validPassword } from "@/lib/client-access";
 
-const schema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), purpose: z.enum(["SIGNUP", "RESET"]), password: z.string().max(72), firstName: z.string().trim().min(1).max(80).optional(), lastName: z.string().trim().min(1).max(80).optional() });
+const schema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), purpose: z.enum(["SIGNUP", "RESET"]), password: z.string().max(72), firstName: z.string().trim().min(1).max(80).optional(), lastName: z.string().trim().min(1).max(80).optional(), acceptedTermsVersion: z.string().optional() });
 class AccessError extends Error {}
 
 export async function POST(request: Request) {
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
   if (!parsed.success || !validPassword(parsed.data.password)) return NextResponse.json({ error: "Use a valid link and a password of at least 12 characters (maximum 72 UTF-8 bytes)." }, { status: 400 });
   const data = parsed.data;
   if (data.purpose === "SIGNUP" && (!data.firstName || !data.lastName)) return NextResponse.json({ error: "Enter your first and last name." }, { status: 400 });
+  if (data.purpose === "SIGNUP" && data.acceptedTermsVersion !== athleteTermsVersion) return NextResponse.json({ error: "Accept the current Terms of Service to create your account." }, { status: 400 });
   const digest = tokenHash(data.token);
   const pending = await prisma.clientAccessToken.findUnique({ where: { tokenHash: digest } });
   if (!pending || pending.purpose !== data.purpose || pending.expiresAt <= new Date()) return NextResponse.json({ error: "This link is invalid or expired. Request a new one." }, { status: 400 });
@@ -40,6 +42,7 @@ export async function POST(request: Request) {
       } else {
         await tx.client.create({ data: { organizationId: organization.id, userId: user.id, firstName, lastName, email: pending.email, status: "LEAD", joinedAt: new Date() } });
       }
+      await tx.auditEvent.create({ data: { organizationId: organization.id, actorId: user.id, action: "athlete.terms.accepted", entityType: "User", entityId: user.id, metadata: { version: athleteTermsVersion } } });
       await tx.auditEvent.create({ data: { organizationId: organization.id, actorId: user.id, action: "athlete.registered", entityType: "User", entityId: user.id } });
     });
   } catch (error) {

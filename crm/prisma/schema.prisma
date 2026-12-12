@@ -310,6 +310,7 @@ model Client {
   status              ClientStatus           @default(LEAD)
   goals               String?
   medicalNotes        String?
+  optionalCoachingDataOptInAt DateTime?
   privateNotes        String?
   stripeCustomerId    String?
   joinedAt            DateTime?

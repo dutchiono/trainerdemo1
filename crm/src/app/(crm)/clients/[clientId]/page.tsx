@@ -340,7 +340,10 @@ export default async function ClientPage({
           ) : <p className="mt-3 text-sm text-[#6B665E]">No daily entries saved yet.</p>}
         </section>
         <div id="nutrition" className="xl:col-span-2">
-          <NutritionPlanEditor
+          {!client.optionalCoachingDataOptInAt ? <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+            <h2 className="text-xl font-black">Personalized nutrition</h2>
+            <p className="mt-1 text-sm text-[#6B665E]">New body measurements and personalized plans are off until the athlete opts in under You → Privacy.</p>
+          </section> : <NutritionPlanEditor
             clientId={client.id}
             initial={nutritionInitial}
             history={client.nutritionHistory.map((item) => ({
@@ -353,7 +356,7 @@ export default async function ClientPage({
               fatGrams: item.fatGrams,
               weightLb: item.weightLb?.toString() || null,
             }))}
-          />
+          />}
         </div>
         <section className="border-t border-red-200 pt-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-4">

@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { optionalCoachingDataEnabled, optionalDataBlocked } from "@/lib/optional-coaching-data";
 import { prisma } from "@/lib/prisma";
 import { createCoachAlert } from "@/lib/alerts";
 
@@ -52,10 +53,12 @@ export async function POST(request: Request) {
       session.user.role === "CLIENT"
         ? { userId: session.user.id, organizationId }
         : { id: parsed.data.clientId || "", organizationId },
-    select: { id: true },
+    select: { id: true, optionalCoachingDataOptInAt: true },
   });
   if (!client) return NextResponse.json({ error: "Client not found" }, { status: 404 });
+  if (!optionalCoachingDataEnabled(client)) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
 
   const result = await createCoachAlert({ ...parsed.data, organizationId, clientId: client.id });
+  if (!result) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
   return NextResponse.json({ ok: true, ...result }, { status: 201 });
 }

@@ -74,6 +74,7 @@ export default async function ClientWorkoutDetailPage({
       template={template}
       savedSession={savedSession}
       previousResults={previousResults}
+      canShareOptionalData={Boolean(workspace.client?.optionalCoachingDataOptInAt)}
       exerciseLibrary={libraryEntries}
       initialActive={query.mode === "log"}
     />
