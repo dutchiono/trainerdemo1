@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { calculateMacros } from "@/lib/nutrition";
+import { lockOptionalCoachingData, optionalCoachingDataEnabled, optionalDataBlocked } from "@/lib/optional-coaching-data";
 import { prisma } from "@/lib/prisma";
 
 const optionalNumber = z.union([z.number(), z.null()]).optional();
@@ -30,8 +31,9 @@ export async function PUT(request: Request, context: { params: Promise<{ clientI
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the nutrition plan" }, { status: 400 });
   const { clientId } = await context.params;
-  const client = await prisma.client.findFirst({ where: { id: clientId, organizationId: session.user.organizationId }, select: { id: true } });
+  const client = await prisma.client.findFirst({ where: { id: clientId, organizationId: session.user.organizationId }, select: { id: true, optionalCoachingDataOptInAt: true } });
   if (!client) return NextResponse.json({ error: "Client not found" }, { status: 404 });
+  if (!optionalCoachingDataEnabled(client)) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
 
   const value = parsed.data;
   const calculated = calculateMacros({ weightLb: value.weightLb, heightIn: value.heightIn, age: value.age, sex: value.sex, activityLevel: value.activityLevel, goal: value.goal });
@@ -59,10 +61,12 @@ export async function PUT(request: Request, context: { params: Promise<{ clientI
   };
 
   const plan = await prisma.$transaction(async (tx) => {
+    if (!await lockOptionalCoachingData(tx, clientId)) return null;
     const current = await tx.nutritionPlan.upsert({ where: { clientId }, create: { clientId, ...data }, update: data });
     await tx.nutritionPlanHistory.create({ data: { clientId, ...data, createdById: session.user.id } });
     return current;
   });
+  if (!plan) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
   await prisma.auditEvent.create({ data: { organizationId: session.user.organizationId, actorId: session.user.id, action: "nutrition_plan.revised", entityType: "NutritionPlan", entityId: plan.id, metadata: { clientId } } });
   return NextResponse.json({ ...targets, updatedAt: plan.updatedAt.toISOString() });
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { lockOptionalCoachingData } from "@/lib/optional-coaching-data";
 import { sendMail } from "@/lib/mailer";
 
 export type NewAlert = {
@@ -61,63 +62,54 @@ export async function createCoachAlert(input: NewAlert) {
   const name = `${client.firstName} ${client.lastName}`.trim();
   const title = buildTitle(name, input);
 
-  // Collapse accidental repeats (double taps, re-saves) within an hour
-  const duplicate = await prisma.coachAlert.findFirst({
-    where: {
-      organizationId: input.organizationId,
-      clientId: input.clientId,
-      title,
-      status: { not: "RESOLVED" },
-      createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
-    },
-    select: { id: true },
-  });
-  if (duplicate) return { id: duplicate.id, duplicate: true };
+  const alert = await prisma.$transaction(async (tx) => {
+    if (!await lockOptionalCoachingData(tx, input.clientId)) return null;
+    // Collapse accidental repeats (double taps, re-saves) within an hour
+    const duplicate = await tx.coachAlert.findFirst({
+      where: {
+        organizationId: input.organizationId,
+        clientId: input.clientId,
+        title,
+        status: { not: "RESOLVED" },
+        createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
+      },
+      select: { id: true },
+    });
+    if (duplicate) return { id: duplicate.id, duplicate: true as const };
 
-  const alert = await prisma.coachAlert.create({
-    data: {
-      organizationId: input.organizationId,
-      clientId: input.clientId,
-      workoutTemplateId: input.workoutTemplateId ?? null,
-      weekNumber: input.weekNumber ?? null,
-      type: input.type,
-      severity: severityFor(input),
-      title,
-      details: input.details?.trim() || null,
-      originalMovement: input.originalMovement ?? null,
-      substitutedMovement: input.substitutedMovement ?? null,
-      bodyArea: input.bodyArea ?? null,
-      painLevel: input.painLevel ?? null,
-      reason: input.reason ?? null,
-    },
+    const alert = await tx.coachAlert.create({
+      data: {
+        organizationId: input.organizationId,
+        clientId: input.clientId,
+        workoutTemplateId: input.workoutTemplateId ?? null,
+        weekNumber: input.weekNumber ?? null,
+        type: input.type,
+        severity: severityFor(input),
+        title,
+        details: input.details?.trim() || null,
+        originalMovement: input.originalMovement ?? null,
+        substitutedMovement: input.substitutedMovement ?? null,
+        bodyArea: input.bodyArea ?? null,
+        painLevel: input.painLevel ?? null,
+        reason: input.reason ?? null,
+      },
+    });
+
+    return { id: alert.id, duplicate: false as const };
   });
+  if (!alert || alert.duplicate) return alert;
 
   const to = await alertRecipient(input.organizationId);
   if (to) {
     const base = process.env.APP_URL || "";
-    const lines = [
-      title,
-      input.reason ? `Reason: ${input.reason}` : null,
-      input.bodyArea ? `Area: ${input.bodyArea}` : null,
-      input.painLevel != null ? `Pain level: ${input.painLevel}/10` : null,
-      input.details ? `Note: ${input.details}` : null,
-      input.weekNumber ? `Program week: ${input.weekNumber}` : null,
-      "",
-      `Review and reply: ${base}/dashboard`,
-    ].filter((line): line is string => line !== null);
-
+    // Do not send customer names, health details, notes, or pain levels to email.
+    const headline = "New coaching report";
+    const link = `${base}/dashboard`;
     const sent = await sendMail({
       to,
-      subject: `${alert.severity === "URGENT" ? "[Urgent] " : ""}${title}`,
-      text: lines.join("\n"),
-      html: `<div style="font-family:Arial,sans-serif;color:#2A2926;max-width:520px">
-        <h2 style="margin:0 0 12px;font-size:18px">${title.replace(/</g, "&lt;")}</h2>
-        ${lines
-          .slice(1, -2)
-          .map((l) => `<p style="margin:4px 0;color:#6B665E">${l.replace(/</g, "&lt;")}</p>`)
-          .join("")}
-        <p style="margin-top:18px"><a href="${base}/dashboard" style="background:#2A2926;color:#EEF0EA;padding:10px 18px;border-radius:999px;text-decoration:none">Open dashboard</a></p>
-      </div>`,
+      subject: headline,
+      text: `A new coaching report is available. Sign in to review it: ${link}`,
+      html: `<p>A new coaching report is available.</p><p><a href="${link}">Sign in to review it</a></p>`,
     });
     if (sent) {
       await prisma.coachAlert.update({ where: { id: alert.id }, data: { emailedAt: new Date() } });

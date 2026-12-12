@@ -56,6 +56,7 @@ export default async function OnboardingPage({
       select: {
         id: true,
         firstName: true,
+        optionalCoachingDataOptInAt: true,
         lastName: true,
         onboardingAgreement: { select: { id: true } },
       },
@@ -85,7 +86,7 @@ export default async function OnboardingPage({
   const sharedProps = {
     clients: clients.map((client) => ({
       id: client.id,
-      name: `${client.firstName} ${client.lastName}`,
+      name: `${client.firstName} ${client.lastName}`, optionalDataEnabled: Boolean(client.optionalCoachingDataOptInAt),
     })),
     today: dateKey(new Date(), organization.timezone),
     initialStep,
@@ -111,7 +112,7 @@ export default async function OnboardingPage({
             {template.billing.enabled ? ", and complete your coaching plan setup." : "."}
           </p>
         </header>
-        <OnboardingFlow {...sharedProps} lockedClient />
+        <OnboardingFlow {...sharedProps} lockedClient isAthlete={session.user.role === "CLIENT"} />
       </div>
     );
   }

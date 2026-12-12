@@ -127,6 +127,7 @@ export function ClientWorkoutExperience({
   template,
   savedSession,
   previousResults,
+  canShareOptionalData,
   exerciseLibrary,
   initialActive = false,
 }: {
@@ -136,6 +137,7 @@ export function ClientWorkoutExperience({
   phaseName: string;
   template: ClientWorkoutTemplate;
   savedSession: ClientSavedSession | null;
+  canShareOptionalData: boolean;
   previousResults: Record<string, { weekNumber: number; result: ClientSavedResult }>;
   exerciseLibrary: LibraryOption[];
   initialActive?: boolean;
@@ -324,9 +326,11 @@ export function ClientWorkoutExperience({
         load: uniqueLoads.length === 1
           ? `${uniqueLoads[0]} ${weightUnit}`
           : loads.join(", ").slice(0, 80),
-        rpe: draft?.rpe ? Number(draft.rpe) : null,
-        rir: draft?.rir ? Number(draft.rir) : null,
-        notes: combinedNotes,
+        ...(canShareOptionalData ? {
+          rpe: draft?.rpe ? Number(draft.rpe) : null,
+          rir: draft?.rir ? Number(draft.rir) : null,
+          notes: combinedNotes,
+        } : {}),
         setLogs: sets,
       };
     });
@@ -339,8 +343,7 @@ export function ClientWorkoutExperience({
         templateId: template.id,
         weekNumber,
         status,
-        painLevel,
-        notes: sessionNotes,
+        ...(canShareOptionalData ? { painLevel, notes: sessionNotes } : {}),
         results,
       }),
     });
@@ -382,7 +385,7 @@ export function ClientWorkoutExperience({
     const nextUncheckedSetIdx = currentDraft?.setLogs.findIndex((s) => !s.completed) ?? -1;
     const ytId = extractYouTubeId(resolvedCurrent.videoUrl);
     const showHistory = Boolean(expandedHistory[currentExercise.id]);
-    const showNotes = Boolean(expandedNotes[currentExercise.id]);
+    const showNotes = canShareOptionalData && Boolean(expandedNotes[currentExercise.id]);
     const isLastExercise = activeIndex === template.exercises.length - 1;
 
     // Compute "NEXT UP" for the circular Rest Timer sheet
@@ -516,7 +519,7 @@ export function ClientWorkoutExperience({
 
           {/* Tappable Exercise Name Pill -> Opens Alternate Exercise Picker (Image 4) */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
+            {canShareOptionalData && <button
               type="button"
               onClick={() => setSwapExerciseId(currentExercise.id)}
               className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[var(--c-surface-muted)] px-3.5 py-2 text-left transition hover:ring-2 hover:ring-[var(--c-accent)]"
@@ -527,7 +530,7 @@ export function ClientWorkoutExperience({
               <svg viewBox="0 0 24 24" fill="currentColor" className="size-4 shrink-0 text-[var(--c-accent)]">
                 <path d="M7 10l5 5 5-5H7z" />
               </svg>
-            </button>
+            </button>}
             {currentDraft?.substitutedName && (
               <span className="rounded-full bg-[var(--c-accent-soft)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--c-accent-text)]">
                 Alternate
@@ -555,7 +558,7 @@ export function ClientWorkoutExperience({
               </svg>
             </button>
 
-            <button
+            {canShareOptionalData && <button
               type="button"
               onClick={() =>
                 setExpandedNotes((cur) => ({ ...cur, [currentExercise.id]: !cur[currentExercise.id] }))
@@ -569,7 +572,7 @@ export function ClientWorkoutExperience({
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               </svg>
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -588,7 +591,7 @@ export function ClientWorkoutExperience({
               <span>+Set</span>
             </button>
 
-            <button
+            {canShareOptionalData && <button
               type="button"
               onClick={() => setFlagExerciseId(currentExercise.id)}
               title="Report pain or a problem"
@@ -596,9 +599,9 @@ export function ClientWorkoutExperience({
               className="ml-auto text-xs font-bold text-[var(--c-muted)] hover:text-[var(--c-ink)]"
             >
               Flag
-            </button>
+            </button>}
 
-            <button
+            {canShareOptionalData && <button
               type="button"
               onClick={() => setSwapExerciseId(currentExercise.id)}
               title="Swap exercise"
@@ -606,7 +609,7 @@ export function ClientWorkoutExperience({
               className="ml-4 text-xs font-bold text-[var(--c-accent)] hover:underline"
             >
               Swap
-            </button>
+            </button>}
           </div>
 
           {/* Coaching Prescription Subtitle */}
@@ -1002,7 +1005,7 @@ export function ClientWorkoutExperience({
                 {stats.doneSets} of {stats.totalSets} sets checked off · {stats.doneExercises}/{stats.totalExercises} exercises complete
               </p>
 
-              <div className="mt-5 space-y-4">
+              {canShareOptionalData ? <div className="mt-5 space-y-4">
                 <div>
                   <div className="flex items-center justify-between text-sm font-bold">
                     <label htmlFor="finish-pain">Pain / irritation level</label>
@@ -1036,7 +1039,7 @@ export function ClientWorkoutExperience({
                     className="mt-1.5 w-full rounded-2xl border border-[var(--c-border)] bg-[var(--c-input-bg)] px-3.5 py-2.5 text-sm text-[var(--c-ink)]"
                   />
                 </div>
-              </div>
+              </div>: <p className="mt-4 text-sm text-[var(--c-muted)]">Optional pain and notes are off. You can still save this workout. <Link href="/profile#privacy" className="font-bold underline">Privacy settings</Link></p>}
 
               <div className="mt-6 flex flex-col gap-2.5">
                 <button

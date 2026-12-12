@@ -1,3 +1,4 @@
+import { athleteTermsEffectiveDate } from "@/lib/athlete-terms";
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = { title: "Terms of Service | DeLoCo Training" 
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of Service">
-      <p className="text-sm font-semibold">Effective December 12, 2026</p>
+      <p className="text-sm font-semibold">Effective {athleteTermsEffectiveDate}</p>
       <section>
         <h2>Who does what</h2>
         <p>Jon at DeLoCo Training provides the coaching. Dutch Iono develops the software and provides limited technical support. Dutch is not your coach and does not provide training, nutrition or medical advice through this service.</p>

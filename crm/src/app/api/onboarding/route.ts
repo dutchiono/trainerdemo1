@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { lockOptionalCoachingData, optionalDataBlocked } from "@/lib/optional-coaching-data";
 import { prisma } from "@/lib/prisma";
 
 const goalSchema = z.object({
@@ -23,7 +24,7 @@ const onboardingSchema = z.object({
     acknowledgedName: z.string().trim().min(2).max(120),
     questions: z.string().trim().max(2000).optional(),
   }),
-  goals: z.array(goalSchema).min(3).max(30),
+  goals: z.array(goalSchema).max(30),
 });
 
 async function permittedClient(
@@ -35,7 +36,7 @@ async function permittedClient(
       user.role === "CLIENT"
         ? { id: requestedClientId, organizationId: user.organizationId, userId: user.id }
         : { id: requestedClientId, organizationId: user.organizationId },
-    select: { id: true },
+    select: { id: true, optionalCoachingDataOptInAt: true },
   });
 }
 
@@ -147,18 +148,23 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (!(await permittedClient(session.user, parsed.data.clientId))) {
+  const client = await permittedClient(session.user, parsed.data.clientId);
+  if (!client) {
     return NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
 
   const { clientId, agreement, goals } = parsed.data;
+  const { questions, ...requiredAgreement } = agreement;
   const submittedAt = new Date();
-  await prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
+    const optionalAllowed = await lockOptionalCoachingData(tx, clientId);
+    if (!optionalAllowed && (goals.length || questions)) return false;
     await tx.onboardingAgreement.upsert({
       where: { clientId },
-      update: { ...agreement, acknowledgedAt: submittedAt },
-      create: { clientId, ...agreement, acknowledgedAt: submittedAt },
+      update: { ...requiredAgreement, ...(optionalAllowed ? { questions } : {}), acknowledgedAt: submittedAt },
+      create: { clientId, ...requiredAgreement, ...(optionalAllowed ? { questions } : {}), acknowledgedAt: submittedAt },
     });
+    if (optionalAllowed && goals.length) {
     await tx.athleteGoal.updateMany({
       where: { clientId, status: "ACTIVE" },
       data: { status: "ARCHIVED" },
@@ -173,6 +179,7 @@ export async function POST(request: Request) {
         sortOrder: goal.sortOrder,
       })),
     });
+    }
     await tx.auditEvent.create({
       data: {
         organizationId: session.user.organizationId,
@@ -182,7 +189,9 @@ export async function POST(request: Request) {
         entityId: clientId,
       },
     });
+    return true;
   });
+  if (!saved) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
 
   return NextResponse.json({ ok: true, submittedAt }, { status: 201 });
 }

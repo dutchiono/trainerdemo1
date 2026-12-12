@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>Optional information and your choices</h2>
-        <p>Leave optional fields blank if you don’t want to share them. Talking to Jon or signing in does not opt you in to optional collection. You can ask Jon to stop collecting a particular kind of optional information or to change or remove optional information already submitted. That request is separate from closing your account, and does not remove information already saved by itself.</p>
+        <p>Optional coaching data is off until you turn it on in You → Privacy. When it is off, the workspace does not save new wellness check-ins, daily nutrition or habit logs, or the optional pain, effort and notes covered by this setting. Talking to Jon, signing in, or accepting the Terms does not turn it on. You can turn it off any time. This stops new optional entries covered by the setting; it does not delete information already saved. Ask Jon to correct or remove past information. You can still sign in, schedule, view your assigned workouts, and record your sets, reps, and load.</p>
       </section>
       <section>
         <h2>Services and browser storage</h2>

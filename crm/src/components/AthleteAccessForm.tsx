@@ -3,6 +3,7 @@ import { LegalLinks } from "@/components/LegalLinks";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
+import { athleteTermsPath, athleteTermsVersion } from "@/lib/athlete-terms";
 import { useRouter } from "next/navigation";
 import { BrandWordmark } from "@/components/BrandLogo";
 
@@ -21,6 +22,9 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const isNewAccount = mode === "register" || mode === "verify";
+    const acceptedTermsVersion = form.get("acceptTerms") === "yes" && isNewAccount ? athleteTermsVersion : undefined;
+    if (isNewAccount && !acceptedTermsVersion) { setError("Accept the Terms of Service to create your account."); return; }
     setBusy(true); setError("");
     try {
       if (mode === "login") {
@@ -31,7 +35,7 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
       if (mode === "register") {
         const response = await fetch("/api/client-access/register", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password") }),
+          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password"), acceptedTermsVersion }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not create your account.");
@@ -45,7 +49,7 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
       if (!requesting && password !== form.get("confirm")) throw new Error("Passwords do not match.");
       const response = await fetch(requesting ? "/api/client-access/request" : "/api/client-access/complete", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requesting ? { email: form.get("email"), purpose } : { token, purpose, password, firstName: form.get("firstName") || undefined, lastName: form.get("lastName") || undefined }),
+        body: JSON.stringify(requesting ? { email: form.get("email"), purpose } : { token, purpose, password, firstName: form.get("firstName") || undefined, lastName: form.get("lastName") || undefined, acceptedTermsVersion }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Something went wrong. Try again.");
@@ -81,6 +85,12 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
             </>}
             {(mode === "login" || mode === "register" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
             {(mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} className={input} /></label>}
+            {(mode === "register" || mode === "verify") && (
+              <label className="flex min-h-11 items-start gap-3 rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-sm">
+                <input name="acceptTerms" type="checkbox" value="yes" required className="mt-0.5 size-5 shrink-0 accent-[#185B47]" />
+                <span>I agree to the <Link href={athleteTermsPath} target="_blank" rel="noopener noreferrer" className="font-bold underline">Terms of Service<span className="sr-only"> (opens in a new tab)</span></Link>. This does not opt me in to optional data collection.</span>
+              </label>
+            )}
             {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
             <button disabled={busy || ((mode === "verify" || mode === "reset") && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send secure email link" : mode === "register" || mode === "verify" ? "Create account" : "Update password"}</button>
             {(mode === "verify" || mode === "reset") && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
