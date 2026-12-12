@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { feedback } from "@/lib/tactile";
-import type { DailyItem, DailyEntry, DailyStatus, DailyHistoryEntry } from "@/lib/daily-coaching";
+import { validDailyActual, type DailyItem, type DailyEntry, type DailyStatus, type DailyHistoryEntry } from "@/lib/daily-coaching";
 
 function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; entry?: DailyEntry; dayKey: string; canLog: boolean; onSaved: (entry: DailyEntry) => void }) {
   const [actual, setActual] = useState(entry?.actual ?? "");
@@ -12,12 +12,17 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
   const [error, setError] = useState("");
   const dirty = actual !== (entry?.actual ?? "") || status !== (entry?.status ?? "PENDING");
 
-  async function save() {
+  async function save(nextStatus: DailyStatus = status) {
+    const nextActual = nextStatus === "SKIPPED" ? "" : actual.trim();
+    if (item.unit && !validDailyActual(item, nextStatus, nextActual)) {
+      setError("Enter a number from 0 to 100,000, with up to two decimal places.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       const response = await fetch("/api/daily-coaching", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        dayKey, itemKey: item.key, status, actual: status === "SKIPPED" ? "" : actual,
+        dayKey, itemKey: item.key, status: nextStatus, actual: nextActual,
         expectedTarget: item.target, expectedTitle: item.title, expectedAssignmentId: item.assignmentId,
       }) });
       const result = await response.json();
@@ -40,9 +45,22 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
           {item.target && <p className="text-sm text-[var(--c-muted)]">Target: {item.target}</p>}
           {item.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--c-ink)]">{item.instructions}</p>}
         </div>
-        <span className="shrink-0 text-xs font-semibold text-[var(--c-muted)]">{entry?.status === "COMPLETED" ? "Done" : entry?.status === "SKIPPED" ? "Skipped" : entry?.actual != null ? "Logged" : "To do"}</span>
+        <span className="shrink-0 text-xs font-semibold text-[var(--c-muted)]">{entry?.status === "SKIPPED" ? "Skipped" : item.unit ? (entry?.actual != null ? "Logged" : "Not logged") : entry?.status === "COMPLETED" ? "Done" : entry?.actual != null ? "Logged" : "To do"}</span>
       </div>
-      {canLog ? (
+      {canLog && item.unit ? (
+        <form className="mt-3 space-y-2" onSubmit={(event) => { event.preventDefault(); void save("COMPLETED"); }}>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-32 flex-1 text-xs font-semibold text-[var(--c-muted)]">
+              Actual ({item.unit})
+              <input value={actual} onChange={(event) => setActual(event.target.value)} disabled={saving} inputMode="decimal" maxLength={200} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg)] p-3 text-base text-[var(--c-ink)]" />
+            </label>
+            <button type="submit" disabled={saving || !actual.trim() || (!dirty && entry?.status === "COMPLETED")} className="min-h-11 rounded-full bg-[var(--c-ink)] px-5 py-3 text-sm font-bold text-[var(--c-bg)] disabled:opacity-40">{saving ? "Saving…" : entry?.actual == null ? "Log amount" : "Save amount"}</button>
+            <button type="button" onClick={() => { void save("SKIPPED"); }} disabled={saving || entry?.status === "SKIPPED"} className="min-h-11 px-3 text-sm font-bold text-[var(--c-muted)] disabled:opacity-40">{entry?.actual == null ? "Skip" : "Mark skipped"}</button>
+          </div>
+          {error && <p role="alert" className="text-sm text-[var(--c-warn-ink)]">{error}</p>}
+          {!dirty && entry && <p role="status" className="text-xs text-[var(--c-muted)]">{entry.actual == null ? "Saved as skipped" : "Saved amount: " + entry.actual + " " + item.unit}</p>}
+        </form>
+      ) : canLog ? (
         <form className="mt-3 space-y-2" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <label className="block text-xs font-semibold text-[var(--c-muted)]">
             {item.unit ? "Actual (" + item.unit + ")" : "Actual or note (optional)"}
@@ -67,10 +85,11 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
   );
 }
 
-export function DailyCoachingSection({ plan, initialEntries, history, dayKey, canLog }: { plan: { items: DailyItem[]; schedule: string[] }; initialEntries: Record<string, DailyEntry>; history: DailyHistoryEntry[]; dayKey: string; canLog: boolean }) {
-  const [open, setOpen] = useState(false);
+export function DailyCoachingSection({ plan, initialEntries, history, dayKey, canLog, kindFilter }: { plan: { items: DailyItem[]; schedule: string[] }; initialEntries: Record<string, DailyEntry>; history: DailyHistoryEntry[]; dayKey: string; canLog: boolean; kindFilter?: DailyItem["kind"] }) {
+  const detailsId = useId();
+  const [open, setOpen] = useState(Boolean(kindFilter));
   const [entries, setEntries] = useState(initialEntries);
-  const [visited, setVisited] = useState(false);
+  const [visited, setVisited] = useState(Boolean(kindFilter));
   const historyDays = [...new Set(history.map((row) => row.dayKey))];
   const completed = plan.items.filter((item) => entries[item.key]?.status === "COMPLETED").length;
   const skipped = plan.items.filter((item) => entries[item.key]?.status === "SKIPPED").length;
@@ -78,13 +97,13 @@ export function DailyCoachingSection({ plan, initialEntries, history, dayKey, ca
   const finished = plan.items.length > 0 && completed + skipped === plan.items.length;
   return (
     <section className="rise-in" style={{ animationDelay: "180ms" }}>
-      <h2 className="text-[26px] font-bold tracking-tight text-[var(--c-ink)]">Nutrition &amp; habits</h2>
+      <h2 className="text-[26px] font-bold tracking-tight text-[var(--c-ink)]">{kindFilter === "NUTRITION" ? "Today’s nutrition" : kindFilter === "HABIT" ? "Today’s habits" : "Nutrition & habits"}</h2>
       <p className="mt-2 text-sm text-[var(--c-muted)]" aria-live="polite">
-        {plan.items.length ? completed + " of " + plan.items.length + " done" + (skipped ? " · " + skipped + " skipped" : "") : plan.schedule.length ? "Daily nutrition timing" : "No nutrition or habits assigned today."}
+        {plan.items.length ? completed + " of " + plan.items.length + " " + (kindFilter === "NUTRITION" ? "logged or done" : "done") + (skipped ? " · " + skipped + " skipped" : "") : plan.schedule.length ? "Daily nutrition timing" : "No nutrition or habits assigned today."}
       </p>
       {plan.items.length > 0 && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--c-surface-muted)]"><div className="h-full rounded-full bg-[var(--c-ink)]" style={{ width: (completed / plan.items.length * 100) + "%" }} /></div>}
-      {(plan.items.length > 0 || plan.schedule.length > 0) && (
-        <button type="button" aria-expanded={open} aria-controls="daily-coaching-details" onClick={() => { feedback("select"); setVisited(true); setOpen((value) => !value); }} data-no-tactile className="mt-4 flex h-[68px] w-full items-center justify-between rounded-[26px] bg-[var(--c-ink)] px-7 text-[var(--c-bg)] shadow-[0_18px_40px_-12px_rgba(42,41,38,0.55)]">
+      {!kindFilter && (plan.items.length > 0 || plan.schedule.length > 0) && (
+        <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => { feedback("select"); setVisited(true); setOpen((value) => !value); }} data-no-tactile className="mt-4 flex h-[68px] w-full items-center justify-between rounded-[26px] bg-[var(--c-ink)] px-7 text-[var(--c-bg)] shadow-[0_18px_40px_-12px_rgba(42,41,38,0.55)]">
           <span className="text-lg font-semibold tracking-tight">{open ? "Hide today's plan" : finished || !canLog || !plan.items.length ? "View today's plan" : started ? "Resume today's plan" : "Start today's plan"}</span>
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[var(--c-bg)]/15">{open ? "−" : "+"}</span>
         </button>
@@ -109,19 +128,19 @@ export function DailyCoachingSection({ plan, initialEntries, history, dayKey, ca
         </details>
       )}
       {visited && (
-        <div id="daily-coaching-details" hidden={!open} className="mt-3 space-y-3">
+        <div id={detailsId} hidden={!open} className="mt-3 space-y-3">
           {!canLog && <p className="text-xs text-[var(--c-muted)]">Trainer preview · read only</p>}
-          {(["NUTRITION", "HABIT"] as const).map((kind) => {
+          {(kindFilter ? [kindFilter] : (["NUTRITION", "HABIT"] as const)).map((kind) => {
             const items = plan.items.filter((item) => item.kind === kind);
             return (
               <section key={kind} className="rounded-3xl bg-[var(--c-surface)] p-5">
-                <h3 className="text-base font-bold text-[var(--c-ink)]">{kind === "NUTRITION" ? "Nutrition" : "Habits"}</h3>
+                {!kindFilter && <h3 className="text-base font-bold text-[var(--c-ink)]">{kind === "NUTRITION" ? "Nutrition" : "Habits"}</h3>}
                 {kind === "NUTRITION" && plan.schedule.length > 0 && <ul className="mt-3 space-y-2 text-sm text-[var(--c-ink)]">{plan.schedule.map((item, index) => <li key={index}>{item}</li>)}</ul>}
                 {!items.length && <p className="mt-2 text-sm text-[var(--c-muted)]">No trackable items assigned today.</p>}
                 <ul className="divide-y divide-[var(--c-border)]">
                   {items.map((item) => <EntryRow key={item.key} item={item} entry={entries[item.key]} dayKey={dayKey} canLog={canLog} onSaved={(entry) => setEntries((previous) => ({ ...previous, [item.key]: entry }))} />)}
                 </ul>
-                <Link href={kind === "NUTRITION" ? "/coaching?section=nutrition" : "/coaching?section=habits"} className="mt-3 inline-block text-sm font-semibold text-[var(--c-accent)]">View weekly {kind === "NUTRITION" ? "nutrition" : "habits"} ›</Link>
+                {!kindFilter && <Link href={kind === "NUTRITION" ? "/coaching?section=nutrition" : "/coaching?section=habits"} className="mt-3 inline-block text-sm font-semibold text-[var(--c-accent)]">View weekly {kind === "NUTRITION" ? "nutrition" : "habits"} ›</Link>}
               </section>
             );
           })}

@@ -3,11 +3,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { resolveAppointmentRange } from "@/lib/appointment-time";
+import { appointmentConflictWhere } from "@/lib/calendar-week";
 import { prisma } from "@/lib/prisma";
 
 const updateSchema = z.union([
   z.strictObject({ status: z.enum(["SCHEDULED", "COMPLETED", "CANCELLED", "NO_SHOW"]) }),
-  z.strictObject({ start: z.string().length(16), end: z.string().length(16) }),
+  z.strictObject({ start: z.string().length(16), end: z.string().length(16), allowConflict: z.boolean().optional() }),
 ]);
 
 export async function PATCH(request: Request, context: { params: Promise<{ eventId: string }> }) {
@@ -25,6 +26,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ event
   if (!organization) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
   const range = resolveAppointmentRange(parsed.data.start, parsed.data.end, organization.timezone);
   if (!range.ok) return NextResponse.json({ error: range.error }, { status: 400 });
+  const existing = await prisma.calendarEvent.findFirst({
+    where: { id: eventId, organizationId, status: "SCHEDULED" },
+    select: { trainerId: true, clientId: true },
+  });
+  if (!existing) return NextResponse.json({ error: "Scheduled appointment not found" }, { status: 404 });
+  const conflict = appointmentConflictWhere({ organizationId, ...range, ...existing, excludeId: eventId });
+  if (!parsed.data.allowConflict && conflict && await prisma.calendarEvent.findFirst({ where: conflict, select: { id: true } })) {
+    return NextResponse.json({ code: "SCHEDULE_CONFLICT", error: "The trainer or athlete already has something scheduled at this time." }, { status: 409 });
+  }
   const result = await prisma.calendarEvent.updateMany({
     where: { id: eventId, organizationId, status: "SCHEDULED" },
     data: { startsAt: range.startsAt, endsAt: range.endsAt },

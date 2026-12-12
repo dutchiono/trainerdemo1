@@ -65,7 +65,7 @@ export default async function WorkoutsPage({
       requestedWeek <= programData.durationWeeks
         ? requestedWeek
         : programData.currentWeek;
-    const slots = buildWeekSlots({
+    const slots = initialWeek === programData.currentWeek ? programData.currentWeekSlots : buildWeekSlots({
       startsOn: programData.startsOn,
       weekNumber: initialWeek,
       todayKey,

@@ -2,19 +2,29 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { appointmentOccupiesDay } from "@/lib/calendar-week";
 
-type EventRow = { id: string; title: string; type: string; status: string; dateKey: string; endDate: string; startTime: string; endTime: string; timeLabel: string; client: { firstName: string; lastName: string } | null; trainer: { name: string } | null };
+type EventRow = { id: string; title: string; type: string; status: string; dateKey: string; endDate: string; lastOccupiedDate: string; startTime: string; endTime: string; startLabel: string; endLabel: string; client: { firstName: string; lastName: string } | null; trainer: { name: string } | null };
 type Option = { id: string; name: string };
 type TaskRow = { id: string; title: string; description: string | null; status: string; recurrence: string; recurrenceEnd: string | null; scheduledDate: string; dateKey: string; assignee: Option | null; mentions: Option[] };
 
 const dayKey = (value: Date) => value.toISOString().slice(0, 10);
 const formatDay = (value: Date, options: Intl.DateTimeFormatOptions) => value.toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
-const inputClass = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2";
+const inputClass = "min-w-0 rounded-lg border border-[#C7C0B3] bg-white px-3 py-2";
+const actionClass = "inline-flex min-h-10 items-center justify-center rounded-lg border border-[#BDB2A1] bg-white px-3 py-1 text-sm font-semibold disabled:opacity-60";
+const eventTypes: Record<string, { label: string; color: string }> = {
+  SESSION: { label: "Session", color: "border-sky-600 bg-sky-50" },
+  CONSULTATION: { label: "Consultation", color: "border-sky-600 bg-sky-50" },
+  CHECK_IN: { label: "Check-in", color: "border-violet-600 bg-violet-50" },
+  ROUTINE: { label: "Routine", color: "border-emerald-600 bg-emerald-50" },
+  BLOCKED: { label: "Blocked time", color: "border-amber-600 bg-amber-50" },
+};
 
-export function CalendarManager({ weekStart, events, tasks, clients, trainers, timeZone }: { weekStart: string; timeZone: string; events: EventRow[]; tasks: TaskRow[]; clients: Option[]; trainers: Option[] }) {
+export function CalendarManager({ weekStart, todayKey, events, tasks, clients, trainers, timeZone }: { weekStart: string; todayKey: string; timeZone: string; events: EventRow[]; tasks: TaskRow[]; clients: Option[]; trainers: Option[] }) {
   const router = useRouter();
   const start = new Date(`${weekStart}T00:00:00Z`);
   const days = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setUTCDate(day.getUTCDate() + index); return day; });
+  const defaultDate = todayKey >= weekStart && todayKey <= dayKey(days[6]) ? todayKey : weekStart;
   const [formMode, setFormMode] = useState<"task" | "event" | null>(null);
   const [selectedDate, setSelectedDate] = useState(weekStart);
   const [editingEvent, setEditingEvent] = useState<EventRow | null>(null);
@@ -22,11 +32,13 @@ export function CalendarManager({ weekStart, events, tasks, clients, trainers, t
   const [mentionIds, setMentionIds] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [scheduleConflict, setScheduleConflict] = useState<string | null>(null);
   const moveWeek = (offset: number) => { const value = new Date(start); value.setUTCDate(value.getUTCDate() + offset); router.push(`/calendar?week=${dayKey(value)}`); };
 
   function openTask(date: string, task?: TaskRow) {
     setError(""); setSelectedDate(task?.scheduledDate || date); setEditingTask(task || null);
     setMentionIds(task?.mentions.map((item) => item.id) || []); setFormMode("task");
+    window.scrollTo({ top: 0 });
   }
 
   async function saveTask(event: FormEvent<HTMLFormElement>) {
@@ -49,9 +61,10 @@ export function CalendarManager({ weekStart, events, tasks, clients, trainers, t
     if (!response.ok) return setError("Could not delete task"); router.refresh();
   }
 
-  function openAppointment(item?: EventRow) {
+  function openAppointment(date: string, item?: EventRow) {
     setError("");
-    setSelectedDate(item?.dateKey ?? weekStart);
+    setScheduleConflict(null);
+    setSelectedDate(item?.dateKey ?? date);
     setEditingEvent(item ?? null);
     setFormMode("event");
     window.scrollTo({ top: 0 });
@@ -62,20 +75,25 @@ export function CalendarManager({ weekStart, events, tasks, clients, trainers, t
     setError("");
     setBusy("event");
     const form = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const start = `${form.get("date")}T${form.get("startTime")}`;
     const end = `${form.get("endDate") || form.get("date")}T${form.get("endTime")}`;
     const fields = editingEvent ? {} : {
       title: form.get("title"), clientId: form.get("clientId") || null,
       trainerId: form.get("trainerId") || null, type: form.get("type"), notes: form.get("notes"),
     };
+    const fingerprint = JSON.stringify({ ...fields, start, end });
+    const allowConflict = scheduleConflict === fingerprint && submitter instanceof HTMLButtonElement && submitter.value === "allow-conflict";
+    setScheduleConflict(null);
     try {
       const response = await fetch(editingEvent ? `/api/calendar/${editingEvent.id}` : "/api/calendar", {
         method: editingEvent ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...fields, start, end }),
+        body: JSON.stringify({ ...fields, start, end, allowConflict }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
+        if (response.status === 409 && body?.code === "SCHEDULE_CONFLICT") setScheduleConflict(fingerprint);
         return setError(body?.error || "Could not save appointment");
       }
       setFormMode(null);
@@ -91,16 +109,46 @@ export function CalendarManager({ weekStart, events, tasks, clients, trainers, t
     }
   }
 
-  async function changeEvent(id: string, action: "complete" | "delete") {
-    const response = await fetch(`/api/calendar/${id}`, action === "delete" ? { method: "DELETE" } : { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "COMPLETED" }) });
-    if (!response.ok) return setError("Could not update appointment"); router.refresh();
+  async function changeEvent(id: string, action: "complete" | "cancel" | "delete") {
+    setError("");
+    setBusy(id);
+    try {
+      const response = await fetch(`/api/calendar/${id}`, action === "delete" ? { method: "DELETE" } : { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: action === "cancel" ? "CANCELLED" : "COMPLETED" }) });
+      if (!response.ok) return setError("Could not update appointment");
+      router.refresh();
+    } catch {
+      setError("Could not reach the calendar. Check your connection and try again.");
+    } finally {
+      setBusy("");
+    }
   }
 
   return <>
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex gap-2"><button onClick={() => moveWeek(-7)} className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 font-bold">Previous</button><button onClick={() => router.push("/calendar")} className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 font-bold">Today</button><button onClick={() => moveWeek(7)} className="rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 font-bold">Next</button></div>
-      <strong>{formatDay(start, { month: "long", day: "numeric" })} – {formatDay(days[6], { month: "long", day: "numeric", year: "numeric" })}</strong>
-      <div className="flex gap-2"><button onClick={() => openTask(weekStart)} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">New task</button><button onClick={() => openAppointment()} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">Add appointment</button></div>
+    <div className="mb-5 grid min-w-0 gap-3 rounded-2xl border border-[#D9D5CC] bg-white p-3 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-[#6B665E]">Week</p>
+          <h2 className="text-lg font-bold">{formatDay(start, { month: "short", day: "numeric" })} to {formatDay(days[6], { month: "short", day: "numeric", year: "numeric" })}</h2>
+          <p className="text-sm text-[#6B665E]">Times shown in {timeZone}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => openAppointment(defaultDate)} className="min-h-10 rounded-lg bg-[#2A2926] px-3 py-1 text-sm font-bold text-white">Add appointment</button>
+          <button onClick={() => openTask(defaultDate)} className={actionClass}>New task</button>
+        </div>
+      </div>
+      <nav aria-label="Week navigation" className="grid grid-cols-3 gap-1 sm:flex sm:gap-2">
+        <button onClick={() => moveWeek(-7)} className={actionClass}>Previous</button>
+        <button onClick={() => router.push("/calendar")} className={actionClass}>This week</button>
+        <button onClick={() => moveWeek(7)} className={actionClass}>Next</button>
+      </nav>
+      <nav aria-label="Jump to a day" className="grid grid-cols-7 gap-1 lg:hidden">
+        {days.map((day) => {
+          const key = dayKey(day);
+          return <a key={key} href={`#calendar-day-${key}`} aria-label={formatDay(day, { weekday: "long", month: "long", day: "numeric" })} aria-current={key === todayKey ? "date" : undefined} className={`flex min-h-11 flex-col items-center justify-center rounded-lg border text-xs font-semibold ${key === todayKey ? "border-emerald-700 bg-emerald-100 text-emerald-950" : "border-[#D9D5CC] text-[#2A2926]"}`}>
+            <span>{formatDay(day, { weekday: "short" })}</span><span>{day.getUTCDate()}</span>
+          </a>;
+        })}
+      </nav>
     </div>
 
     {formMode === "task" && <form onSubmit={saveTask} className="mb-5 grid gap-3 rounded-2xl border border-[#BDB2A1] bg-white p-5 md:grid-cols-3">
@@ -117,7 +165,7 @@ export function CalendarManager({ weekStart, events, tasks, clients, trainers, t
     </form>}
 
     {formMode === "event" && (
-      <form key={editingEvent?.id ?? "new-appointment"} onSubmit={saveAppointment} className="mb-5 grid gap-3 rounded-2xl border border-[#BDB2A1] bg-white p-5 md:grid-cols-3">
+      <form key={editingEvent?.id ?? "new-appointment"} onSubmit={saveAppointment} onChange={() => { if (scheduleConflict) { setScheduleConflict(null); setError(""); } }} className="mb-5 grid gap-3 rounded-2xl border border-[#BDB2A1] bg-white p-5 md:grid-cols-3">
         <div className="md:col-span-3">
           <strong className="text-lg">{editingEvent ? `Reschedule: ${editingEvent.title}` : "New appointment"}</strong>
           <p className="text-sm text-[#6B665E]">All times are in {timeZone}.</p>
@@ -137,14 +185,53 @@ export function CalendarManager({ weekStart, events, tasks, clients, trainers, t
           <button disabled={busy === "event"} className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white disabled:opacity-60">{busy === "event" ? "Saving…" : "Save appointment"}</button>
           <button type="button" disabled={busy === "event"} onClick={() => setFormMode(null)} className="rounded-lg border border-[#C7C0B3] px-4 py-2 font-bold">Cancel</button>
         </div>
-        {error && <p role="alert" className="text-sm text-red-700 md:col-span-3">{error}</p>}
+        {error && (
+          <div role="alert" className={`rounded-lg p-3 text-sm md:col-span-3 ${scheduleConflict ? "bg-amber-50 text-amber-950" : "bg-red-50 text-red-800"}`}>
+            <p>{error}</p>
+            {scheduleConflict && <button type="submit" value="allow-conflict" className="mt-2 min-h-10 rounded-lg border border-amber-700 px-3 py-1 font-bold">Save anyway</button>}
+          </div>
+        )}
       </form>
     )}
 
     {error && !formMode && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p>}
-    <div className="overflow-x-auto"><div className="grid min-w-[1120px] grid-cols-7 gap-3">{days.map((day) => { const key = dayKey(day); const dayTasks = tasks.filter((item) => item.dateKey === key); const dayEvents = events.filter((item) => item.dateKey === key); return <section key={key} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const id = event.dataTransfer.getData("text/task-id"); if (id) updateTask(id, { scheduledDate: key }); }} className="min-h-80 rounded-2xl border border-[#D9D5CC] bg-white p-3"><div className="mb-3 flex items-start justify-between border-b border-[#E2DFD7] pb-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#6B665E]">{formatDay(day, { weekday: "short" })}</p><strong className="text-xl">{day.getUTCDate()}</strong></div><button onClick={() => openTask(key)} title="Add task" className="grid size-8 place-items-center rounded-lg border border-[#C7C0B3] font-bold">+</button></div>
-      {dayTasks.map((item) => <article key={`${item.id}:${item.dateKey}`} draggable onDragStart={(event) => event.dataTransfer.setData("text/task-id", item.id)} className={`mb-2 cursor-grab rounded-xl border-l-4 p-2.5 active:cursor-grabbing ${item.status === "COMPLETED" ? "border-[#BDB2A1] bg-[#E7E4DC] opacity-70" : item.status === "IN_PROGRESS" ? "border-[#9C7B42] bg-[#F6F1E7]" : "border-[#2A2926] bg-[#ECE9E2]"}`}><div className="flex items-start justify-between gap-2"><strong className="block text-sm leading-tight">{item.title}</strong><span className="rounded bg-white/70 px-1.5 py-0.5 text-[9px] font-black uppercase">{item.status.replaceAll("_", " ")}</span></div>{item.description && <p className="mt-1 line-clamp-3 text-xs text-[#524E48]">{item.description}</p>}<div className="mt-2 flex flex-wrap gap-1 text-[10px] font-bold text-[#6B665E]"><span>{item.assignee?.name || "Unassigned"}</span>{item.recurrence !== "NONE" && <span>· {item.recurrence.toLowerCase()}</span>}{item.mentions.map((person) => <span key={person.id}>@{person.name}</span>)}</div><div className="mt-2 flex flex-wrap gap-1">{item.status === "TODO" && <button disabled={busy === item.id} onClick={() => updateTask(item.id, { status: "IN_PROGRESS" })} className="rounded border border-[#BDB2A1] px-2 py-1 text-[10px]">Start</button>}{item.status !== "COMPLETED" && <button disabled={busy === item.id} onClick={() => updateTask(item.id, { status: "COMPLETED" })} className="rounded border border-[#BDB2A1] px-2 py-1 text-[10px]">Complete</button>}<button onClick={() => openTask(item.scheduledDate, item)} className="rounded border border-[#BDB2A1] px-2 py-1 text-[10px]">Edit</button><button disabled={busy === item.id} onClick={() => deleteTask(item.id)} className="rounded border border-[#D5B9B5] px-2 py-1 text-[10px] text-red-700">Delete</button></div>{item.recurrence !== "NONE" && <p className="mt-1 text-[9px] text-[#6B665E]">Dragging moves the recurring series.</p>}</article>)}
-      {dayEvents.map((item) => <article key={item.id} className={`mb-2 rounded-lg border-l-4 p-2 ${item.status === "COMPLETED" ? "border-[#BDB2A1] bg-[#E7E4DC] opacity-70" : "border-[#2A2926] bg-[#F6F6F2]"}`}><p className="text-xs font-bold text-[#6B665E]">{item.timeLabel} · appointment</p><strong className="block text-sm">{item.title}</strong><small className="block text-[#6B665E]">{item.client ? `${item.client.firstName} ${item.client.lastName}` : item.type} · {item.trainer?.name || "Unassigned"}</small><div className="mt-2 flex flex-wrap gap-1">{item.status === "SCHEDULED" && <button onClick={() => openAppointment(item)} className="rounded border border-[#BDB2A1] px-2 py-1 text-xs">Reschedule</button>}{item.status !== "COMPLETED" && <button onClick={() => changeEvent(item.id, "complete")} className="rounded border border-[#BDB2A1] px-2 py-1 text-xs">Complete</button>}<button onClick={() => changeEvent(item.id, "delete")} className="rounded border border-[#D5B9B5] px-2 py-1 text-xs text-red-700">Delete</button></div></article>)}
-      {!dayTasks.length && !dayEvents.length && <p className="text-xs text-[#6B665E]">Drop a task here</p>}</section>; })}</div></div>
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      {days.map((day) => {
+        const key = dayKey(day);
+        const isToday = key === todayKey;
+        const dayTasks = tasks.filter((item) => item.dateKey === key);
+        const dayEvents = events.filter((item) => appointmentOccupiesDay(key, item.dateKey, item.lastOccupiedDate));
+        return <section key={key} id={`calendar-day-${key}`} aria-labelledby={`calendar-heading-${key}`} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const id = event.dataTransfer.getData("text/task-id"); if (id) updateTask(id, { scheduledDate: key }); }} className={`min-w-0 scroll-mt-24 rounded-2xl border bg-white p-3 ${isToday ? "border-emerald-700" : "border-[#D9D5CC]"}`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DFD7] pb-2">
+            <h3 id={`calendar-heading-${key}`} className="font-bold">{formatDay(day, { weekday: "long", month: "short", day: "numeric" })}{isToday && <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-950">Today</span>}</h3>
+            <button onClick={() => openAppointment(key)} aria-label={`Add appointment on ${formatDay(day, { weekday: "long", month: "long", day: "numeric" })}`} className={actionClass}>+ Appointment</button>
+          </div>
+          {dayEvents.map((item) => {
+            const type = eventTypes[item.type] ?? { label: "Appointment", color: "border-stone-500 bg-stone-50" };
+            const timeText = key === item.dateKey
+              ? item.endDate === key ? `${item.startLabel} to ${item.endLabel}` : key === item.lastOccupiedDate ? `${item.startLabel} to midnight` : `${item.startLabel} onwards`
+              : item.endDate === key ? `Continues until ${item.endLabel}` : "Continues from previous day";
+            return <article key={item.id} className={`mb-2 rounded-lg border-l-4 p-2.5 ${item.status === "SCHEDULED" ? type.color : "border-stone-400 bg-stone-100"}`}>
+              <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs font-bold text-[#524E48]"><span>{timeText}</span><span>{type.label}</span></p>
+              <strong className="mt-1 block break-words text-sm">{item.title}</strong>
+              <p className="mt-1 break-words text-xs text-[#6B665E]">{item.client ? `${item.client.firstName} ${item.client.lastName} · ` : ""}{item.trainer?.name || "Unassigned"}</p>
+              {item.status !== "SCHEDULED" && <p className="mt-1 text-xs font-semibold capitalize text-[#6B665E]">{item.status.toLowerCase().replaceAll("_", " ")}</p>}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {item.status === "SCHEDULED" && <>
+                  <button disabled={busy === item.id} onClick={() => openAppointment(key, item)} className={actionClass}>Reschedule</button>
+                  <button disabled={busy === item.id} onClick={() => changeEvent(item.id, "complete")} className={actionClass}>Complete</button>
+                  <button disabled={busy === item.id} onClick={() => changeEvent(item.id, "cancel")} className={actionClass}>Cancel</button>
+                </>}
+                <button disabled={busy === item.id} onClick={() => { if (window.confirm(`Delete "${item.title}" permanently?`)) void changeEvent(item.id, "delete"); }} className={`${actionClass} text-red-800`}>Delete</button>
+              </div>
+            </article>;
+          })}
+          {dayTasks.length > 0 && <h4 className="mt-3 mb-2 text-xs font-bold uppercase tracking-wide text-[#6B665E]">Tasks</h4>}
+      {dayTasks.map((item) => <article key={`${item.id}:${item.dateKey}`} draggable onDragStart={(event) => event.dataTransfer.setData("text/task-id", item.id)} className={`mb-2 cursor-grab rounded-xl border-l-4 p-2.5 active:cursor-grabbing ${item.status === "COMPLETED" ? "border-[#BDB2A1] bg-[#E7E4DC] opacity-70" : item.status === "IN_PROGRESS" ? "border-[#9C7B42] bg-[#F6F1E7]" : "border-[#2A2926] bg-[#ECE9E2]"}`}><div className="flex items-start justify-between gap-2"><strong className="block break-words text-sm leading-tight">{item.title}</strong><span className="rounded bg-white/70 px-1.5 py-0.5 text-[9px] font-black uppercase">{item.status.replaceAll("_", " ")}</span></div>{item.description && <p className="mt-1 line-clamp-3 text-xs text-[#524E48]">{item.description}</p>}<div className="mt-2 flex flex-wrap gap-1 text-[10px] font-bold text-[#6B665E]"><span>{item.assignee?.name || "Unassigned"}</span>{item.recurrence !== "NONE" && <span>· {item.recurrence.toLowerCase()}</span>}{item.mentions.map((person) => <span key={person.id}>@{person.name}</span>)}</div><div className="mt-2 flex flex-wrap gap-1">{item.status === "TODO" && <button disabled={busy === item.id} onClick={() => updateTask(item.id, { status: "IN_PROGRESS" })} className="rounded border border-[#BDB2A1] min-h-9 px-2 py-1 text-xs">Start</button>}{item.status !== "COMPLETED" && <button disabled={busy === item.id} onClick={() => updateTask(item.id, { status: "COMPLETED" })} className="rounded border border-[#BDB2A1] min-h-9 px-2 py-1 text-xs">Complete</button>}<button onClick={() => openTask(item.scheduledDate, item)} className="rounded border border-[#BDB2A1] min-h-9 px-2 py-1 text-xs">Edit</button><button disabled={busy === item.id} onClick={() => deleteTask(item.id)} className="rounded border border-[#D5B9B5] min-h-9 px-2 py-1 text-xs text-red-700">Delete</button></div>{item.recurrence !== "NONE" && <p className="mt-1 text-[9px] text-[#6B665E]">Dragging moves the recurring series.</p>}</article>)}
+          {!dayTasks.length && !dayEvents.length && <p className="text-sm text-[#6B665E]">Nothing scheduled.</p>}
+          <button onClick={() => openTask(key)} className="mt-2 min-h-10 rounded-lg px-2 text-sm font-semibold underline">Add task</button>
+        </section>;
+      })}
+    </div>
   </>;
 }

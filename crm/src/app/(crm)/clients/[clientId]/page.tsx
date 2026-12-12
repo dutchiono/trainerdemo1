@@ -83,7 +83,13 @@ export default async function ClientPage({
     orderBy: { id: "desc" },
     take: 300,
   });
-  const latestLogs = Array.from(new Map(recentLogs.slice().reverse().map((row) => [row.dayKey + ":" + row.itemKey, row])).values()).sort((a, b) => b.dayKey.localeCompare(a.dayKey) || a.title.localeCompare(b.title));
+  const logsByDay = new Map<string, Map<string, (typeof recentLogs)[number]>>();
+  for (const row of recentLogs) {
+    const day = logsByDay.get(row.dayKey) ?? new Map<string, (typeof recentLogs)[number]>();
+    if (!day.has(row.itemKey)) day.set(row.itemKey, row);
+    logsByDay.set(row.dayKey, day);
+  }
+  const logDays = [...logsByDay].sort(([a], [b]) => b.localeCompare(a));
   const fullName = `${client.firstName} ${client.lastName}`;
   const nutrition = client.nutritionPlan;
   const schedule = Array.isArray(nutrition?.schedule)
@@ -329,13 +335,36 @@ export default async function ClientPage({
         </section>
         <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5 xl:col-span-2">
           <h2 className="text-xl font-black">Daily nutrition &amp; habit logs</h2>
-          <p className="mt-1 text-sm text-[#6B665E]">Latest saved entries from up to 300 recent revisions. Targets reflect what was assigned when the athlete logged.</p>
-          {latestLogs.length ? (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
-                <thead><tr className="border-b border-[#D9D5CC]"><th className="py-2">Day</th><th>Item</th><th>Target</th><th>Actual</th><th>Status</th></tr></thead>
-                <tbody>{latestLogs.map((row) => <tr key={String(row.id)} className="border-b border-[#E7E4DC]"><td className="py-2">{row.dayKey}</td><td>{row.title}</td><td>{row.target ?? "—"}</td><td>{row.actual ?? "—"}</td><td>{row.status === "PENDING" ? "In progress" : row.status === "COMPLETED" ? "Done" : "Skipped"}</td></tr>)}</tbody>
-              </table>
+          <p className="mt-1 text-sm text-[#6B665E]">Most recent saved entry per item per day, from up to 300 revisions. Unlogged items are not shown.</p>
+          {logDays.length ? (
+            <div className="mt-3 space-y-3">
+              {logDays.map(([dayKey, entries], index) => (
+                <details key={dayKey} open={index === 0} className="rounded-xl border border-[#E7E4DC] p-3">
+                  <summary className="cursor-pointer text-sm font-black">
+                    <time dateTime={dayKey}>{dayKey}</time> · {entries.size} saved {entries.size === 1 ? "entry" : "entries"}
+                  </summary>
+                  <ul className="mt-2 divide-y divide-[#E7E4DC]">
+                    {[...entries.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title)).map((row) => {
+                      const unit = row.itemKey.startsWith("metric:") ? row.target?.split(" ").at(-1) : null;
+                      return (
+                        <li key={row.itemKey} className="grid gap-1 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
+                          <div>
+                            <strong className="block">{row.title}</strong>
+                            <span className="text-xs text-[#6B665E]">{row.kind === "HABIT" ? "Habit" : "Nutrition"}</span>
+                          </div>
+                          <div className="min-w-0 break-words">
+                            <span className="block">Actual: {row.actual == null ? "Not logged" : row.actual + (unit ? " " + unit : "")}</span>
+                            {row.target && <span className="block text-xs text-[#6B665E]">Target when logged: {row.target}</span>}
+                          </div>
+                          <span className="font-semibold">
+                            {row.status === "SKIPPED" ? "Skipped" : row.itemKey.startsWith("metric:") && row.actual != null ? "Logged" : row.status === "COMPLETED" ? "Done" : "In progress"}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              ))}
             </div>
           ) : <p className="mt-3 text-sm text-[#6B665E]">No daily entries saved yet.</p>}
         </section>

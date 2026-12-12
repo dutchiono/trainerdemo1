@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { CalendarManager } from "@/components/CalendarManager";
+import { calendarWeek } from "@/lib/calendar-week";
 
 const utcDateKey = (value: Date) => value.toISOString().slice(0, 10);
 const zonedDateKey = (value: Date, timeZone: string) => {
@@ -34,14 +35,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     const events = await prisma.calendarEvent.findMany({ where: { organizationId, startsAt: { gte: new Date() }, status: "SCHEDULED" }, include: { client: { select: { id: true, firstName: true, lastName: true } }, trainer: { select: { name: true } } }, orderBy: { startsAt: "asc" } });
     return <><PageHeader eyebrow="SCHEDULE" title="Upcoming events" description="The scheduled events behind the Upcoming Events dashboard KPI." /><div className="mb-5"><Link href="/calendar" className="font-bold text-[#2A2926] underline">Open weekly calendar</Link></div><div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase text-[#6B665E]"><tr><th className="p-4">Date</th><th>Event</th><th>Client</th><th>Trainer</th><th>Type</th></tr></thead><tbody>{events.map((event) => <tr key={event.id} className="border-b border-[#E7E4DC] last:border-0"><td className="p-4 font-bold">{event.startsAt.toLocaleString("en-US", { timeZone: organization.timezone, dateStyle: "medium", timeStyle: "short" })}</td><td>{event.title}</td><td>{event.client ? <Link href={`/clients/${event.client.id}`} className="font-bold text-[#2A2926] underline">{event.client.firstName} {event.client.lastName}</Link> : "—"}</td><td>{event.trainer?.name || "Unassigned"}</td><td>{event.type.replaceAll("_", " ")}</td></tr>)}</tbody></table>{!events.length && <p className="p-6 text-sm text-[#6B665E]">No upcoming events.</p>}</div></>;
   }
-  const requestedKey = query.week && /^\d{4}-\d{2}-\d{2}$/.test(query.week) ? query.week : zonedDateKey(new Date(), organization.timezone);
-  const requested = new Date(`${requestedKey}T00:00:00Z`);
-  const start = new Date(requested); start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-  const end = new Date(start); end.setUTCDate(end.getUTCDate() + 7);
+  const todayKey = zonedDateKey(new Date(), organization.timezone);
+  const { start, end } = calendarWeek(query.week, todayKey);
   const queryStart = new Date(start.getTime() - 86_400_000);
   const queryEnd = new Date(end.getTime() + 86_400_000);
   const [events, tasks, clients, trainers] = await Promise.all([
-    prisma.calendarEvent.findMany({ where: { organizationId, startsAt: { gte: queryStart, lt: queryEnd } }, include: { client: { select: { firstName: true, lastName: true } }, trainer: { select: { name: true } } }, orderBy: { startsAt: "asc" } }),
+    prisma.calendarEvent.findMany({ where: { organizationId, startsAt: { lt: queryEnd }, endsAt: { gt: queryStart } }, include: { client: { select: { firstName: true, lastName: true } }, trainer: { select: { name: true } } }, orderBy: { startsAt: "asc" } }),
     prisma.task.findMany({ where: { organizationId, status: { not: "CANCELLED" }, scheduledFor: { lt: end }, OR: [{ recurrence: "NONE", scheduledFor: { gte: start } }, { recurrence: { not: "NONE" }, AND: [{ OR: [{ recurrenceEnd: null }, { recurrenceEnd: { gte: start } }] }] }] }, include: { assignee: { select: { id: true, name: true } }, mentions: { include: { user: { select: { id: true, name: true } } } } }, orderBy: { createdAt: "asc" } }),
     prisma.client.findMany({ where: { organizationId, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true }, orderBy: { lastName: "asc" } }),
     prisma.user.findMany({ where: { organizationId, isActive: true, role: { in: ["OWNER", "ADMIN", "TRAINER", "ASSISTANT"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -58,10 +57,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     trainer: item.trainer,
     dateKey: zonedDateKey(item.startsAt, organization.timezone),
     endDate: zonedDateKey(item.endsAt, organization.timezone),
+    lastOccupiedDate: zonedDateKey(new Date(item.endsAt.getTime() - 1), organization.timezone),
     startTime: timeField.format(item.startsAt),
     endTime: timeField.format(item.endsAt),
-    timeLabel: item.startsAt.toLocaleTimeString("en-US", { timeZone: organization.timezone, hour: "numeric", minute: "2-digit" }),
-  })).filter((item) => item.dateKey >= startKey && item.dateKey < endKey);
+    startLabel: item.startsAt.toLocaleTimeString("en-US", { timeZone: organization.timezone, hour: "numeric", minute: "2-digit" }),
+    endLabel: item.endsAt.toLocaleTimeString("en-US", { timeZone: organization.timezone, hour: "numeric", minute: "2-digit" }),
+  })).filter((item) => item.dateKey < endKey && item.lastOccupiedDate >= startKey);
   const weekDays = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setUTCDate(day.getUTCDate() + index); return day; });
   const visibleTasks = tasks.flatMap((task) => weekDays.filter((day) => taskOccursOn(task, day)).map((day) => ({
     id: task.id,
@@ -75,5 +76,5 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     assignee: task.assignee,
     mentions: task.mentions.map((mention) => mention.user),
   })));
-  return <><PageHeader eyebrow="SCHEDULE" title="Schedule board" description="Plan tasks and appointments. Drag tasks to another day, repeat them, assign an owner, and tag teammates." /><CalendarManager timeZone={organization.timezone} weekStart={startKey} events={visibleEvents} tasks={visibleTasks} clients={clients.map((item) => ({ id: item.id, name: `${item.firstName} ${item.lastName}` }))} trainers={trainers} /></>;
+  return <><PageHeader eyebrow="SCHEDULE" title="Coach calendar" description="Plan sessions, check-ins, blocked time, and team tasks." /><CalendarManager key={startKey} todayKey={todayKey} timeZone={organization.timezone} weekStart={startKey} events={visibleEvents} tasks={visibleTasks} clients={clients.map((item) => ({ id: item.id, name: `${item.firstName} ${item.lastName}` }))} trainers={trainers} /></>;
 }

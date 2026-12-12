@@ -79,10 +79,10 @@ export function ClientTodayView({
   const weekPct = scheduledThisWeek > 0 ? Math.round((completedThisWeek / scheduledThisWeek) * 100) : 0;
 
   const startHref = template
-    ? `/workouts/${template.id}?week=${currentWeek}&mode=log`
+    ? `/workouts/${template.id}?week=${currentWeek}${status === "COMPLETED" || template.exercises.length === 0 ? "" : "&mode=log"}`
     : "/workouts";
   const startLabel =
-    status === "COMPLETED" ? "View workout" : status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
+    status === "COMPLETED" || !template?.exercises.length ? "View workout" : status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
 
   return (
     <div className="space-y-7 pb-4">
@@ -124,7 +124,7 @@ export function ClientTodayView({
             >
               <span className="text-lg font-semibold tracking-tight">{startLabel}</span>
               <span className="grid size-10 place-items-center rounded-full bg-[var(--c-bg)]/15">
-                <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-4">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-4">
                   <path d="M8 5.14v14l11-7-11-7z" />
                 </svg>
               </span>

@@ -85,6 +85,8 @@ export function ClientTrainingWeek({
           const isHighlighted = selectedDay === slot.dayNumber;
           const completedExercises = slot.session?.results.filter((r) => r.completed).length || 0;
           const totalExercises = slot.template?.exercises.length || 0;
+          const directAction = totalExercises > 0 && slot.status === "IN_PROGRESS" ? "Resume workout"
+            : totalExercises > 0 && slot.status === "TODAY" ? "Start workout" : null;
 
           return (
             <div
@@ -115,7 +117,7 @@ export function ClientTrainingWeek({
               {/* Right Workout Card or Rest Day */}
               {slot.template ? (
                 <Link
-                  href={`/workouts/${slot.template.id}?week=${weekNumber}`}
+                  href={`/workouts/${slot.template.id}?week=${weekNumber}${directAction ? "&mode=log" : ""}`}
                   className={`group flex items-center justify-between gap-3 rounded-2xl p-4 transition ${
                     slot.status === "COMPLETED"
                       ? "bg-[var(--c-accent)] text-[var(--c-accent-on)] shadow-sm"
@@ -164,7 +166,9 @@ export function ClientTrainingWeek({
                     </div>
                   </div>
 
-                  {slot.status === "COMPLETED" ? (
+                  {directAction ? (
+                    <span className="max-w-20 shrink-0 text-right text-xs font-bold text-[var(--c-accent-text)]">{directAction}</span>
+                  ) : slot.status === "COMPLETED" ? (
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/20">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="size-4">
                         <path d="M5 13l4 4L19 7" />

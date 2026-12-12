@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getViewMode } from "@/lib/view-mode";
-import { getClientWorkspaceData, type ClientSavedResult } from "@/lib/client-experience";
+import { getClientWorkspaceData } from "@/lib/client-experience";
+import { priorWorkoutResults } from "@/lib/workout-history";
 import { ClientWorkoutExperience } from "@/components/client/ClientWorkoutExperience";
 
 export default async function ClientWorkoutDetailPage({
@@ -20,13 +21,15 @@ export default async function ClientWorkoutDetailPage({
 
   const [{ templateId }, query] = await Promise.all([params, searchParams]);
   const requestedWeek = query.week ? Number(query.week) : NaN;
+  const hasRequestedWeek = Number.isInteger(requestedWeek) && requestedWeek >= 1;
   const [workspace, libraryEntries] = await Promise.all([
     getClientWorkspaceData({
       organizationId: session.user.organizationId,
       userId: session.user.id,
       role: session.user.role,
       previewClientId: view.previewClientId,
-      weekNumber: Number.isInteger(requestedWeek) ? requestedWeek : undefined,
+      weekNumber: hasRequestedWeek ? requestedWeek : undefined,
+      includeWorkoutHistory: true,
     }),
     prisma.exerciseLibraryEntry.findMany({
       where: { organizationId: session.user.organizationId, active: true },
@@ -42,8 +45,8 @@ export default async function ClientWorkoutDetailPage({
   if (!template) notFound();
 
   const weekNumber =
-    Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= programData.durationWeeks
-      ? requestedWeek
+    hasRequestedWeek
+      ? Math.min(requestedWeek, programData.durationWeeks)
       : programData.currentWeek;
 
   const savedSession =
@@ -51,22 +54,12 @@ export default async function ClientWorkoutDetailPage({
       (item) => item.templateId === template.id && item.weekNumber === weekNumber,
     ) || null;
 
-  // Find the most recent prior logged result for each exercise in this template
-  const previousResults: Record<string, { weekNumber: number; result: ClientSavedResult }> = {};
-  const priorSessions = programData.sessions
-    .filter((item) => item.templateId === template.id && item.weekNumber < weekNumber)
-    .sort((a, b) => b.weekNumber - a.weekNumber);
-
-  for (const prior of priorSessions) {
-    for (const res of prior.results) {
-      if (!previousResults[res.exerciseId] && (res.completed || res.load || res.actualReps)) {
-        previousResults[res.exerciseId] = { weekNumber: prior.weekNumber, result: res };
-      }
-    }
-  }
+  const previousResults = priorWorkoutResults(programData.sessions, template.id, weekNumber);
+  const initialActive = query.mode === "log" && savedSession?.status !== "COMPLETED";
 
   return (
     <ClientWorkoutExperience
+      key={`${programData.assignmentId}:${template.id}:${weekNumber}:${query.mode === "log"}`}
       assignmentId={programData.assignmentId}
       weekNumber={weekNumber}
       durationWeeks={programData.durationWeeks}
@@ -75,7 +68,7 @@ export default async function ClientWorkoutDetailPage({
       savedSession={savedSession}
       previousResults={previousResults}
       exerciseLibrary={libraryEntries}
-      initialActive={query.mode === "log"}
+      initialActive={initialActive}
     />
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loggedSetSummary, previousWorkoutForMovement, resumeExerciseIndex, splitWorkoutSubstitution, type PreviousWorkoutResult } from "@/lib/workout-history";
 import { feedback } from "@/lib/tactile";
 import { FlagIssueSheet } from "@/components/client/FlagIssueSheet";
 import {
@@ -18,7 +19,6 @@ import {
 } from "@/components/client/AlternateExerciseSheet";
 import type {
   ClientExercise,
-  ClientSavedResult,
   ClientSavedSession,
   ClientWorkoutTemplate,
   SetLogItem,
@@ -67,12 +67,6 @@ function formatRepPreview(sets: string | null, reps: string | null): string {
   return reps;
 }
 
-function extractSubstitution(notes: string): { substitutedName: string | null; cleanNotes: string } {
-  const match = notes.match(/^\[Substituted:\s*([^\]]+)\]\s*/i);
-  if (!match) return { substitutedName: null, cleanNotes: notes };
-  return { substitutedName: match[1].trim(), cleanNotes: notes.slice(match[0].length) };
-}
-
 function buildInitialDrafts(
   exercises: ClientExercise[],
   savedSession: ClientSavedSession | null,
@@ -84,7 +78,7 @@ function buildInitialDrafts(
 
   for (const ex of exercises) {
     const saved = savedById.get(ex.id);
-    const { substitutedName, cleanNotes } = extractSubstitution(saved?.notes || "");
+    const { substitutedName, cleanNotes } = splitWorkoutSubstitution(saved?.notes || "");
     const subMeta = substitutedName ? libByName.get(substitutedName.toLowerCase()) : undefined;
 
     if (saved && saved.setLogs.length > 0) {
@@ -136,13 +130,13 @@ export function ClientWorkoutExperience({
   phaseName: string;
   template: ClientWorkoutTemplate;
   savedSession: ClientSavedSession | null;
-  previousResults: Record<string, { weekNumber: number; result: ClientSavedResult }>;
+  previousResults: Record<string, PreviousWorkoutResult[]>;
   exerciseLibrary: LibraryOption[];
   initialActive?: boolean;
 }) {
   const router = useRouter();
-  const [activeMode, setActiveMode] = useState(initialActive);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeMode, setActiveMode] = useState(initialActive && template.exercises.length > 0);
+  const [activeIndex, setActiveIndex] = useState(() => resumeExerciseIndex(template.exercises, savedSession));
   const [weightUnit, setWeightUnit] = useState<"lb" | "kg">("lb");
   const [drafts, setDrafts] = useState<Record<string, ExerciseDraft>>(() =>
     buildInitialDrafts(template.exercises, savedSession, exerciseLibrary),
@@ -377,7 +371,7 @@ export function ClientWorkoutExperience({
     const currentExercise = template.exercises[activeIndex] || template.exercises[0];
     const resolvedCurrent = getResolvedExercise(currentExercise);
     const currentDraft = drafts[currentExercise.id];
-    const currentPrev = previousResults[currentExercise.id];
+    const currentPrev = previousWorkoutForMovement(previousResults[currentExercise.id], resolvedCurrent.movement);
     const allSetsDone = currentDraft?.setLogs.every((s) => s.completed) ?? false;
     const nextUncheckedSetIdx = currentDraft?.setLogs.findIndex((s) => !s.completed) ?? -1;
     const ytId = extractYouTubeId(resolvedCurrent.videoUrl);
@@ -544,6 +538,7 @@ export function ClientWorkoutExperience({
               }
               title="Previous log history"
               aria-label="Toggle history"
+              aria-expanded={showHistory}
               className={`inline-flex items-center gap-1 text-xs font-bold transition ${
                 showHistory ? "text-[var(--c-accent)]" : "hover:text-[var(--c-ink)]"
               }`}
@@ -609,16 +604,22 @@ export function ClientWorkoutExperience({
             </button>
           </div>
 
-          {/* Coaching Prescription Subtitle */}
-          <p className="mt-2.5 border-b border-[var(--c-border)] pb-3 text-xs text-[var(--c-muted)]">
-            {[
-              currentExercise.target && `Target: ${currentExercise.target}`,
-              currentExercise.intensity && currentExercise.intensity,
-              currentExercise.rest && `Rest: ${currentExercise.rest}`,
-            ]
-              .filter(Boolean)
-              .join(" · ") || "Log each working set below"}
-          </p>
+          <div className="mt-2.5 space-y-1 border-b border-[var(--c-border)] pb-3 text-xs text-[var(--c-muted)]">
+            <p>
+              <strong className="text-[var(--c-ink)]">Target: </strong>
+              {[
+                currentExercise.sets && `${currentExercise.sets} sets`,
+                currentExercise.reps && `${currentExercise.reps} reps`,
+                currentExercise.target,
+                currentExercise.intensity,
+                currentExercise.rest && `Rest: ${currentExercise.rest}`,
+              ].filter(Boolean).join(" · ") || "Log each working set below"}
+            </p>
+            <p>
+              <strong className="text-[var(--c-ink)]">Last logged{currentPrev ? ` (week ${currentPrev.weekNumber})` : ""}: </strong>
+              {currentPrev ? loggedSetSummary(currentPrev.result) : "No prior load or reps for this movement."}
+            </p>
+          </div>
 
           {(currentExercise.intensityDescription || currentExercise.cues || currentExercise.intent) && (
             <div className="mt-3 space-y-2 rounded-2xl bg-[var(--c-accent-soft)] px-3.5 py-3 text-xs text-[var(--c-ink)]">
@@ -1223,12 +1224,15 @@ export function ClientWorkoutExperience({
         <button
           type="button"
           onClick={() => {
-            setActiveIndex(0);
+            setActiveIndex(resumeExerciseIndex(template.exercises, savedSession));
             setActiveMode(true);
           }}
-          className="w-full rounded-full bg-[var(--c-accent)] px-6 py-4 text-base font-black text-[var(--c-accent-on)] shadow-lg transition hover:opacity-95"
+          disabled={template.exercises.length === 0}
+          className="w-full rounded-full bg-[var(--c-accent)] px-6 py-4 text-base font-black text-[var(--c-accent-on)] shadow-lg transition hover:opacity-95 disabled:opacity-55"
         >
-          {savedSession?.status === "COMPLETED"
+          {template.exercises.length === 0
+            ? "No exercises assigned"
+            : savedSession?.status === "COMPLETED"
             ? "Review / Edit Workout Log"
             : savedSession?.status === "IN_PROGRESS"
               ? "Resume Workout"
