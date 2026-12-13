@@ -1,2 +1,7 @@
 import { AthleteAccessForm } from "@/components/AthleteAccessForm";
-export default function Page() { return <AthleteAccessForm mode="register" />; }
+import { requiresAthleteInvite } from "@/lib/athlete-pilot";
+
+export const dynamic = "force-dynamic";
+export default function Page() {
+  return <AthleteAccessForm mode="register" inviteRequired={requiresAthleteInvite()} />;
+}

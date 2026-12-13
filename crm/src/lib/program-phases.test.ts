@@ -75,7 +75,7 @@ test("athlete entry tokens are random, hashed, URL safe and purpose specific", (
   assert.notEqual(token, accessToken());
   assert.match(tokenHash(token), /^[a-f0-9]{64}$/);
   assert.equal(new URL(accessLink("https://example.com", "SIGNUP", token)).pathname, "/client/verify");
-  assert.equal(new URL(accessLink("https://example.com", "RESET", token)).searchParams.get("token"), token);
+  assert.equal(new URLSearchParams(new URL(accessLink("https://example.com", "RESET", token)).hash.slice(1)).get("token"), token);
   assert.equal(validPassword("long-enough-password"), true);
   assert.equal(validPassword("short"), false);
   assert.equal(validPassword("é".repeat(40)), false);

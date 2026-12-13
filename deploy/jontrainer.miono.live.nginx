@@ -1,5 +1,7 @@
+# Load trainer-safe-access-log.conf inside the nginx http block before this file.
 server {
     server_name jontrainer.miono.live;
+    access_log /var/log/nginx/trainer-access.log trainer_safe;
 
     location /.well-known/acme-challenge/ {
         root /srv/miono/www/jontrainer.miono.live/current;
@@ -29,5 +31,6 @@ server {
     listen 80;
     listen [::]:80;
     server_name jontrainer.miono.live;
+    access_log /var/log/nginx/trainer-access.log trainer_safe;
     return 301 https://$host$request_uri;
 }

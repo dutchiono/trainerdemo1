@@ -7,7 +7,7 @@ export function tokenHash(token: string) { return createHash("sha256").update(to
 export function validPassword(password: string) { return password.length >= 12 && Buffer.byteLength(password, "utf8") <= 72; }
 export function accessLink(origin: string, purpose: "SIGNUP" | "RESET", token: string) {
   const url = new URL(purpose === "SIGNUP" ? "/client/verify" : "/client/reset", origin);
-  url.searchParams.set("token", token);
+  url.hash = new URLSearchParams({ token }).toString();
   return url.toString();
 }
 export function clientAccessOrigin() {

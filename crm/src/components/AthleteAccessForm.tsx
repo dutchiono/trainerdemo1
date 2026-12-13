@@ -1,26 +1,40 @@
 "use client";
 import { LegalLinks } from "@/components/LegalLinks";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { athleteTermsPath, athleteTermsVersion } from "@/lib/athlete-terms";
 import { useRouter } from "next/navigation";
 import { BrandWordmark } from "@/components/BrandLogo";
+import { accessUrlToken } from "@/lib/access-url-token";
 
 type Mode = "login" | "register" | "forgot" | "verify" | "reset";
 const input = "mt-1 w-full rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-[#17231F]";
 const primary = "w-full rounded-full bg-[#185B47] px-5 py-3 font-bold text-white disabled:opacity-50";
 const headings: Record<Mode,string> = { login: "Welcome back", register: "Create your account", forgot: "Reset your password", verify: "Finish creating your account", reset: "Choose a new password" };
 
-export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: string }) {
+export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode; inviteRequired?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [complete, setComplete] = useState(false);
+  const needsToken = mode === "reset" || mode === "verify";
+  const [link, setLink] = useState<{ token: string }>();
+  useEffect(() => {
+    if (!needsToken) return;
+    const parsed = accessUrlToken(window.location.href);
+    if (parsed.replacementUrl) window.history.replaceState(window.history.state, "", parsed.replacementUrl);
+    // Read browser-only URL information after hydration. In development's
+    // second Strict Mode setup, keep the token we already removed from the URL.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLink((previous) => previous ?? { token: parsed.token });
+  }, [needsToken]);
+  const token = link?.token ?? "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (needsToken && !token) return;
     const form = new FormData(event.currentTarget);
     const isNewAccount = mode === "register" || mode === "verify";
     const acceptedTermsVersion = form.get("acceptTerms") === "yes" && isNewAccount ? athleteTermsVersion : undefined;
@@ -35,7 +49,7 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
       if (mode === "register") {
         const response = await fetch("/api/client-access/register", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password"), acceptedTermsVersion }),
+          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password"), acceptedTermsVersion, inviteCode: inviteRequired ? form.get("inviteCode") : undefined }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not create your account.");
@@ -83,6 +97,7 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
               <label className="block text-sm font-semibold">First name<input name="firstName" autoComplete="given-name" required maxLength={80} className={input} /></label>
               <label className="block text-sm font-semibold">Last name<input name="lastName" autoComplete="family-name" required maxLength={80} className={input} /></label>
             </>}
+            {mode === "register" && inviteRequired && <label className="block text-sm font-semibold">Invitation code<input className={input} name="inviteCode" required maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="invite-help" /><small id="invite-help" className="mt-1 block font-normal">Use the code and email supplied by your coach.</small></label>}
             {(mode === "login" || mode === "register" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
             {(mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} className={input} /></label>}
             {(mode === "register" || mode === "verify") && (
@@ -92,8 +107,8 @@ export function AthleteAccessForm({ mode, token = "" }: { mode: Mode; token?: st
               </label>
             )}
             {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-            <button disabled={busy || ((mode === "verify" || mode === "reset") && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send secure email link" : mode === "register" || mode === "verify" ? "Create account" : "Update password"}</button>
-            {(mode === "verify" || mode === "reset") && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
+            <button disabled={busy || (needsToken && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send secure email link" : mode === "register" || mode === "verify" ? "Create account" : "Update password"}</button>
+            {needsToken && link && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
           </form>
         )}
         <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#185B47]">
