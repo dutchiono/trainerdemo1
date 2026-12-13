@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { accessLink, accessToken } from "./client-access";
 import { accessUrlToken } from "./access-url-token";
+import { requiresAthleteInvite } from "./athlete-pilot";
 
 const origin = "https://trainer.example.test";
 const token = accessToken();
@@ -28,4 +29,19 @@ test("legacy URLs still work, removing token while preserving unrelated URL stat
 test("ambiguous or malformed tokens are removed without being submitted", () => {
   assert.deepEqual(accessUrlToken(origin + "/client/reset?token=" + token + "&token=" + token), { token: "", replacementUrl: "/client/reset" });
   assert.deepEqual(accessUrlToken(origin + "/client/reset?token=" + token + "#token=bad"), { token: "", replacementUrl: "/client/reset" });
+});
+
+test("only an explicit open mode enables public enrollment", () => {
+  const prior = process.env.TRAINER_SIGNUP_MODE;
+  try {
+    delete process.env.TRAINER_SIGNUP_MODE;
+    assert.equal(requiresAthleteInvite(), true);
+    for (const wrong of ["", "unset", "OPEN", "open ", "invite-only"]) {
+      assert.equal(requiresAthleteInvite(wrong), true);
+    }
+    assert.equal(requiresAthleteInvite("open"), false);
+  } finally {
+    if (prior === undefined) delete process.env.TRAINER_SIGNUP_MODE;
+    else process.env.TRAINER_SIGNUP_MODE = prior;
+  }
 });
