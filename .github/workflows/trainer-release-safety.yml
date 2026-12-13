@@ -5,11 +5,30 @@ on:
     paths:
       - 'deploy/trainer-recovery/**'
       - 'deploy/trainer-identity-fixture/**'
-      - 'crm/tools/schema-recovery/**'
+      - 'deploy/trainer-schema-recovery/**'
       - '.github/workflows/trainer-release-safety.yml'
 permissions:
   contents: read
 jobs:
+  no-production-dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm changes cannot dispatch the production runtime
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          classifier=$(mktemp)
+          trap 'rm -f "$classifier"' EXIT
+          git show "$BASE_SHA:.github/scripts/trainer-runtime-change.sh" > "$classifier"
+          bash .github/scripts/test-trainer-runtime-change.sh
+          test "$(bash "$classifier" "$BASE_SHA" "$MERGE_SHA")" = false
   recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -52,7 +71,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test crm/tools/schema-recovery/gate.test.mjs crm/tools/schema-recovery/orchestrator.test.mjs
+      - run: node --test deploy/trainer-schema-recovery/gate.test.mjs deploy/trainer-schema-recovery/orchestrator.test.mjs
   identities:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

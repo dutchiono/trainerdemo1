@@ -1,6 +1,6 @@
 # Schema recovery receipt guard (standalone, not deployed)
 
-Run `node --test crm/tools/schema-recovery/gate.test.mjs`. Tests use temporary Ed25519 keys and an in-memory database fixture, with no secrets, packages, network services, or deployment.
+Run `node --test deploy/trainer-schema-recovery/gate.test.mjs`. Tests use temporary Ed25519 keys and an in-memory database fixture, with no secrets, packages, network services, or deployment.
 
 The guard verifies a signed, recent receipt against trusted environment, exact release Git SHA, deployment attempt ID and before/after schema SHA-256 digests. The encrypted backup ID/digest, disposable restore check identifier and matching restored digest, confirmation, and expiry are signed together. All validation is fail-closed before the migration callback. A failed migration does not automatically restore anything.
 
