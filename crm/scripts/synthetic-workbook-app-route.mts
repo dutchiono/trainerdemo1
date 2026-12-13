@@ -132,7 +132,7 @@ try {
   const email = "owner-t10@example.test";
   const owner = await prisma.user.create({data:{email,name:"Synthetic Owner",organizationId:organization.id,role:"OWNER",passwordHash:await hash(password,8)}});
   for (const [externalId, sourceRole] of [[sourceId,"SOURCE"],[mirrorId,"HUMAN_MIRROR"]]) {
-    await prisma.externalDataSource.create({data:{organizationId:organization.id,externalId,sourceRole,title:externalId,url:"https://example.test/"+externalId}});
+    await prisma.externalDataSource.create({data:{organizationId:organization.id,externalId,sourceRole,manifestVersion:"synthetic-t10-v1",title:externalId,url:"https://example.test/"+externalId}});
   }
   for (let attempt=0;attempt<40;attempt++) {
     if (child.exitCode!==null) throw new Error("test app exited");
@@ -141,7 +141,9 @@ try {
   }
   const cookie = new Map<string,string>();
   async function request(path:string, options:RequestInit={}) {
-    const response=await fetch(app+path,{...options,redirect:"manual",headers:{...options.headers,cookie:[...cookie.values()].join("; ")}});
+    const headers=new Headers(options.headers);
+    headers.set("cookie",[...cookie.values()].join("; "));
+    const response=await fetch(app+path,{...options,redirect:"manual",headers});
     for (const c of response.headers.getSetCookie()) {
       const pair=c.split(";")[0];
       cookie.set(pair.split("=")[0],pair);
@@ -193,7 +195,7 @@ try {
   assert.deepEqual(violations,[]);
   console.log("PASS: signed-in coach opened Data Sync; app sent one RAW batch; rejection preserved both worksheets and SQL; a valid batch preserved Notes/Cues, formulas, row IDs, and duplicates and imported the resulting mirror into disposable Postgres.");
 } finally {
-  if (child.exitCode===null){child.kill(); await once(child,"close");}
+  if (child.exitCode===null && child.signalCode===null){child.kill(); await once(child,"close");}
   await new Promise<void>((resolve,reject)=>fixture.close(error=>error?reject(error):resolve()));
   await prisma.$disconnect();
   await rm(stagingRoot,{recursive:true,force:true});
