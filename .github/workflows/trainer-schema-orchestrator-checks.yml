@@ -1,0 +1,43 @@
+name: Trainer schema migration integration fixture
+
+on:
+  push:
+    branches: [dot/trainer-schema-orchestrator-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-postgres:
+    if: github.ref == 'refs/heads/dot/trainer-schema-orchestrator-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: schema_fixture
+          POSTGRES_USER: schema_fixture
+          POSTGRES_PASSWORD: schema_fixture
+        ports:
+          - 55471:5432
+        options: >-
+          --health-cmd "pg_isready -U schema_fixture -d schema_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      SCHEMA_FIXTURE_DSN: postgresql://schema_fixture:schema_fixture@127.0.0.1:55471/schema_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify checkout and local fixture client
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          command -v psql
+      - name: Verify receipt and one-time migration integration
+        run: node --test crm/tools/schema-recovery/gate.test.mjs crm/tools/schema-recovery/orchestrator.test.mjs
