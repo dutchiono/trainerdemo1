@@ -1,0 +1,77 @@
+name: Trainer inactive pilot release artifact
+on:
+  push:
+    branches: [dot/trainer-t03-inactive-release]
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/dot/trainer-t03-inactive-release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PILOT_SHA: 'e5ab729438d0c955e851ca98769809b87823cc89'
+      HISTORICAL_STAGE: 'd7f68756ed18e685e14800abf1b2be95b1e8fd0f'
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/fixture_only
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Package tracked bytes for exact pilot, excluding all fixture and host files
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PILOT_SHA"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD | grep -cv '^\.github/workflows/trainer-t03-inactive-release.yml$' || true)" = 0
+          mkdir -p "$RUNNER_TEMP/trainer-source" "$RUNNER_TEMP/trainer-receipt"
+          out="$RUNNER_TEMP/trainer-receipt"
+          archive="trainer-$PILOT_SHA.tar.gz"
+          git archive --format=tar "$PILOT_SHA:crm" | gzip -n > "$out/$archive"
+          python3 - "$out/$archive" <<'PY'
+          import sys, tarfile
+          from pathlib import PurePosixPath
+          with tarfile.open(sys.argv[1]) as archive:
+              paths = set()
+              for m in archive.getmembers():
+                  p = PurePosixPath(m.name)
+                  assert not p.is_absolute() and ".." not in p.parts
+                  assert m.isdir() or m.isfile(), f"unsupported tar member type: {m.name}"
+                  assert not any(x.casefold() in {"node_modules", ".next", ".git", ".env"} or
+                                 x.casefold().startswith(".env.") and x.casefold() != ".env.example"
+                                 for x in p.parts), f"unexpected tar member: {m.name}"
+                  assert m.name not in paths
+                  paths.add(m.name)
+              assert {"package.json", "package-lock.json", "prisma/schema.prisma"} <= paths
+          PY
+          tar -xzf "$out/$archive" -C "$RUNNER_TEMP/trainer-source"
+          (
+            cd "$out"
+            sha256sum "$archive" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+            {
+              printf 'status=inactive-source-only\ntarget=isolated-synthetic-staging-only\nrelease=%s\ncrm_tree=%s\n' "$PILOT_SHA" "$(git -C "$GITHUB_WORKSPACE" rev-parse "$PILOT_SHA:crm")"
+              printf 'production_apply_enabled=false\nstaging_apply_enabled=false\n'
+              printf 'historical_staging_reference=%s\n' "$HISTORICAL_STAGE"
+              printf 'historical_reference_is_current=false\n'
+              sha256sum "$RUNNER_TEMP/trainer-source/prisma/schema.prisma" | cut -d ' ' -f1 | xargs printf 'pilot_schema_sha256=%s\n'
+            } > release-receipt.txt
+          )
+      - name: Validate the same archived source without any staging or external integration
+        working-directory: ${{ runner.temp }}/trainer-source
+        run: |
+          set -euo pipefail
+          npm ci
+          npx prisma generate
+          npm run lint
+          npm run typecheck
+          npm run build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trainer-inactive-pilot-${{ env.PILOT_SHA }}
+          path: ${{ runner.temp }}/trainer-receipt/
+          if-no-files-found: error
+          retention-days: 14
