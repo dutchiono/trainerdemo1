@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { hash } from "bcryptjs";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma/client";
+
+const origin = "http://127.0.0.1:3121";
+const dsn = "postgresql://qa:qa@127.0.0.1:55461/trainer_walk";
+assert.equal(process.env.DATABASE_URL, dsn, "Only the reserved disposable database is allowed");
+assert.equal(process.env.NEXTAUTH_URL, origin);
+assert.equal(process.env.TRAINER_SIGNUP_MODE, "invite-only");
+for (const key of ["STRIPE_SECRET_KEY", "RESEND_API_KEY", "SMTP_HOST", "GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_SERVICE_ACCOUNT_JSON_BASE64"]) {
+  assert(!process.env[key], "External integration must stay disabled: " + key);
+}
+const require = createRequire(import.meta.url);
+const pw = require(process.env.TRAINER_TEST_PLAYWRIGHT_PATH || "playwright");
+const prisma = new PrismaClient({ adapter: new PrismaPg(dsn) });
+const browser = await pw.webkit.launch();
+const password = "synthetic-fixture-use-only";
+const timezone = "America/New_York";
+const terms = "2026-12-12";
+type Response = { status(): number; text(): Promise<string>; json(): Promise<Record<string, unknown>> };
+type BrowserResponse = Response & { url(): string; request(): { method(): string } };
+async function checked(response: Response, status: number) {
+  assert.equal(response.status(), status, await response.text());
+  return response.json();
+}
+function wall(d: Date) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d).replace(" ", "T");
+}
+function appointmentLabel(d: Date) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(d);
+}
+function pass(text: string) { console.log("PASS " + text); }
+try {
+  assert.equal(await prisma.organization.count(), 0, "Start with an empty disposable database");
+  const org = await prisma.organization.create({ data: { slug: "trainer-jon", name: "Synthetic Trainer", timezone } });
+  const outsiderOrg = await prisma.organization.create({ data: { slug: "synthetic-other", name: "Other Workspace" } });
+  const passwordHash = await hash(password, 8);
+  const createUser = (email: string, role: "OWNER" | "TRAINER" | "CLIENT", organizationId = org.id) => prisma.user.create({ data: { email, role, organizationId, name: email.split("@")[0], passwordHash } });
+  const owner = await createUser("coach@example.test", "OWNER");
+  const trainer = await createUser("trainer@example.test", "TRAINER");
+  const outsider = await createUser("outsider@example.test", "OWNER", outsiderOrg.id);
+  const otherAthlete = await createUser("other@example.test", "CLIENT");
+  const uninvited = await prisma.client.create({ data: { organizationId: org.id, userId: otherAthlete.id, status: "LEAD", firstName: "Other", lastName: "Fixture" } });
+  const athleteEmail = "athlete@example.test";
+  const invite = execFileSync(process.execPath, ["--import", "tsx", "scripts/issue-athlete-pilot-invite.ts"], { input: athleteEmail + "\n", encoding: "utf8" }).trim();
+  const output = { firstName: "QA", lastName: "Athlete", email: athleteEmail, password, acceptedTermsVersion: terms };
+  const ac = await browser.newContext({ ...pw.devices["iPhone 13"], timezoneId: "Asia/Tokyo" });
+  const cp = await browser.newContext({ ...pw.devices["iPhone 13"], timezoneId: "America/Los_Angeles" });
+  const tc = await browser.newContext(), oc = await browser.newContext(), bc = await browser.newContext();
+  const applications = [ac, cp] as const;
+  for (const context of applications) {
+    await context.route("**/*", (route: { request(): { url(): string }; abort(): Promise<void>; continue(): Promise<void> }) => {
+      return new URL(route.request().url()).origin === origin ? route.continue() : route.abort();
+    });
+    await context.addInitScript(() => {
+      Object.defineProperty(window, "__fixturePromptCalls", { value: [] as string[] });
+      const calls = (window as unknown as { __fixturePromptCalls: string[] }).__fixturePromptCalls;
+      if ("Notification" in window) Notification.requestPermission = () => { calls.push("notification-permission"); return Promise.resolve("denied"); };
+      if ("PushManager" in window) PushManager.prototype.subscribe = () => { calls.push("push-subscribe"); return Promise.reject(new Error("Blocked by fixture")); };
+      window.addEventListener("pagehide", () => { if (calls.length) sessionStorage.setItem("fixture-prompt", "yes"); });
+    });
+  }
+  async function login(context: typeof cp, email: string, portal = "trainer") {
+    const csrf = await checked(await context.request.get(origin + "/api/auth/csrf"), 200);
+    await context.request.post(origin + "/api/auth/callback/credentials", { form: { csrfToken: String(csrf.csrfToken), email, password, portal, callbackUrl: origin + "/dashboard", json: "true" } });
+    const session = await context.request.get(origin + "/api/auth/session").then((r: Response) => r.json());
+    assert.equal((session.user as { email: string })?.email, email);
+  }
+  await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
+  const athlete = await ac.newPage();
+  assert.equal((await ac.request.post(origin + "/api/client-access/register", { data: output })).status(), 403);
+  await athlete.goto(origin + "/client/register");
+  await athlete.getByLabel("Email", { exact: true }).fill(athleteEmail);
+  await athlete.getByLabel("First name").fill(output.firstName);
+  await athlete.getByLabel("Last name").fill(output.lastName);
+  await athlete.getByLabel("Invitation code").fill(invite);
+  await athlete.locator('input[name="password"]').fill(password);
+  await athlete.getByRole("checkbox").check();
+  await athlete.getByRole("button", { name: "Create account", exact: true }).click();
+  await athlete.waitForURL("**/onboarding");
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: athleteEmail } });
+  const lead = await prisma.client.findUniqueOrThrow({ where: { userId: user.id } });
+  assert.equal(lead.status, "LEAD");
+  assert.equal(lead.optionalCoachingDataOptInAt, null);
+  assert.equal(await prisma.auditEvent.count({ where: { organizationId: org.id, actorId: user.id, action: "athlete.terms.accepted" } }), 1);
+  assert.equal((await ac.request.post(origin + "/api/client-access/register", { data: { ...output, inviteCode: invite } })).status(), 403);
+  pass("invite required and consumed; athlete signs in directly to onboarding; terms recorded and default privacy off");
+  const activationUrl = origin + "/api/clients/" + lead.id + "/activate-pilot";
+  for (const [context, expected] of [[ac, 403], [tc, 403], [oc, 404]] as const) {
+    assert.equal((await context.request.post(activationUrl, { data: {} })).status(), expected);
+  }
+  assert.equal((await cp.request.post(activationUrl, { data: {}, headers: { origin: "https://example.test", "sec-fetch-site": "cross-site" } })).status(), 403);
+  assert.equal((await cp.request.post(origin + "/api/clients/" + uninvited.id + "/activate-pilot", { data: {} })).status(), 404);
+  const coach = await cp.newPage();
+  await coach.goto(origin + "/clients?status=LEAD");
+  await coach.getByRole("link", { name: "QA Athlete", exact: true }).click();
+  const activation = coach.waitForResponse((res: BrowserResponse) => res.url() === activationUrl && res.request().method() === "POST");
+  await coach.getByRole("button", { name: "Activate pilot athlete", exact: true }).click();
+  await checked(await activation, 200);
+  const activated = await prisma.client.findUniqueOrThrow({ where: { id: lead.id }, include: { invoices: true, subscriptions: true } });
+  assert.equal(activated.status, "ACTIVE");
+  assert.equal(activated.optionalCoachingDataOptInAt, null);
+  assert.equal(activated.invoices.length + activated.subscriptions.length, 0);
+  assert.equal(await prisma.auditEvent.count({ where: { organizationId: org.id, actorId: owner.id, action: "athlete.pilot_lead.activated", entityId: lead.id } }), 1);
+  assert.equal((await cp.request.post(activationUrl, { data: {} })).status(), 404);
+  pass("owner activates through actual Clients UI with no fixture status promotion; unsafe actor/tenant/origin/lead/replay denied, no billing or consent writes");
+  const now = new Date();
+  const today = wall(now).slice(0, 10);
+  const monday = new Date(today + "T12:00:00Z");
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const post = (path: string, data: unknown) => cp.request.post(origin + path, { data });
+  const program = await checked(await post("/api/workouts/programs", { name: "QA program", description: "Disposable", durationWeeks: 4 }), 201);
+  await checked(await post("/api/workouts/programs/" + program.id + "/revision", {
+    name: "QA program", durationWeeks: 4, phaseName: "Base", phaseStage: "START", startWeek: 1, endWeek: 4, trackKey: "STANDARD",
+    workouts: [{ name: "QA workout", dayLabel: "Monday", scheduledDays: [1], sessionFocus: "Full Body", exercises: [{ movement: "QA movement", sets: "1", reps: "8" }] }],
+  }), 200);
+  const { id: assignmentId } = await checked(await post("/api/workouts/assign", { clientId: lead.id, workoutProgramId: program.id, startsOn: monday.toISOString().slice(0, 10) }), 201);
+  const template = await prisma.assignedWorkoutTemplate.findFirstOrThrow({ where: { programAssignmentId: String(assignmentId) }, include: { exercises: true } });
+  assert.equal(template.exercises[0].movement, "QA movement");
+
+  let startAt = new Date(Math.floor(now.getTime() / 60000) * 60000 + 3600000);
+  if (wall(startAt).slice(0, 10) !== wall(new Date(startAt.getTime() + 75 * 60000)).slice(0, 10)) {
+    startAt = new Date(startAt.getTime() + 3 * 3600000);
+  }
+  const start = wall(startAt), end = wall(new Date(startAt.getTime() + 45 * 60000));
+  await coach.goto(origin + "/calendar?week=" + start.slice(0, 10));
+  await coach.getByRole("button", { name: "Add appointment", exact: true }).click();
+  const form = coach.locator("form").filter({ has: coach.getByRole("button", { name: "Save appointment" }) });
+  await form.getByLabel("Title").fill("QA appointment");
+  await form.getByLabel("Athlete").selectOption(lead.id);
+  await form.getByLabel("Trainer").selectOption(owner.id);
+  await form.getByLabel("Start date").fill(start.slice(0, 10));
+  await form.getByLabel("Start time").fill(start.slice(11));
+  if (start.slice(0, 10) !== end.slice(0, 10)) await form.getByLabel(/End date/).fill(end.slice(0, 10));
+  await form.getByLabel("End time").fill(end.slice(11));
+  const invalid = await form.locator(":invalid").evaluateAll((controls: HTMLInputElement[]) => controls.map((input) => [input.name, input.value, input.validationMessage]));
+  assert.deepEqual(invalid, [], "Calendar form fields must be browser-valid before submitting");
+  const posted = coach.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/calendar" && res.request().method() === "POST");
+  await form.getByRole("button", { name: "Save appointment" }).click();
+  const created = await checked(await posted.catch(async (error: unknown) => {
+    throw new Error("Calendar form did not submit; current form message: " + (await form.getByRole("alert").allTextContents()).join(" "), { cause: error });
+  }), 201);
+  assert.equal(Date.parse(String(created.startsAt)), startAt.getTime());
+  assert.equal((await post("/api/calendar", { title: "Overlap", clientId: lead.id, trainerId: owner.id, type: "SESSION", start, end })).status(), 409);
+  await athlete.goto(origin + "/dashboard");
+  await athlete.getByText("Within 24 hours", { exact: true }).waitFor();
+  const reminder = athlete.getByRole("listitem").filter({ hasText: "QA appointment" });
+  await reminder.getByText(appointmentLabel(startAt), { exact: true }).waitFor();
+  assert.equal(await athlete.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "Asia/Tokyo");
+  assert.equal(await coach.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "America/Los_Angeles");
+  const other = await bc.newPage(); await other.goto(origin + "/dashboard");
+  assert.equal(await other.getByText("QA appointment", { exact: true }).count(), 0);
+  const moved = new Date(startAt.getTime() + 48 * 3600000);
+  const movedStart = wall(moved), movedEnd = wall(new Date(moved.getTime() + 45 * 60000));
+  const appointment = coach.locator("article").filter({ hasText: "QA appointment" }).first();
+  await appointment.getByRole("button", { name: "Reschedule", exact: true }).click();
+  const edit = coach.locator("form").filter({ has: coach.getByRole("button", { name: "Save appointment" }) });
+  await edit.getByLabel("Start date").fill(movedStart.slice(0, 10));
+  await edit.getByLabel("Start time").fill(movedStart.slice(11));
+  await edit.getByLabel(/End date/).fill(movedEnd.slice(0, 10) === movedStart.slice(0, 10) ? "" : movedEnd.slice(0, 10));
+  await edit.getByLabel("End time").fill(movedEnd.slice(11));
+  const movedResponse = coach.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/calendar/" + created.id && res.request().method() === "PATCH");
+  await edit.getByRole("button", { name: "Save appointment" }).click();
+  const rec = await checked(await movedResponse, 200);
+  assert.equal(rec.ok, true);
+  assert.equal((await prisma.calendarEvent.findUniqueOrThrow({ where: { id: String(created.id) } })).startsAt.getTime(), moved.getTime());
+  await athlete.reload();
+  await reminder.getByText(appointmentLabel(moved), { exact: true }).waitFor();
+  assert.equal(await reminder.getByText("Within 24 hours", { exact: true }).count(), 0);
+  assert.equal(await reminder.getByText(appointmentLabel(startAt), { exact: true }).count(), 0);
+  await coach.goto(origin + "/calendar?week=" + movedStart.slice(0, 10));
+  const cancelResponse = coach.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/calendar/" + created.id && res.request().method() === "PATCH");
+  await coach.locator("article").filter({ hasText: "QA appointment" }).first().getByRole("button", { name: "Cancel", exact: true }).click();
+  await checked(await cancelResponse, 200);
+  await athlete.reload();
+  assert.equal(await athlete.getByText("QA appointment", { exact: true }).count(), 0);
+  pass("authorized coach publishes/assigns program and schedules via calendar UI; organization timezone, conflict, privacy, reschedule and cancellation verified");
+
+  await athlete.goto(origin + "/workouts/" + template.id + "?week=1&mode=log");
+  await athlete.getByText("QA movement", { exact: true }).first().waitFor();
+  assert.equal(await athlete.getByRole("button", { name: "Swap exercise", exact: true }).count(), 0);
+  await athlete.getByRole("button", { name: "Mark set 1 complete", exact: true }).click();
+  await athlete.getByRole("button", { name: "Minimize rest timer" }).click();
+  await athlete.getByRole("button", { name: "Finish Workout", exact: true }).click();
+  const finish = athlete.getByRole("dialog", { name: "Finish workout" });
+  await finish.getByText(/Optional pain and notes are off/).waitFor();
+  const saved = athlete.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/workouts/log" && res.request().method() === "POST");
+  await finish.getByRole("button", { name: "Complete & Save Workout" }).click();
+  const workout = await checked(await saved, 200);
+  const row = await prisma.workoutSession.findUniqueOrThrow({ where: { id: String(workout.id) }, include: { results: true } });
+  assert.equal(row.status, "COMPLETED"); assert.equal(row.painLevel, null); assert.equal(row.notes, null); assert.equal(row.results[0].completed, true);
+  await coach.goto(origin + "/clients/" + lead.id);
+  await coach.getByText(/1 logged workout/i).waitFor();
+  assert.equal((await bc.request.post(origin + "/api/workouts/log", { data: { assignmentId, templateId: template.id, weekNumber: 1, status: "COMPLETED", results: [] } })).status(), 404);
+  pass("opted-out athlete sees read-only movement name and saves basic workout; coach sees it; other athlete cannot log this assignment");
+
+  await prisma.nutritionPlan.create({ data: { clientId: lead.id, proteinGrams: 140 } });
+  const nutrition = origin + "/coaching?section=nutrition";
+  await athlete.goto(nutrition);
+  await athlete.getByText(/Optional daily logging is off/).waitFor();
+  assert.equal(await athlete.getByLabel("Actual (g)", { exact: true }).count(), 0);
+  const actual = { dayKey: today, itemKey: "metric:proteinGrams", status: "COMPLETED", actual: "139", expectedTarget: "140 g", expectedTitle: "Protein", expectedAssignmentId: assignmentId };
+  assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
+  await athlete.goto(origin + "/profile");
+  const privacy = athlete.getByRole("switch", { name: "Optional coaching data" });
+  assert.equal(await privacy.getAttribute("aria-checked"), "false");
+  await privacy.click();
+  await athlete.getByText("Optional coaching data is on.", { exact: true }).waitFor();
+  await athlete.goto(nutrition);
+  await athlete.getByLabel("Actual (g)", { exact: true }).fill("139");
+  await athlete.getByRole("button", { name: "Log amount", exact: true }).click();
+  await athlete.getByText("Saved amount: 139 g", { exact: true }).waitFor();
+  await athlete.goto(origin + "/profile");
+  assert.equal(await privacy.getAttribute("aria-checked"), "true");
+  await privacy.click();
+  await athlete.getByText("Optional coaching data is off.", { exact: true }).waitFor();
+  await athlete.goto(nutrition);
+  await athlete.getByText(/Optional daily logging is off/).waitFor();
+  assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
+  assert.equal(await prisma.dailyCoachingLog.count({ where: { clientId: lead.id } }), 1);
+  pass("consent gates UI and server; opted-in nutrition saves; revocation stops new writes and preserves history");
+  for (const [page, role, accountId] of [[coach, "coach", owner.id], [athlete, "athlete", user.id]] as const) {
+    await page.goto(origin + "/dashboard");
+    const guide = page.getByRole("dialog");
+    if (await guide.isVisible()) await guide.getByRole("button", { name: "Skip guide" }).click();
+    const restart = page.getByRole("button", { name: `Restart ${role} guide` });
+    await restart.click();
+    await guide.getByText(/guide · 1 of 3/i).waitFor();
+    await guide.getByRole("button", { name: "Next", exact: true }).click();
+    await guide.getByRole("button", { name: "Next", exact: true }).click();
+    await guide.getByRole("button", { name: "Done", exact: true }).click();
+    await guide.waitFor({ state: "hidden" });
+    const key = `trainer-workspace-guide-v2:${accountId}:${role}`;
+    await page.waitForFunction((k: string) => localStorage.getItem(k) === "yes", key);
+    await page.reload();
+    await restart.waitFor();
+    assert.equal(await guide.isVisible(), false);
+    await restart.click();
+    await guide.getByText(/guide · 1 of 3/i).waitFor();
+    // The native dialog queues its close event; hidden does not mean onClose has saved.
+    await page.evaluate((k: string) => localStorage.removeItem(k), key);
+    await guide.getByRole("button", { name: "Skip guide" }).click();
+    await page.waitForFunction((k: string) => localStorage.getItem(k) === "yes", key);
+    // Simulate a new account on the same browser with another account already completed.
+    await page.evaluate((k: string) => { localStorage.removeItem(k); localStorage.setItem(k.replace(/v2:[^:]+:/, "v2:other-fixture:"), "yes"); }, key);
+    await page.reload();
+    await guide.getByText(/guide · 1 of 3/i).waitFor();
+    await guide.getByRole("button", { name: "Skip guide" }).click();
+  }
+  for (const page of [coach, athlete]) {
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("fixture-prompt")), null);
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { __fixturePromptCalls: string[] }).__fixturePromptCalls), []);
+  }
+  pass("coach and athlete Help finishes and restarts in iPhone 13 emulated WebKit; no notification permission or push subscription");
+} finally {
+  await browser.close();
+  await prisma.$disconnect();
+}
