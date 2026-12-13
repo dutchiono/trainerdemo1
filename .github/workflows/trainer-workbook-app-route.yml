@@ -1,0 +1,54 @@
+name: Workbook app route rehearsal
+on:
+  pull_request:
+    branches: [dot/trainer-pilot-activation]
+    paths:
+      - 'crm/scripts/synthetic-workbook-app-route.mts'
+      - '.github/workflows/trainer-workbook-app-route.yml'
+      - 'crm/src/lib/sheets/**'
+      - 'crm/src/app/api/data-sync/sync/route.ts'
+permissions:
+  contents: read
+jobs:
+  disposable-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://qa:qa@127.0.0.1:55464/trainer_workbook_qa
+      NEXTAUTH_URL: http://127.0.0.1:3124
+      NEXTAUTH_SECRET: only-a-synthetic-local-fixture-auth-key
+      TRAINER_SIGNUP_MODE: invite-only
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: trainer_workbook_qa
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+        ports:
+          - '127.0.0.1:55464:5432'
+        options: >-
+          --health-cmd "pg_isready -U qa -d trainer_workbook_qa"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: crm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm exec -- prisma generate --config prisma7.config.ts
+      - name: Create only the disposable test schema
+        run: |
+          test "$DATABASE_URL" = postgresql://qa:qa@127.0.0.1:55464/trainer_workbook_qa
+          npm exec -- prisma db push --config prisma7.config.ts
+      - run: npm run build
+      - name: Exercise live app route against loopback-only fixture
+        run: node --import tsx scripts/synthetic-workbook-app-route.mts
