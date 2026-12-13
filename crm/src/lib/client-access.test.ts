@@ -3,6 +3,7 @@ import test from "node:test";
 import { accessLink, accessToken } from "./client-access";
 import { accessUrlToken } from "./access-url-token";
 import { requiresAthleteInvite } from "./athlete-pilot";
+import { validConsentOrigin } from "./consent-origin";
 
 const origin = "https://trainer.example.test";
 const token = accessToken();
@@ -43,5 +44,21 @@ test("only an explicit open mode enables public enrollment", () => {
   } finally {
     if (prior === undefined) delete process.env.TRAINER_SIGNUP_MODE;
     else process.env.TRAINER_SIGNUP_MODE = prior;
+  }
+});
+
+test("consent writes trust only explicit canonical origins, not sites or malformed input", () => {
+  const primary = "https://trainer.example.test";
+  const lab = "http://127.0.0.1:3121";
+  const allowed = ["unsupported", primary + "/", lab];
+  assert.equal(validConsentOrigin(primary, "same-origin", allowed), true);
+  assert.equal(validConsentOrigin(lab, null, allowed), true);
+  assert.equal(validConsentOrigin(primary, "same-origin", []), false);
+  for (const origin of [null, "", "null", "https://portal.example.test", primary + "/",
+    "http://trainer.example.test", "https://user@trainer.example.test", lab + "/"]) {
+    assert.equal(validConsentOrigin(origin, "same-origin", allowed), false);
+  }
+  for (const metadata of ["cross-site", "same-site", "none", ""]) {
+    assert.equal(validConsentOrigin(primary, metadata, allowed), false);
   }
 });

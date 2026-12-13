@@ -16,3 +16,7 @@ This change adds an environment gate and requires no database migration. Set `TR
 4. Owners and admins can activate an invite-accepted lead from **Clients → Lead → the athlete → Activate pilot athlete**. Activation changes scheduling/program eligibility only. It does not charge them, mark anything paid, or opt them in to optional data. Existing leads without recorded invite acceptance cannot use this action.
 
 Before production, verify a synthetic athlete's signup and password reset in staging, verify no-code signup and the legacy verification route reject account creation, and ensure staff can securely issue/replace a code without recording it. Keep the same restrictions on the production cutoff. Rolling back to a version without the gate reopens public registration; it is not a safe rollback while relying on invite-only mode.
+
+## Browser origin for optional coaching consent
+
+The athlete consent switch sends a same-origin JSON request to the public app. Configure `NEXTAUTH_URL` or `APP_URL` with the exact browser-facing HTTPS origin for the intended environment before authorizing rollout. Reverse proxies may use a different internal host/port, but must preserve the browser's `Origin` and optional `Sec-Fetch-Site` headers. Do not replace them from forwarded host values; aliases should redirect to the configured canonical origin. Configured loopback HTTP is accepted only for the existing disposable browser fixture. Missing canonical configuration must not silently open consent writes.

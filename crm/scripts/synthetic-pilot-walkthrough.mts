@@ -261,6 +261,16 @@ try {
   } finally { await guest.close(); }
   assert.equal((await cp.request.put(prefsUrl, { data: { enabled: true } })).status(), 403);
   assert.equal((await ac.request.put(prefsUrl, { data: { enabled: true }, headers: { origin: "https://example.test", "sec-fetch-site": "cross-site" } })).status(), 403);
+  assert.equal((await ac.request.put(prefsUrl, { data: { enabled: true } })).status(), 403);
+  assert.equal((await ac.request.put(prefsUrl, { data: { enabled: true }, headers: { origin, "sec-fetch-site": "same-site" } })).status(), 403);
+  assert.equal((await ac.request.put(prefsUrl, { data: { enabled: true, clientId: uninvited.id },
+    headers: { origin, "sec-fetch-site": "same-origin" } })).status(), 400);
+  assert.equal((await ac.request.put(prefsUrl, { data: '{"enabled":true}',
+    headers: { origin, "sec-fetch-site": "same-origin", "content-type": "application/json-invalid" } })).status(), 415);
+  assert.equal(await prisma.auditEvent.count({ where: { entityType: "Client", entityId: lead.id,
+    action: "privacy.optional_coaching_data.enabled" } }), 0);
+  assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: uninvited.id } })).optionalCoachingDataOptInAt, null);
+
   assert.equal((await ac.request.post(checkinUrl, { data: wellness })).status(), 403);
   assert.equal((await cp.request.post(checkinUrl, { data: wellness })).status(), 403);
   assert.equal((await cp.request.put(metricsUrl, { data: bodyMetrics })).status(), 403);
@@ -269,7 +279,7 @@ try {
   assert.equal(await prisma.nutritionPlan.count({ where: { clientId: lead.id } }), 0);
   assert.equal(await prisma.nutritionPlanHistory.count({ where: { clientId: lead.id } }), 0);
   assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: lead.id } })).optionalCoachingDataOptInAt, null);
-  pass("optional weekly wellness and nutrition body metrics are blocked by default; coach and cross-site consent writes fail closed");
+  pass("optional weekly wellness and nutrition body metrics are blocked by default; coach, missing-origin, non-same-origin and mis-scoped consent writes fail closed");
 
   await prisma.nutritionPlan.create({ data: { clientId: lead.id, proteinGrams: 140 } });
   const nutrition = origin + "/coaching?section=nutrition";
