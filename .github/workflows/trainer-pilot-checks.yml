@@ -1,0 +1,54 @@
+name: Trainer pilot checks
+on:
+  pull_request:
+    branches: ['dot/trainer-pilot-activation']
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  pilot-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      NEXT_TELEMETRY_DISABLED: '1'
+    defaults:
+      run:
+        working-directory: crm
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: crm/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Test access, calendar, reminders and workout history
+        run: npx tsx --test src/lib/client-access.test.ts src/lib/program-phases.test.ts src/lib/workout-history.test.ts tests/appointment-time.test.mjs tests/calendar-week.test.mjs tests/schedule-reminders.test.mjs
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
+  synthetic-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install fixture tools on disposable GitHub runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age postgresql
+          pg_bin=$(find /usr/lib/postgresql -path '*/bin/initdb' -print | sort -V | tail -n 1)
+          test -x "$pg_bin"
+          dirname "$pg_bin" >> "$GITHUB_PATH"
+      - name: Rehearse recovery using synthetic data only
+        run: |
+          bash deploy/trainer-recovery/test-safety.sh
+          bash deploy/trainer-recovery/test-synthetic.sh
