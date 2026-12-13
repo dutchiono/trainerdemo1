@@ -54,6 +54,10 @@ jobs:
           bash deploy/trainer-recovery/test-synthetic.sh
 
   athlete-browser-walkthrough:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -72,6 +76,7 @@ jobs:
           --health-retries 15
     env:
       DATABASE_URL: postgresql://qa:qa@127.0.0.1:55461/trainer_walk
+      TRAINER_TEST_BROWSER: ${{ matrix.browser }}
       NEXTAUTH_URL: http://127.0.0.1:3121
       NEXTAUTH_SECRET: ci-test-only-not-a-production-auth-secret
       TRAINER_SIGNUP_MODE: invite-only
@@ -90,7 +95,7 @@ jobs:
           cache-dependency-path: crm/package-lock.json
       - run: npm ci
       - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npx prisma generate
       - name: Create schema in the disposable database
         run: |

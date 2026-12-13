@@ -18,7 +18,12 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.TRAINER_TEST_PLAYWRIGHT_PATH || "playwright");
 const localChromium = process.env.TRAINER_TEST_CHROMIUM;
 const prisma = new PrismaClient({ adapter: new PrismaPg(dsn) });
-const browser = await pw.chromium.launch(localChromium ? { executablePath: localChromium, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : undefined);
+const engine = process.env.TRAINER_TEST_BROWSER || "chromium";
+assert(["chromium", "webkit"].includes(engine));
+const isWebKit = engine === "webkit";
+const phone = pw.devices[isWebKit ? "iPhone 13" : "Pixel 7"];
+const browser = isWebKit ? await pw.webkit.launch()
+  : await pw.chromium.launch(localChromium ? { executablePath: localChromium, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : undefined);
 const password = "synthetic-fixture-use-only";
 const timezone = "America/New_York";
 const terms = "2026-12-12";
@@ -54,8 +59,8 @@ try {
   const invite = issueFixtureInvite(athleteEmail);
   assert.notEqual(firstInvite, invite);
   const output = { firstName: "QA", lastName: "Athlete", email: athleteEmail, password, acceptedTermsVersion: terms };
-  const ac = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "Asia/Tokyo" });
-  const cp = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "America/Los_Angeles" });
+  const ac = await browser.newContext({ ...phone, timezoneId: "Asia/Tokyo" });
+  const cp = await browser.newContext({ ...phone, timezoneId: "America/Los_Angeles" });
   const tc = await browser.newContext(), oc = await browser.newContext(), bc = await browser.newContext();
   async function login(context: typeof cp, email: string, portal = "trainer", suppliedPassword = password) {
     const csrf = await checked(await context.request.get(origin + "/api/auth/csrf"), 200);
@@ -167,6 +172,53 @@ try {
   assert.equal(await prisma.auditEvent.count({ where: { organizationId: org.id, actorId: owner.id, action: "athlete.pilot_lead.activated", entityId: lead.id } }), 1);
   assert.equal((await cp.request.post(activationUrl, { data: {} })).status(), 404);
   pass("owner activates through actual Clients UI with no fixture status promotion; unsafe actor/tenant/origin/lead/replay denied, no billing or consent writes");
+
+  if (isWebKit) {
+    // iPhone viewport and user agent with the actual WebKit engine. These are
+    // browser checks, not OS installation or iPhone hardware certification.
+    await athlete.goto(origin + "/open");
+    await athlete.waitForURL("**/dashboard");
+    const athleteGuide = athlete.getByRole("dialog");
+    const dismiss = athleteGuide.getByRole("button", { name: "Skip guide", exact: true });
+    await dismiss.waitFor();
+    await dismiss.click();
+    await athleteGuide.waitFor({ state: "hidden" });
+    const athleteNav = athlete.getByRole("navigation", { name: "Athlete navigation" });
+    await athleteNav.getByRole("link", { name: "You", exact: true }).tap();
+    await athlete.waitForURL("**/profile");
+    await athlete.getByRole("switch", { name: "Optional coaching data" }).waitFor();
+    await athleteNav.getByRole("link", { name: "Today", exact: true }).tap();
+    await athlete.waitForURL("**/dashboard");
+    await athlete.reload();
+    await athleteNav.getByRole("link", { name: "Today", exact: true }).waitFor();
+
+    await coach.goto(origin + "/open");
+    await coach.waitForURL("**/dashboard");
+    const coachGuide = coach.getByRole("dialog");
+    const coachDismiss = coachGuide.getByRole("button", { name: "Skip guide", exact: true });
+    await coachDismiss.waitFor();
+    await coachDismiss.click();
+    await coachGuide.waitFor({ state: "hidden" });
+    const coachMenu = coach.locator("header details > summary").filter({ hasText: "Menu" });
+    await coachMenu.tap();
+    await coach.locator("header details").getByRole("link", { name: "Schedule", exact: true }).tap();
+    await coach.waitForURL("**/calendar");
+    assert.equal(await coach.locator('nav[aria-label="Athlete navigation"]').count(), 0);
+    assert.equal(await athlete.getByRole("link", { name: "Schedule", exact: true }).count(), 0);
+    const storedAthlete = await checked(await ac.request.get(origin + "/api/auth/session"), 200);
+    const storedCoach = await checked(await cp.request.get(origin + "/api/auth/session"), 200);
+    assert.equal((storedAthlete.user as { role: string }).role, "CLIENT");
+    assert.equal((storedCoach.user as { role: string }).role, "OWNER");
+    const untouched = await browser.newContext({ ...phone });
+    try {
+      const landing = await untouched.newPage();
+      await landing.goto(origin + "/open");
+      await landing.getByRole("heading", { name: "Open your workspace" }).waitFor();
+      assert.equal(Boolean((await checked(await untouched.request.get(origin + "/api/auth/session"), 200)).user), false);
+    } finally { await untouched.close(); }
+    pass("WebKit iPhone profile: invite and login, exact install entry and icons, role-aware touch navigation, reload persistence, isolated fresh context");
+  } else {
+
   const now = new Date();
   const today = wall(now).slice(0, 10);
   const monday = new Date(today + "T12:00:00Z");
@@ -440,7 +492,7 @@ try {
     tokenHash: tokenDigest(resetToken), expiresAt: new Date(Date.now() + 60_000),
   } });
 
-  const recovery = await browser.newContext({ ...pw.devices["Pixel 7"] });
+  const recovery = await browser.newContext({ ...phone });
   try {
     const resetPage = await recovery.newPage();
     const link = new URL(origin + "/client/reset");
@@ -482,6 +534,7 @@ try {
   assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: otherAthlete.id } })).passwordHash, passwordHash);
   pass("athlete password reset works through the real browser form; old credentials/session and expired/reused tokens fail; coach and other athlete stay separate");
 
+  }
 } finally {
   await browser.close();
   await prisma.$disconnect();
