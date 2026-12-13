@@ -196,10 +196,9 @@ try {
     await coach.waitForURL("**/dashboard");
     const coachGuide = coach.getByRole("dialog");
     const coachDismiss = coachGuide.getByRole("button", { name: "Skip guide", exact: true });
-    if (await coachDismiss.isVisible()) {
-      await coachDismiss.click();
-      await coachGuide.waitFor({ state: "hidden" });
-    }
+    await coachDismiss.waitFor();
+    await coachDismiss.click();
+    await coachGuide.waitFor({ state: "hidden" });
     const coachMenu = coach.locator("header details > summary").filter({ hasText: "Menu" });
     await coachMenu.tap();
     await coach.locator("header details").getByRole("link", { name: "Schedule", exact: true }).tap();
