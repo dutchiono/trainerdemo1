@@ -157,7 +157,7 @@ try {
   assert.equal(await athleteAccess.evaluate(async () => Boolean(await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription())), false);
   pass("real appointment API and athlete reminder near/far threshold, reschedule and cancellation; no notification requests, changed permission, or push subscription");
 
-  const cachedPaths = await athleteAccess.evaluate(async () => {
+  const cachedPaths: string[] = await athleteAccess.evaluate(async () => {
     const names = (await caches.keys()).filter((name) => name.startsWith("jmdelo-shell-"));
     return (await Promise.all(names.map(async (name) => (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname)))).flat();
   });
