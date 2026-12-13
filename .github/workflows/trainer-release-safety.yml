@@ -1,0 +1,64 @@
+name: Trainer release safety rehearsal
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/trainer-recovery/**'
+      - 'deploy/trainer-identity-fixture/**'
+      - 'crm/tools/schema-recovery/**'
+      - '.github/workflows/trainer-release-safety.yml'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age postgresql
+          pg_bin=$(find /usr/lib/postgresql -path '*/bin/initdb' -print | sort -V | tail -n 1)
+          test -x "$pg_bin"
+          dirname "$pg_bin" >> "$GITHUB_PATH"
+      - run: |
+          bash deploy/trainer-recovery/test-safety.sh
+          bash deploy/trainer-recovery/test-synthetic.sh
+  schema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: schema_fixture
+          POSTGRES_USER: schema_fixture
+          POSTGRES_PASSWORD: schema_fixture
+        ports:
+          - '127.0.0.1:55471:5432'
+        options: >-
+          --health-cmd "pg_isready -U schema_fixture -d schema_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      SCHEMA_FIXTURE_DSN: postgresql://schema_fixture:schema_fixture@127.0.0.1:55471/schema_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test crm/tools/schema-recovery/gate.test.mjs crm/tools/schema-recovery/orchestrator.test.mjs
+  identities:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" RUNNER_TEMP="$RUNNER_TEMP" TRAINER_SYSTEMD_REHEARSAL=synthetic bash deploy/trainer-identity-fixture/isolate-and-rollback.sh
