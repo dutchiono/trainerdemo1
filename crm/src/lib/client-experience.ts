@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
+import { originalMovementAt } from "@/lib/workout-history";
 
 export type SetLogItem = {
   set: number;
@@ -66,6 +67,7 @@ export type ClientSavedResult = {
   completed: boolean;
   actualSets: string;
   actualReps: string;
+  plannedMovement?: string;
   load: string;
   rpe: string;
   rir: string;
@@ -220,6 +222,7 @@ export async function getClientWorkspaceData(args: {
   role: string;
   previewClientId: string | null;
   weekNumber?: number;
+  includeWorkoutHistory?: boolean;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
@@ -232,7 +235,8 @@ export async function getClientWorkspaceData(args: {
     }),
   ]);
 
-  const todayKey = zonedDateKey(new Date(), organization.timezone);
+  const now = new Date();
+  const todayKey = zonedDateKey(now, organization.timezone);
   const currentWeekMonday = mondayOfWeek(todayKey);
 
   const client = await prisma.client.findFirst({
@@ -251,7 +255,7 @@ export async function getClientWorkspaceData(args: {
         take: 16,
       },
       calendarEvents: {
-        where: { status: "SCHEDULED", startsAt: { gte: new Date(Date.now() - 86_400_000) } },
+        where: { status: "SCHEDULED", type: { not: "BLOCKED" }, startsAt: { gte: now } },
         orderBy: { startsAt: "asc" },
         take: 12,
       },
@@ -291,6 +295,11 @@ export async function getClientWorkspaceData(args: {
             orderBy: [{ weekNumber: "desc" }, { updatedAt: "desc" }],
           },
           coachingDayMoves: true,
+          events: args.includeWorkoutHistory ? {
+            where: { type: "STRUCTURE_UPDATE" },
+            select: { metadata: true, createdAt: true },
+            orderBy: { createdAt: "asc" },
+          } : false,
           overrides: { orderBy: [{ createdAt: "asc" }, { revision: "asc" }] },
           assignedWorkoutTemplates: { where: { active: true }, include: { exercises: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
           assignedRoutines: { where: { active: true }, include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
@@ -375,6 +384,25 @@ export async function getClientWorkspaceData(args: {
       }),
     }));
 
+    // Same-template workout history: resolve the movement prescribed for that
+    // specific week, so a later movement override is not given the old load.
+    const revisionExercises = new Map(args.includeWorkoutHistory ? (revision?.templates || []).flatMap((template) =>
+      template.exercises.map((exercise) => [exercise.id, exercise] as const),
+    ) : []);
+    const movementOverrides = assignment.overrides.filter((override) => override.category === "WORKOUT" && override.field === "movement");
+    const plannedMovement = (exerciseId: string, week: number, loggedAt: Date) => {
+      const exercise = revisionExercises.get(exerciseId);
+      if (!exercise) return undefined;
+      const overrides = resolvedOverrides(movementOverrides.filter((override) =>
+        override.targetId === exerciseId && override.createdAt <= loggedAt,
+      ), "WORKOUT", week);
+      const assignedMovement = overrides.get(`${exerciseId}:movement`);
+      return typeof assignedMovement === "string"
+        ? assignedMovement
+        : resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, week).movement
+          || originalMovementAt(exerciseId, exercise.movement, loggedAt, assignment.events ?? []);
+    };
+
     const sessions: ClientSavedSession[] = assignment.workoutSessions.map((workout) => ({
       id: workout.id,
       templateId: workout.assignedWorkoutTemplateId || workout.workoutTemplateId || "",
@@ -389,6 +417,7 @@ export async function getClientWorkspaceData(args: {
         completed: result.completed,
         actualSets: result.actualSets || "",
         actualReps: result.actualReps || "",
+        plannedMovement: plannedMovement(result.assignedWorkoutExerciseId || result.workoutExerciseId || "", workout.weekNumber, result.updatedAt),
         load: result.load || "",
         rpe: result.rpe?.toString() || "",
         rir: result.rir?.toString() || "",

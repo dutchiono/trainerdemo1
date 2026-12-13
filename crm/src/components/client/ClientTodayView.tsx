@@ -18,7 +18,7 @@ type TodayTask = {
   tone?: "default" | "warn" | "done";
 };
 
-type UpcomingEventItem = { id: string; title: string; timeLabel: string; type: string };
+type UpcomingEventItem = { id: string; title: string; timeLabel: string; type: string; reminderDue: boolean };
 type GoalItem = { id: string; title: string; horizon: string; measurement: string | null };
 function greeting(hour: number) {
   if (hour < 12) return "Good morning";
@@ -81,10 +81,10 @@ export function ClientTodayView({
   const weekPct = scheduledThisWeek > 0 ? Math.round((completedThisWeek / scheduledThisWeek) * 100) : 0;
 
   const startHref = template
-    ? `/workouts/${template.id}?week=${currentWeek}&mode=log`
+    ? `/workouts/${template.id}?week=${currentWeek}${status === "COMPLETED" || template.exercises.length === 0 ? "" : "&mode=log"}`
     : "/workouts";
   const startLabel =
-    status === "COMPLETED" ? "View workout" : status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
+    status === "COMPLETED" || !template?.exercises.length ? "View workout" : status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
 
   return (
     <div className="space-y-7 pb-4">
@@ -126,7 +126,7 @@ export function ClientTodayView({
             >
               <span className="text-lg font-semibold tracking-tight">{startLabel}</span>
               <span className="grid size-10 place-items-center rounded-full bg-[var(--c-bg)]/15">
-                <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-4">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-4">
                   <path d="M8 5.14v14l11-7-11-7z" />
                 </svg>
               </span>
@@ -175,8 +175,7 @@ export function ClientTodayView({
         </section>
       )}
 
-      {showDailyPrivacyNotice && <p className="text-sm text-[var(--c-muted)]">Optional daily logging is off. <Link href="/profile#privacy" className="font-bold underline">Privacy settings</Link></p>}
-      <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} />
+      <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} privacyOff={showDailyPrivacyNotice} />
 
       {/* Needs attention (only when something is pending) */}
       {(firstMissed?.template || pending.length > 0 || latestCoachReply) && (
@@ -230,6 +229,30 @@ export function ClientTodayView({
         </section>
       )}
 
+      <section aria-labelledby="athlete-upcoming-title" className="rise-in rounded-3xl border border-[var(--c-border)] bg-[var(--c-surface)] px-5 py-4">
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <h2 id="athlete-upcoming-title" className="text-sm font-bold text-[var(--c-ink)]">Upcoming appointments</h2>
+          <Link href="/coaching?section=training#appointments" className="text-xs font-semibold underline">View agenda</Link>
+        </div>
+        {upcomingEvents.length === 0 ? (
+          <p className="text-sm text-[var(--c-muted)]">No upcoming appointments.</p>
+        ) : (
+          <ul className="divide-y divide-[var(--c-border)]">
+            {upcomingEvents.map((event) => (
+              <li key={event.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                  <strong className="text-sm font-semibold text-[var(--c-ink)]">{event.title}</strong>
+                  {event.reminderDue && (
+                    <span className="rounded-full bg-[var(--c-warn-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--c-warn-ink)]">Within 24 hours</span>
+                  )}
+                </div>
+                <span className="text-xs text-[var(--c-muted)]">{event.timeLabel}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* Everything else lives behind one quiet control */}
       <section className="rise-in" style={{ animationDelay: "300ms" }}>
         <button
@@ -237,26 +260,12 @@ export function ClientTodayView({
           onClick={() => setMoreOpen((v) => !v)}
           className="flex w-full items-center justify-between py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--c-muted)]"
         >
-          <span>Schedule and goals</span>
+          <span>Goals and more</span>
           <span className="text-base leading-none">{moreOpen ? "–" : "+"}</span>
         </button>
 
         {moreOpen && (
           <div className="mt-3 space-y-5">
-            {upcomingEvents.length > 0 && (
-              <div>
-                <p className="mb-2 text-xs font-semibold text-[var(--c-muted)]">Upcoming</p>
-                <div className="divide-y divide-[var(--c-border)]">
-                  {upcomingEvents.map((event) => (
-                    <div key={event.id} className="flex items-baseline justify-between py-3">
-                      <strong className="text-sm font-semibold text-[var(--c-ink)]">{event.title}</strong>
-                      <span className="text-xs text-[var(--c-muted)]">{event.timeLabel}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div>
               <div className="mb-2 flex items-baseline justify-between">
                 <p className="text-xs font-semibold text-[var(--c-muted)]">Goals</p>

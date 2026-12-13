@@ -24,6 +24,7 @@ export const metadata: Metadata = {
   title: "JMDeLoCoaching — Coaching Workspace",
   description: "Client, training program, scheduling, and billing workspace for JMDeLoCoaching (@delo_lifts).",
   applicationName: "JMDeLoCoaching",
+  icons: { apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }] },
   appleWebApp: { capable: true, title: "JMDeLo", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };

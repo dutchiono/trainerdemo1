@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData } from "@/lib/client-experience";
-import { routineItemsForDay } from "@/lib/daily-coaching";
+import { dailyCoachingPlan, latestDailyEntries, routineItemsForDay } from "@/lib/daily-coaching";
+import { prisma } from "@/lib/prisma";
+import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
 import { WeekStrip } from "@/components/client/WeekStrip";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { ClientCoachingCalendar } from "@/components/client/ClientCoachingCalendar";
@@ -25,7 +27,7 @@ export default async function CoachingPage({
       : "training"
   ) as "training" | "nutrition" | "habits";
 
-  const { organization, currentWeekMonday, client, programData } =
+  const { organization, currentWeekMonday, client, programData, todayKey } =
     await getClientWorkspaceData({
       organizationId: session.user.organizationId,
       userId: session.user.id,
@@ -60,11 +62,18 @@ export default async function CoachingPage({
   );
   const completedTasks =
     (checkedInThisWeek ? 1 : 0) + (client.onboardingAgreement ? 1 : 0);
-  const nutritionSchedule = Array.isArray(client.nutritionPlan?.schedule)
-    ? client.nutritionPlan.schedule.filter(
-        (item): item is string => typeof item === "string",
-      )
-    : [];
+  const logKind = section === "training" ? null : section === "nutrition" ? "NUTRITION" : "HABIT";
+  const fullDailyPlan = logKind && dailyCoachingPlan(programData, client.nutritionPlan);
+  const dailyPlan = fullDailyPlan && {
+    items: fullDailyPlan.items.filter((item) => item.kind === logKind),
+    schedule: logKind === "NUTRITION" ? fullDailyPlan.schedule : [],
+  };
+  const dayRows = logKind ? await prisma.dailyCoachingLog.findMany({
+    where: { clientId: client.id, dayKey: todayKey, kind: logKind },
+    orderBy: { id: "desc" },
+    select: { itemKey: true, status: true, actual: true },
+  }) : [];
+  const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
   const nutritionTargets = {
     caloriesTarget: client.nutritionPlan?.caloriesTarget ?? null,
     proteinGrams: client.nutritionPlan?.proteinGrams ?? null,
@@ -214,69 +223,21 @@ export default async function CoachingPage({
         </>
       )}
 
+      {logKind && dailyPlan && (
+        <DailyCoachingSection
+          key={todayKey + ":" + logKind}
+          dayKey={todayKey}
+          kindFilter={logKind}
+          plan={dailyPlan}
+          initialEntries={dailyEntries}
+          history={[]}
+          canLog={session.user.role === "CLIENT" && Boolean(client.optionalCoachingDataOptInAt)}
+          privacyOff={session.user.role === "CLIENT" && !client.optionalCoachingDataOptInAt}
+        />
+      )}
+
       {section === "nutrition" && (
         <>
-          <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-base font-black text-[var(--c-ink)]">
-                Daily targets
-              </h2>
-              <span className="text-xs text-[var(--c-muted)]">
-                Coach assigned
-              </span>
-            </div>
-            {nutritionTargets.caloriesTarget ? (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {[
-                  ["Calories", nutritionTargets.caloriesTarget],
-                  [
-                    "Protein",
-                    nutritionTargets.proteinGrams && `${nutritionTargets.proteinGrams}g`,
-                  ],
-                  [
-                    "Carbs",
-                    nutritionTargets.carbsGrams && `${nutritionTargets.carbsGrams}g`,
-                  ],
-                  [
-                    "Fat",
-                    nutritionTargets.fatGrams && `${nutritionTargets.fatGrams}g`,
-                  ],
-                  [
-                    "Water",
-                    nutritionTargets.waterOunces && `${nutritionTargets.waterOunces}oz`,
-                  ],
-                ].map(([label, value]) => (
-                  <div
-                    key={String(label)}
-                    className="rounded-xl bg-[var(--c-surface-muted)] p-3"
-                  >
-                    <span className="text-[10px] font-black uppercase text-[var(--c-muted)]">
-                      {label}
-                    </span>
-                    <strong className="num mt-1 block text-lg text-[var(--c-ink)]">
-                      {value || "—"}
-                    </strong>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-[var(--c-muted)]">
-                Your coach has not assigned nutrition targets yet.
-              </p>
-            )}
-            {nutritionSchedule.length > 0 && (
-              <div className="mt-4 border-t border-[var(--c-border)] pt-4">
-                <p className="text-xs font-black uppercase tracking-wide text-[var(--c-muted)]">
-                  Daily timing
-                </p>
-                <ul className="mt-2 space-y-2 text-sm text-[var(--c-ink)]">
-                  {nutritionSchedule.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
           <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
             <h2 className="text-base font-black text-[var(--c-ink)]">
               This week
@@ -313,7 +274,7 @@ export default async function CoachingPage({
                         ))
                       ) : (
                         <span className="text-sm text-[var(--c-muted)]">
-                          Daily targets
+                          No separate nutrition routine
                         </span>
                       )}
                     </div>
@@ -503,11 +464,13 @@ export default async function CoachingPage({
       )}
 
       {/* Upcoming Coaching Sessions */}
-      {section === "training" && client.calendarEvents.length > 0 && (
-        <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
-          <h2 className="text-base font-black text-[var(--c-ink)]">Schedule</h2>
+      {section === "training" && (
+        <section id="appointments" className="scroll-mt-24 rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)]">
+          <h2 className="text-base font-black text-[var(--c-ink)]">Upcoming appointments</h2>
+          <p className="mt-1 text-xs text-[var(--c-muted)]">Coaching timezone: {organization.timezone}</p>
+          {client.calendarEvents.length === 0 && <p className="mt-3 text-sm text-[var(--c-muted)]">No appointments scheduled yet.</p>}
           <div className="mt-3 divide-y divide-[var(--c-border)]">
-            {client.calendarEvents.slice(0, 4).map((event) => (
+            {client.calendarEvents.map((event) => (
               <div
                 key={event.id}
                 className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-sm"
@@ -517,14 +480,11 @@ export default async function CoachingPage({
                     {event.title}
                   </strong>
                   <span className="text-xs text-[var(--c-muted)]">
-                    {event.startsAt.toLocaleString("en-US", {
+                    {new Intl.DateTimeFormat("en-US", {
                       timeZone: organization.timezone,
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                      weekday: "short", month: "short", day: "numeric", year: "numeric",
+                      hour: "numeric", minute: "2-digit",
+                    }).formatRange(event.startsAt, event.endsAt)}
                   </span>
                 </div>
                 <span className="rounded-full bg-[var(--c-surface-muted)] px-2.5 py-1 text-[11px] font-bold uppercase text-[var(--c-muted)]">
