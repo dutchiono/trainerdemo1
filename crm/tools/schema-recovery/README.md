@@ -1,0 +1,7 @@
+# Schema recovery receipt guard (standalone, not deployed)
+
+Run `node --test crm/tools/schema-recovery/gate.test.mjs`. Tests use temporary Ed25519 keys and an in-memory database fixture, with no secrets, packages, network services, or deployment.
+
+The guard verifies a signed, recent receipt against trusted environment, exact release Git SHA, deployment attempt ID and before/after schema SHA-256 digests. The encrypted backup ID/digest, disposable restore check identifier and matching restored digest, confirmation, and expiry are signed together. All validation is fail-closed before the migration callback. A failed migration does not automatically restore anything.
+
+**Not a production gate yet.** A future deployment must independently detect schema changes, derive and pin the expected release/environment/attempt/schema metadata, require this verification before *every* mutating migration command, and obtain the verifier key from trusted environment configuration, not the receipt or candidate checkout. A separate authorized recovery process must run backup/restore checks and sign with the environment's restricted key; the release job should only know the public key. This scaffold does not generate real receipts, manage signer keys, verify archived files directly, coordinate distributed rollout, perform rollback, or prevent the same signed receipt from being replayed for the same attempt ID. A future orchestrator must enforce unique attempts and a single-use, atomic claim if needed. No existing workflow, schema, or server behavior is changed.

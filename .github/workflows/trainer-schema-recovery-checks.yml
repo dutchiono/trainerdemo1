@@ -1,0 +1,25 @@
+name: Trainer schema recovery receipt checks
+
+on:
+  push:
+    branches: [dot/trainer-schema-receipt-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-recovery-receipts:
+    if: github.ref == 'refs/heads/dot/trainer-schema-receipt-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify exact code under test
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run fail-closed and recovery fixtures
+        run: node --test crm/tools/schema-recovery/gate.test.mjs
