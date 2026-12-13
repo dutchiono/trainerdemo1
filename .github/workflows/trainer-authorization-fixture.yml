@@ -1,0 +1,22 @@
+name: Trainer offline authorization envelope fixture
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ops/server/trainer-identity/production/*authorization*'
+      - 'ops/server/trainer-identity/production/*authorize*'
+      - '.github/workflows/trainer-authorization-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-only:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify explicit independent authorization and failure paths with no deployment
+        working-directory: ops/server/trainer-identity/production
+        run: env -i PATH="$PATH" python3 -B test_authorization_envelope.py -v
