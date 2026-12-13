@@ -209,6 +209,8 @@ try {
   assert.equal(await privacy.getAttribute("aria-checked"), "false");
   await privacy.click();
   await athlete.getByText("Optional coaching data is on.", { exact: true }).waitFor();
+  // Privacy invokes router.refresh(); let it settle before issuing a fixture-only hard navigation.
+  await athlete.waitForLoadState("networkidle");
   await athlete.goto(nutrition);
   await athlete.getByLabel("Actual (g)", { exact: true }).fill("139");
   await athlete.getByRole("button", { name: "Log amount", exact: true }).click();
@@ -217,6 +219,7 @@ try {
   assert.equal(await privacy.getAttribute("aria-checked"), "true");
   await privacy.click();
   await athlete.getByText("Optional coaching data is off.", { exact: true }).waitFor();
+  await athlete.waitForLoadState("networkidle");
   await athlete.goto(nutrition);
   await athlete.getByText(/Optional daily logging is off/).waitFor();
   assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
