@@ -18,7 +18,7 @@ export function appointmentOccupiesDay(day: string, startDay: string, lastOccupi
   return day >= startDay && day <= lastOccupiedDay;
 }
 
-/** Best-effort warning query, not a database constraint against concurrent bookings. */
+/** Overlap predicate: use under calendarWrite for an atomic check and write. */
 export function appointmentConflictWhere(input: {
   organizationId: string;
   startsAt: Date;
