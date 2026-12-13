@@ -20,3 +20,7 @@ Before production, verify a synthetic athlete's signup and password reset in sta
 ## Browser origin for optional coaching consent
 
 The athlete consent switch sends a same-origin JSON request to the public app. Configure `NEXTAUTH_URL` or `APP_URL` with the exact browser-facing HTTPS origin for the intended environment before authorizing rollout. Reverse proxies may use a different internal host/port, but must preserve the browser's `Origin` and optional `Sec-Fetch-Site` headers. Do not replace them from forwarded host values; aliases should redirect to the configured canonical origin. Configured loopback HTTP is accepted only for the existing disposable browser fixture. Missing canonical configuration must not silently open consent writes.
+
+## Repeatable invitation lifecycle acceptance
+
+The existing private pilot workflow runs the real `issue-athlete-pilot-invite.ts` issuer, app routes and browser against a disposable PostgreSQL database. Its invitation exercise checks replacement, expiration, current Terms before consuming a code, disabling legacy signup verification, and successful one-time browser signup. It checks that denied registration attempts create no user or athlete profile. This test is not evidence of real invitation delivery, production account enrollment, or provider-managed disk encryption.
