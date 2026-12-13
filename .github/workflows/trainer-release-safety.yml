@@ -1,5 +1,7 @@
 name: Trainer release safety rehearsal
 on:
+  push:
+    branches: [dot/trainer-recovery-nondeploy-proof]
   pull_request:
     branches: [main]
     paths:
@@ -20,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Confirm changes cannot dispatch the production runtime
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || '5e7358cd56480459599e546349bdad8075af4386' }}
           MERGE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
