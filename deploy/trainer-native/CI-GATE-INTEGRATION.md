@@ -1,0 +1,7 @@
+# Keep Trainer staging available for the invite-only rehearsal
+
+This patch removes staging deployment from GitHub Actions. Every pull request, including same-repository or docs-only pull requests, still runs all existing validation and no deploy steps. Only a successful push to main with a changed packaged CRM runtime gets the existing production job. Docs-only changes on main still run checks and do not release. Root documentation, deploy runbooks, crm/README.md and crm/docs are excluded from runtime detection; source Markdown inside crm/src is not excluded. Missing or rewritten comparison history fails validation closed.
+
+Before integration, inspect existing queued/running legacy workflow jobs and ensure none still targets staging. This patch cannot cancel earlier runs or other workflows. Review any already-open PR branches using the legacy workflow. Leave staging alone while the invitation rehearsal is reserved. The patch does not reallocate staging, rewrite secrets or create a new dispatch command. Later staging must use a separate operator-approved window. A merge of this gate together with changed application code would be a real production release; integrate the gate by itself if no production release has been approved.
+
+The production environment should separately restrict deployment branches to main and protect access to its secrets. Changes to workflow files should be reviewed. The gate governs this committed workflow; it is not a security boundary against repository administrators or another independently configured deployment workflow.
