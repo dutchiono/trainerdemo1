@@ -2,14 +2,14 @@ name: Trainer device-browser smoke
 
 on:
   push:
-    branches: [dot/trainer-device-outage-ci]
+    branches: [dot/trainer-device-real-outage]
 
 permissions:
   contents: read
 
 jobs:
   emulated-browser:
-    if: github.ref == 'refs/heads/dot/trainer-device-outage-ci'
+    if: github.ref == 'refs/heads/dot/trainer-device-real-outage'
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     strategy:

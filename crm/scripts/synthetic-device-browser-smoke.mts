@@ -165,10 +165,9 @@ try {
   });
   assert(cachedPaths.includes("/icon.svg"));
   assert(cachedPaths.every((path) => path === "/icon.svg" || path === "/offline.html" || path.startsWith("/_next/static/")));
-  // In Chromium, page-level offline emulation need not cut off a worker's fetch.
-  // Stop this fixture's own loopback origin too so both browser engines see a real failed socket.
+  // Browser-level offline emulation can bypass workers differently by engine.
+  // Stop the disposable TLS origin so a real failed socket reaches the worker.
   originOffline = true;
-  await ac.setOffline(true);
   const unauthenticatedJson = await athleteAccess.evaluate(async () => fetch("/api/auth/session?offline-probe=1").then((response) => ({ status: response.status, type: response.headers.get("content-type") })).catch(() => null));
   assert.equal(unauthenticatedJson, null, "Private API must fail offline, not return an HTML fallback or cached response");
   const offline = await athleteAccess.goto(origin + "/dashboard?device-smoke-offline=1", { waitUntil: "domcontentloaded", timeout: 12000 }).catch(() => null);
@@ -179,7 +178,6 @@ try {
     assert.equal(fallback, 1);
     assert.equal(await athleteAccess.getByText("Athlete Fixture", { exact: true }).count(), 0);
     originOffline = false;
-    await ac.setOffline(false);
     await athleteAccess.getByRole("link", { name: "Try again", exact: true }).click();
     await athleteAccess.waitForURL("**/dashboard");
     pass("offline document shows public 503 fallback; API and customer data not cached; retry restores online entry");
