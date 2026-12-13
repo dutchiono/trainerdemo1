@@ -8,12 +8,14 @@ on:
     branches: [main]
 
 concurrency:
-  group: trainer-${{ github.event_name == 'push' && 'production' || 'staging' }}
+  group: trainer-${{ github.event_name == 'push' && 'production' || format('pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      runtime_changed: ${{ steps.changes.outputs.runtime_changed }}
     env:
       DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
     defaults:
@@ -21,6 +23,21 @@ jobs:
         working-directory: crm
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test deploy classifier
+        working-directory: .
+        run: bash .github/scripts/test-trainer-runtime-change.sh
+      - name: Classify reviewed main runtime changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: changes
+        working-directory: .
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          changed=$(bash .github/scripts/trainer-runtime-change.sh "$BEFORE" "$AFTER")
+          printf 'runtime_changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,9 +52,10 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # All PRs validate only; staging rehearsal is intentionally never a CI deployment target.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.validate.outputs.runtime_changed == 'true'
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+    environment: production
     steps:
       - uses: actions/checkout@v4
       - name: Package reviewed source
@@ -68,6 +86,6 @@ jobs:
         env:
           SSH_HOST: ${{ secrets.MIONO_HOST }}
           SSH_USER: ${{ secrets.MIONO_USER }}
-          TARGET: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+          TARGET: production
         run: |
           ssh "$SSH_USER@$SSH_HOST" "flock -w 900 /tmp/jontrainer-deploy.lock env GITHUB_SHA=$GITHUB_SHA npm_config_jobs=2 npm_config_maxsockets=4 /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"
