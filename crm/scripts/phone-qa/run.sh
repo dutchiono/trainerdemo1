@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "fixture setup failed at line %s\\n" "$LINENO" >&2' ERR
 umask 077
 bind=${1:-127.0.0.1}
 proof=${2:?empty private evidence directory required}
@@ -63,15 +64,15 @@ unset auth_secret
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 -subj '/CN=Disposable Trainer Phone QA' \
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
   -keyout "$scratch/ca.key" -out "$proof/fixture-ca.crt" >/dev/null 2>&1
-openssl req -quiet -new -newkey rsa:2048 -nodes -subj '/CN=Trainer private HTTPS QA' \
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=Trainer private HTTPS QA' \
   -keyout "$scratch/leaf.key" -out "$scratch/leaf.csr" >/dev/null 2>&1
 printf '%s\n' "subjectAltName=IP:$bind" 'extendedKeyUsage=serverAuth' >"$scratch/leaf.ext"
 openssl x509 -req -in "$scratch/leaf.csr" -CA "$proof/fixture-ca.crt" -CAkey "$scratch/ca.key" -CAcreateserial \
   -days 1 -sha256 -extfile "$scratch/leaf.ext" -out "$scratch/leaf.crt" >/dev/null 2>&1
 rm -f -- "$scratch/ca.key" "$proof/fixture-ca.srl"
-docker image inspect postgres:17 node:22-bookworm >/dev/null
+docker image inspect postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 node:22-bookworm@sha256:a9d1a8d55c021ed343f07bf360b214da01a663c00e1ea1ab925e64b296611a31 >/dev/null
 db_id=$(docker run --pull never --detach --rm --name "$db" --network none --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=512m \
-  -e POSTGRES_USER=trainer_phone -e POSTGRES_DB=trainer_phone -e POSTGRES_PASSWORD=synthetic-only postgres:17)
+  -e POSTGRES_USER=trainer_phone -e POSTGRES_DB=trainer_phone -e POSTGRES_PASSWORD=synthetic-only postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
 [[ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$db_id")" == none ]]
 ready=0
 for i in {1..40}; do
@@ -80,12 +81,12 @@ for i in {1..40}; do
 done
 [[ "$ready" == 1 ]]
 workdir=(-u "$(id -u):$(id -g)" -w /crm -v "$crm:/crm:ro" --env-file "$scratch/synthetic.env" --network "container:$db_id")
-app_id=$(docker run --pull never --detach --rm --name "$app" "${workdir[@]}" node:22-bookworm sleep 3000)
+app_id=$(docker run --pull never --detach --rm --name "$app" "${workdir[@]}" node:22-bookworm@sha256:a9d1a8d55c021ed343f07bf360b214da01a663c00e1ea1ab925e64b296611a31 sleep 3000)
 docker exec "$app_id" node ./node_modules/prisma/build/index.js db push --config prisma7.config.ts >"$scratch/schema.log" 2>&1
 docker exec "$app_id" node --import tsx ./scripts/phone-qa/seed.mts >"$scratch/seed.log" 2>&1
 docker exec -d "$app_id" node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3121
 bridge_id=$(docker run --pull never --detach --rm --name "$bridge" "${workdir[@]}" \
-  -v "$scratch/socket:/handoff" node:22-bookworm node ./scripts/phone-qa/bridge.mjs bridge /handoff/next.sock "$authority")
+  -v "$scratch/socket:/handoff" node:22-bookworm@sha256:a9d1a8d55c021ed343f07bf360b214da01a663c00e1ea1ab925e64b296611a31 node ./scripts/phone-qa/bridge.mjs bridge /handoff/next.sock "$authority")
 timeout --signal=TERM 2700 node "$crm/scripts/phone-qa/bridge.mjs" host "$scratch/socket/next.sock" "$authority" "$scratch/leaf.key" "$scratch/leaf.crt" &
 proxy=$!
 ready=0
