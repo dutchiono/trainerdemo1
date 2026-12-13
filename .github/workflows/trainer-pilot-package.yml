@@ -1,0 +1,36 @@
+name: Trainer pilot private build artifact
+on:
+  pull_request:
+    branches: [dot/trainer-pilot-activation]
+  push:
+    branches: [dot/trainer-pilot-activation]
+permissions:
+  contents: read
+jobs:
+  pilot-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      EVENT_NAME: ${{ github.event_name }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Build, test and boot private candidate with synthetic local configuration
+        run: bash deploy/trainer-native/package-pilot-ci.sh
+      - name: Retain exact artifact privately
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trainer-pilot-compiled-${{ github.sha }}
+          path: out-trainer-package/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
