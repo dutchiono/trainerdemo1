@@ -1,0 +1,25 @@
+name: Trainer service identity rehearsal
+
+on:
+  push:
+    branches: [dot/trainer-systemd-identity-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-systemd:
+    if: github.ref == 'refs/heads/dot/trainer-systemd-identity-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check exact fixture
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n deploy/trainer-identity-fixture/isolate-and-rollback.sh
+      - name: Rehearse separate accounts, candidate launch, and rollback
+        run: |
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" RUNNER_TEMP="$RUNNER_TEMP" TRAINER_SYSTEMD_REHEARSAL=synthetic bash deploy/trainer-identity-fixture/isolate-and-rollback.sh
