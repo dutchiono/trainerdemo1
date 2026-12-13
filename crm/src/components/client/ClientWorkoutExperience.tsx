@@ -513,7 +513,7 @@ export function ClientWorkoutExperience({
 
           {/* Tappable Exercise Name Pill -> Opens Alternate Exercise Picker (Image 4) */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {canShareOptionalData && <button
+            {canShareOptionalData ? <button
               type="button"
               onClick={() => setSwapExerciseId(currentExercise.id)}
               className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[var(--c-surface-muted)] px-3.5 py-2 text-left transition hover:ring-2 hover:ring-[var(--c-accent)]"
@@ -524,7 +524,9 @@ export function ClientWorkoutExperience({
               <svg viewBox="0 0 24 24" fill="currentColor" className="size-4 shrink-0 text-[var(--c-accent)]">
                 <path d="M7 10l5 5 5-5H7z" />
               </svg>
-            </button>}
+            </button> : (
+              <strong className="max-w-full break-words text-lg font-black text-[var(--c-ink)]">{resolvedCurrent.movement}</strong>
+            )}
             {currentDraft?.substitutedName && (
               <span className="rounded-full bg-[var(--c-accent-soft)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--c-accent-text)]">
                 Alternate

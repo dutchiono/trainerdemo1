@@ -14,3 +14,8 @@ export function pilotInviteHash(code: string) {
   // or allowing a pilot invite to act as an old verification or reset link.
   return tokenHash("trainer-pilot-invite:v1:" + code);
 }
+
+export const pilotInviteAcceptedAction = "athlete.pilot_invite.accepted";
+export function mayActivatePilotLead(role: string) {
+  return role === "OWNER" || role === "ADMIN";
+}

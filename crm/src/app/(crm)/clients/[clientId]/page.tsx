@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
+import { PilotLeadActivationButton } from "@/components/PilotLeadActivationButton";
+import { mayActivatePilotLead, pilotInviteAcceptedAction, requiresAthleteInvite } from "@/lib/athlete-pilot";
 import { DeleteClientButton } from "@/components/DeleteClientButton";
 
 function date(value: Date | null | undefined) {
@@ -78,6 +80,12 @@ export default async function ClientPage({
     },
   });
   if (!client) notFound();
+  const canActivatePilot = requiresAthleteInvite() && mayActivatePilotLead(session.user.role)
+    && client.status === "LEAD" && client.userId
+    && Boolean(await prisma.auditEvent.findFirst({
+      where: { organizationId: session.user.organizationId, actorId: client.userId, action: pilotInviteAcceptedAction, entityType: "Client", entityId: client.id },
+      select: { id: true },
+    }));
   const recentLogs = await prisma.dailyCoachingLog.findMany({
     where: { clientId: client.id },
     orderBy: { id: "desc" },
@@ -158,6 +166,7 @@ export default async function ClientPage({
         </div>
       </div>
 
+      {canActivatePilot && <PilotLeadActivationButton clientId={client.id} />}
       <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
           <p className="text-sm text-[#6B665E]">Email</p>

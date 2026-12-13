@@ -3,7 +3,7 @@ import { hash } from "bcryptjs";
 import { z } from "zod";
 import { athleteTermsVersion } from "@/lib/athlete-terms";
 import { prisma } from "@/lib/prisma";
-import { pilotInviteCodePattern, pilotInviteHash, requiresAthleteInvite } from "@/lib/athlete-pilot";
+import { pilotInviteAcceptedAction, pilotInviteCodePattern, pilotInviteHash, requiresAthleteInvite } from "@/lib/athlete-pilot";
 import { organizationSlug, validPassword } from "@/lib/client-access";
 
 const schema = z.object({
@@ -48,7 +48,10 @@ export async function POST(request: Request) {
       const profile = await tx.client.findFirst({ where: { organizationId: organization.id, email: { equals: email, mode: "insensitive" } }, select: { id: true } });
       if (existing || profile) throw new RegistrationConflict();
       const user = await tx.user.create({ data: { organizationId: organization.id, email, passwordHash, name: firstName + " " + lastName, role: "CLIENT", isActive: true } });
-      await tx.client.create({ data: { organizationId: organization.id, userId: user.id, firstName, lastName, email, status: "LEAD", joinedAt: new Date() } });
+      const client = await tx.client.create({ data: { organizationId: organization.id, userId: user.id, firstName, lastName, email, status: "LEAD", joinedAt: new Date() } });
+      if (inviteDigest) await tx.auditEvent.create({
+        data: { organizationId: organization.id, actorId: user.id, action: pilotInviteAcceptedAction, entityType: "Client", entityId: client.id },
+      });
       await tx.auditEvent.create({ data: { organizationId: organization.id, actorId: user.id, action: "athlete.terms.accepted", entityType: "User", entityId: user.id, metadata: { version: athleteTermsVersion } } });
       await tx.auditEvent.create({ data: { organizationId: organization.id, actorId: user.id, action: "athlete.registered", entityType: "User", entityId: user.id } });
     }, { isolationLevel: "Serializable" });
