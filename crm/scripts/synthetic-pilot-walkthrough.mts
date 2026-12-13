@@ -47,7 +47,12 @@ try {
   const otherAthlete = await createUser("other@example.test", "CLIENT");
   const uninvited = await prisma.client.create({ data: { organizationId: org.id, userId: otherAthlete.id, status: "LEAD", firstName: "Other", lastName: "Fixture" } });
   const athleteEmail = "athlete@example.test";
-  const invite = execFileSync(process.execPath, ["--import", "tsx", "scripts/issue-athlete-pilot-invite.ts"], { input: athleteEmail + "\n", encoding: "utf8" }).trim();
+  const issueFixtureInvite = (email: string) =>
+    execFileSync(process.execPath, ["--import", "tsx", "scripts/issue-athlete-pilot-invite.ts"],
+      { input: email + "\n", encoding: "utf8" }).trim();
+  const firstInvite = issueFixtureInvite(athleteEmail);
+  const invite = issueFixtureInvite(athleteEmail);
+  assert.notEqual(firstInvite, invite);
   const output = { firstName: "QA", lastName: "Athlete", email: athleteEmail, password, acceptedTermsVersion: terms };
   const ac = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "Asia/Tokyo" });
   const cp = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "America/Los_Angeles" });
@@ -99,6 +104,34 @@ try {
 
   const athlete = await ac.newPage();
   assert.equal((await ac.request.post(origin + "/api/client-access/register", { data: output })).status(), 403);
+
+  const register = origin + "/api/client-access/register";
+  const signupKey = { email_purpose: { email: athleteEmail, purpose: "SIGNUP" as const } };
+  const currentInvite = await prisma.clientAccessToken.findUniqueOrThrow({ where: signupKey });
+  // Exercise invitation lifecycle without any mail or non-fixture account.
+  assert.equal(await prisma.clientAccessToken.count({ where: { email: athleteEmail, purpose: "SIGNUP" } }), 1);
+  assert.equal((await ac.request.post(register, { data: { ...output, inviteCode: firstInvite } })).status(), 403);
+  await prisma.clientAccessToken.update({ where: signupKey, data: { expiresAt: new Date(Date.now() - 60_000) } });
+  assert.equal((await ac.request.post(register, { data: { ...output, inviteCode: invite } })).status(), 403);
+  await prisma.clientAccessToken.update({ where: signupKey, data: { expiresAt: currentInvite.expiresAt } });
+  assert.equal((await ac.request.post(register, { data: { ...output, acceptedTermsVersion: undefined, inviteCode: invite } })).status(), 400);
+
+  assert.equal((await prisma.clientAccessToken.findUniqueOrThrow({ where: signupKey })).id, currentInvite.id);
+  assert.equal(await prisma.user.count({ where: { email: athleteEmail } }), 0);
+  assert.equal(await prisma.client.count({ where: { email: athleteEmail } }), 0);
+  const legacyEmail = "legacy-fixture@example.test";
+  const legacyCode = "L".repeat(43);
+  const legacy = await prisma.clientAccessToken.create({ data: { email: legacyEmail, purpose: "SIGNUP",
+    tokenHash: createHash("sha256").update(legacyCode).digest("hex"), expiresAt: new Date(Date.now() + 60_000) } });
+  assert.equal((await ac.request.post(origin + "/api/client-access/complete", { data: {
+    token: legacyCode, purpose: "SIGNUP", password, firstName: output.firstName, lastName: output.lastName,
+    acceptedTermsVersion: terms } })).status(), 403);
+  assert.equal(await prisma.user.count({ where: { email: legacyEmail } }), 0);
+  assert.equal(await prisma.client.count({ where: { email: legacyEmail } }), 0);
+  assert.equal(await prisma.clientAccessToken.count({ where: { id: legacy.id } }), 1);
+  await prisma.clientAccessToken.delete({ where: { id: legacy.id } });
+  pass("invite replacement and expiry, acceptance-before-consumption, and disabled legacy verification");
+
   await athlete.goto(origin + "/client/register");
   await athlete.getByLabel("Email", { exact: true }).fill(athleteEmail);
   await athlete.getByLabel("First name").fill(output.firstName);
