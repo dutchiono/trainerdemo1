@@ -1,9 +1,10 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { clearSheetRange, readSheetRanges, writeSheetRange } from "./google-sheets";
+import { readSheetRanges, writeMirrorBatch } from "./google-sheets";
 import { trainerWorkbook, trainerWorkbookSource } from "./trainer-workbook";
 import { checkSpreadsheetSource } from "./check-source";
+import { exerciseMirrorRange, programMirrorRange, guardMirrorDestination, matchesMirrorSnapshot, planExerciseWrites, planProgramWrites, type MirrorRange } from "./atomic-mirror";
 
 export const EXERCISE_SHEET_HEADERS = [
   "NO. ",
@@ -564,8 +565,24 @@ export async function importCopyToApp(organizationId: string, actorId?: string) 
   };
 }
 
+function mirrorExercise(entry: Pick<ParsedSheetExercise, "name"> & {
+  [key in Exclude<keyof ParsedSheetExercise, "name" | "rowNumber">]?: string | null;
+}) {
+  return [null, entry.name, entry.notes, entry.videoUrl, entry.focus, entry.role, entry.subcategory,
+    entry.cues, entry.intent, entry.defaultRest, entry.defaultIntensity, entry.defaultTarget];
+}
+
+async function saveMirrorIfUnchanged(id: string, sources: string[], ranges: string[], plannedFrom: unknown[][][], writes: MirrorRange[]) {
+  if (!writes.length) return;
+  const latest = await readSheetRanges(id, ranges, "FORMULA");
+  if (!matchesMirrorSnapshot(plannedFrom, latest.map(({ values }) => values || []))) {
+    throw new Error("The mirror changed while preparing the update. Refresh and try again.");
+  }
+  await writeMirrorBatch(id, sources, writes);
+}
+
 /**
- * Sync Jon's Main (read-only) -> Our Copy (preserving app-side Columns E-L) -> App SQL.
+ * Sync Jon's Main (read-only) -> Our Copy (preserving existing notes, cues and formulas) -> App SQL.
  */
 export async function syncMainToCopyAndApp(organizationId: string, actorId?: string) {
   const { copySource, mainSource } = await resolveSources(organizationId);
@@ -573,90 +590,18 @@ export async function syncMainToCopyAndApp(organizationId: string, actorId?: str
     throw new Error("Jon's Main workbook is not registered yet. Add it in Spreadsheet sources first.");
   }
 
-  // 1. Read Jon's Main (read-only) and Our Copy (to preserve app-side columns E-L)
-  const [mainRanges, copyRanges] = await Promise.all([
-    readSheetRanges(
-      mainSource.externalId,
-      ["'Exercise Listing'!A1:L1000", "'TRAINING PROGRAM - PH1 WK1'!B2:L50"],
-      "FORMATTED_VALUE",
-    ),
-    readSheetRanges(copySource.externalId, ["'Exercise Listing'!A1:L1000"], "FORMATTED_VALUE"),
+  const protectedIds = [trainerWorkbookSource.id, mainSource.externalId];
+  guardMirrorDestination(copySource.externalId, protectedIds);
+  const ranges = [exerciseMirrorRange, programMirrorRange];
+  const [main, mirror] = await Promise.all([
+    readSheetRanges(mainSource.externalId, ranges, "UNFORMATTED_VALUE"),
+    readSheetRanges(copySource.externalId, ranges, "FORMULA"),
   ]);
-
-  const mainExercises = parseExerciseListingRows(mainRanges[0]?.values || []);
-  const copyExercises = parseExerciseListingRows(copyRanges[0]?.values || []);
-  const mainProgramRows = mainRanges[1]?.values || [];
-
-  if (!mainExercises.length) {
-    throw new Error("No exercises found in Exercise Listing on Jon's Main workbook.");
-  }
-
-  // Index existing Copy rows by normalized name so app-managed E-L columns aren't lost
-  const copyByKey = new Map<string, ParsedSheetExercise>();
-  for (const row of copyExercises) copyByKey.set(normalizeExerciseKey(row.name), row);
-
-  const mergedRows: (string | number)[][] = [[...EXERCISE_SHEET_HEADERS]];
-  const seenKeys = new Set<string>();
-  let nextNum = 0;
-
-  for (const mainRow of mainExercises) {
-    const key = normalizeExerciseKey(mainRow.name);
-    seenKeys.add(key);
-    const existingCopy = copyByKey.get(key);
-    const rowNum = mainRow.rowNumber ?? nextNum + 1;
-    nextNum = Math.max(nextNum, rowNum);
-
-    mergedRows.push([
-      rowNum,
-      mainRow.name,
-      mainRow.notes || existingCopy?.notes || "",
-      mainRow.videoUrl || existingCopy?.videoUrl || "",
-      mainRow.focus || existingCopy?.focus || "",
-      mainRow.role || existingCopy?.role || "",
-      mainRow.subcategory || existingCopy?.subcategory || "",
-      mainRow.cues || existingCopy?.cues || "",
-      mainRow.intent || existingCopy?.intent || "",
-      mainRow.defaultRest || existingCopy?.defaultRest || "",
-      mainRow.defaultIntensity || existingCopy?.defaultIntensity || "",
-      mainRow.defaultTarget || existingCopy?.defaultTarget || "",
-    ]);
-  }
-
-  // Keep any extra exercises that were created in the App / Copy and aren't in Main yet
-  for (const copyRow of copyExercises) {
-    const key = normalizeExerciseKey(copyRow.name);
-    if (seenKeys.has(key)) continue;
-    nextNum += 1;
-    mergedRows.push([
-      nextNum,
-      copyRow.name,
-      copyRow.notes,
-      copyRow.videoUrl,
-      copyRow.focus,
-      copyRow.role,
-      copyRow.subcategory,
-      copyRow.cues,
-      copyRow.intent,
-      copyRow.defaultRest,
-      copyRow.defaultIntensity,
-      copyRow.defaultTarget,
-    ]);
-  }
-
-  // 2. Write merged Exercise Listing + Training Program into Our Copy ONLY
-  await clearSheetRange(copySource.externalId, "'Exercise Listing'!A3:L1000");
-  await writeSheetRange(copySource.externalId, `'Exercise Listing'!A3:L${mergedRows.length + 2}`, mergedRows);
-
-  if (mainProgramRows.length) {
-    const paddedProgram = mainProgramRows.map((row) =>
-      Array.from({ length: 11 }, (_, idx) => String(row[idx] ?? "")),
-    );
-    await writeSheetRange(
-      copySource.externalId,
-      `'TRAINING PROGRAM - PH1 WK1'!B2:L${paddedProgram.length + 1}`,
-      paddedProgram,
-    );
-  }
+  const mainExercises = parseExerciseListingRows(main[0]?.values || []);
+  if (!mainExercises.length) throw new Error("No exercises found in Exercise Listing on Jon's Main workbook.");
+  const { writes, rowsWritten, skippedAmbiguous } = planExerciseWrites(mirror[0]?.values || [], mainExercises.map(mirrorExercise), normalizeExerciseKey);
+  const programWrites = planProgramWrites(mirror[1]?.values || [], main[1]?.values || []);
+  await saveMirrorIfUnchanged(copySource.externalId, protectedIds, ranges, mirror.map(({ values }) => values || []), [...writes, ...programWrites]);
 
   // Mark Main as checked
   await checkSpreadsheetSource(mainSource.id, organizationId, actorId).catch(() => null);
@@ -675,13 +620,13 @@ export async function syncMainToCopyAndApp(organizationId: string, actorId?: str
       action: "spreadsheet.synced_main_to_copy",
       entityType: "ExternalDataSource",
       entityId: copySource.id,
-      metadata: { mainRows: mainExercises.length, copyRowsWritten: mergedRows.length - 1, ...imported },
+      metadata: { mainRows: mainExercises.length, copyRowsWritten: rowsWritten, skippedAmbiguous, ...imported },
     },
   });
 
   return {
     mainRows: mainExercises.length,
-    copyRowsWritten: mergedRows.length - 1,
+    copyRowsWritten: rowsWritten, skippedAmbiguous,
     ...imported,
   };
 }
@@ -691,75 +636,16 @@ export async function syncMainToCopyAndApp(organizationId: string, actorId?: str
  * Strictly writes ONLY to Our Copy, never to Jon's Main sheet.
  */
 export async function pushAppToCopy(organizationId: string, actorId?: string) {
-  const { copySource } = await resolveSources(organizationId);
-  const [sqlEntries, copyRanges] = await Promise.all([
-    prisma.exerciseLibraryEntry.findMany({
-      where: { organizationId, active: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    }),
-    readSheetRanges(copySource.externalId, ["'Exercise Listing'!A1:L1000"], "FORMATTED_VALUE"),
+  const { copySource, mainSource } = await resolveSources(organizationId);
+  const protectedIds = [trainerWorkbookSource.id, ...(mainSource ? [mainSource.externalId] : [])];
+  guardMirrorDestination(copySource.externalId, protectedIds);
+  const ranges = [exerciseMirrorRange];
+  const [sqlEntries, mirror] = await Promise.all([
+    prisma.exerciseLibraryEntry.findMany({ where: { organizationId, active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    readSheetRanges(copySource.externalId, ranges, "FORMULA"),
   ]);
-
-  const existingSheet = parseExerciseListingRows(copyRanges[0]?.values || []);
-  const sqlByKey = new Map<string, (typeof sqlEntries)[number]>();
-  for (const entry of sqlEntries) {
-    const key = normalizeExerciseKey(entry.name);
-    if (!sqlByKey.has(key)) sqlByKey.set(key, entry);
-  }
-
-  const outRows: (string | number)[][] = [[...EXERCISE_SHEET_HEADERS]];
-  const writtenKeys = new Set<string>();
-  let maxNum = 0;
-
-  // Preserve original sheet ordering & row numbers first
-  for (const row of existingSheet) {
-    const key = normalizeExerciseKey(row.name);
-    if (writtenKeys.has(key)) continue;
-    writtenKeys.add(key);
-    const sql = sqlByKey.get(key);
-    const num = row.rowNumber ?? maxNum + 1;
-    maxNum = Math.max(maxNum, num);
-
-    outRows.push([
-      num,
-      sql?.name || row.name,
-      sql?.notes ?? row.notes,
-      sql?.videoUrl ?? row.videoUrl,
-      sql?.focus ?? row.focus,
-      sql?.role ?? row.role,
-      sql?.subcategory ?? row.subcategory,
-      sql?.cues ?? row.cues,
-      sql?.intent ?? row.intent,
-      sql?.defaultRest ?? row.defaultRest,
-      sql?.defaultIntensity ?? row.defaultIntensity,
-      sql?.defaultTarget ?? row.defaultTarget,
-    ]);
-  }
-
-  // Append any new exercises created in the App
-  for (const entry of sqlEntries) {
-    const key = normalizeExerciseKey(entry.name);
-    if (writtenKeys.has(key)) continue;
-    writtenKeys.add(key);
-    maxNum += 1;
-    outRows.push([
-      maxNum,
-      entry.name,
-      entry.notes || "",
-      entry.videoUrl || "",
-      entry.focus || "",
-      entry.role || "",
-      entry.subcategory || "",
-      entry.cues || "",
-      entry.intent || "",
-      entry.defaultRest || "",
-      entry.defaultIntensity || "",
-      entry.defaultTarget || "",
-    ]);
-  }
-
-  await clearSheetRange(copySource.externalId, "'Exercise Listing'!A3:L1000");
-  await writeSheetRange(copySource.externalId, `'Exercise Listing'!A3:L${outRows.length + 2}`, outRows);
+  const { writes, rowsWritten, skippedAmbiguous } = planExerciseWrites(mirror[0]?.values || [], sqlEntries.map(mirrorExercise), normalizeExerciseKey);
+  await saveMirrorIfUnchanged(copySource.externalId, protectedIds, ranges, mirror.map(({ values }) => values || []), writes);
 
   await checkSpreadsheetSource(copySource.id, organizationId, actorId).catch(() => null);
   const refreshed = await prisma.externalDataSource.findUnique({
@@ -782,9 +668,9 @@ export async function pushAppToCopy(organizationId: string, actorId?: string) {
       action: "spreadsheet.pushed_app_to_copy",
       entityType: "ExternalDataSource",
       entityId: copySource.id,
-      metadata: { rowsWritten: outRows.length - 1 },
+      metadata: { rowsWritten, skippedAmbiguous },
     },
   });
 
-  return { rowsWritten: outRows.length - 1 };
+  return { rowsWritten, skippedAmbiguous };
 }
