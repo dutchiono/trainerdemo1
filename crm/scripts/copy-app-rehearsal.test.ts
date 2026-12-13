@@ -39,7 +39,7 @@ test("real Copy to App preserves precedence and atomically rolls back exercise p
       assert.equal(mode,"FORMATTED_VALUE");
       return [{ values:[[],[],header,...data] },{ values:[
         ["DAY","SESSION FOCUS","MOVEMENT","SETS","REPS","RIR/RPE/WEIGHT","INTENSITY","INTENSITY DESC.","REST","CUES","INTENT"],
-        [1,"Synthetic","Cue Fallback",3,"10","","Moderate","","60s","Program cue",""]
+        ["","Synthetic","Cue Fallback",3,"10","","Moderate","","60s","Program cue",""]
       ] }];
     },
     writeMirrorBatch: () => assert.fail("this operation must not write any workbook"),
