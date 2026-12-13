@@ -47,8 +47,9 @@ export async function sendMail(input: MailInput): Promise<boolean> {
       await transport.sendMail({ from, ...input });
       return true;
     }
-  } catch (error) {
-    console.error("[mailer] send failed", error instanceof Error ? error.message : error);
+  } catch {
+    // Transport errors can embed recipient addresses and message data.
+    console.error("[mailer] send failed");
   }
   return false;
 }
