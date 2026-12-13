@@ -84,8 +84,9 @@ const fixture = createServer(async (req, res) => {
       assert.equal(item.majorDimension, "ROWS");
       const idx = Number(rr) - (tab === program ? 2 : 1);
       const [values] = item.values;
-      const col = start.charCodeAt(0)-65;
-      assert.equal(values.length, end.charCodeAt(0)-65-col+1);
+      const col = start.charCodeAt(0)-(tab === program ? 66 : 65);
+      assert(col >= 0);
+      assert.equal(values.length, end.charCodeAt(0)-start.charCodeAt(0)+1);
       for (let index=0;index<values.length;index++) {
         const c=col+index;
         assert(!(tab===exercise && ((idx===3 && [0,1,2,5,7].includes(c)) || idx===4 || idx===5)));
