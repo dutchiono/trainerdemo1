@@ -3,8 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { resolveAppointmentRange } from "@/lib/appointment-time";
-import { appointmentConflictWhere } from "@/lib/calendar-week";
-import { prisma } from "@/lib/prisma";
+import { appointmentConflictResponse, auditAppointmentOverride, calendarWrite, hasAppointmentConflict } from "@/lib/calendar-write";
 
 const eventSchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -19,22 +18,28 @@ const eventSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!session?.user || session.user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = eventSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid event" }, { status: 400 });
-  const organizationId = session.user.organizationId;
-  if (parsed.data.clientId && !(await prisma.client.findFirst({ where: { id: parsed.data.clientId, organizationId }, select: { id: true } }))) return NextResponse.json({ error: "Client not found" }, { status: 404 });
-  if (parsed.data.trainerId && !(await prisma.user.findFirst({ where: { id: parsed.data.trainerId, organizationId, isActive: true }, select: { id: true } }))) return NextResponse.json({ error: "Trainer not found" }, { status: 404 });
-  const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
-  if (!organization) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+  const { organizationId, id: actorId } = session.user;
   const { start, end, allowConflict, ...fields } = parsed.data;
-  const range = resolveAppointmentRange(start, end, organization.timezone);
-  if (!range.ok) return NextResponse.json({ error: range.error }, { status: 400 });
-  const conflict = appointmentConflictWhere({ organizationId, ...range, trainerId: fields.trainerId, clientId: fields.clientId });
-  if (!allowConflict && conflict && await prisma.calendarEvent.findFirst({ where: conflict, select: { id: true } })) {
-    return NextResponse.json({ code: "SCHEDULE_CONFLICT", error: "The selected trainer or athlete already has something scheduled at this time." }, { status: 409 });
-  }
-  const event = await prisma.calendarEvent.create({ data: { ...fields, startsAt: range.startsAt, endsAt: range.endsAt, organizationId, createdById: session.user.id, clientId: fields.clientId || null, trainerId: fields.trainerId || null } });
-  return NextResponse.json(event, { status: 201 });
+  return calendarWrite(organizationId, async (tx) => {
+    if (fields.clientId && !(await tx.client.findFirst({ where: { id: fields.clientId, organizationId }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Client not found" }, { status: 404 });
+    }
+    if (fields.trainerId && !(await tx.user.findFirst({ where: { id: fields.trainerId, organizationId, isActive: true }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Trainer not found" }, { status: 404 });
+    }
+    const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
+    if (!organization) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+    const range = resolveAppointmentRange(start, end, organization.timezone);
+    if (!range.ok) return NextResponse.json({ error: range.error }, { status: 400 });
+    const conflict = await hasAppointmentConflict(tx, { organizationId, ...range, trainerId: fields.trainerId, clientId: fields.clientId });
+    if (conflict && !allowConflict) return appointmentConflictResponse();
+    const event = await tx.calendarEvent.create({
+      data: { ...fields, startsAt: range.startsAt, endsAt: range.endsAt, organizationId, createdById: actorId, clientId: fields.clientId || null, trainerId: fields.trainerId || null },
+    });
+    if (conflict && allowConflict) await auditAppointmentOverride(tx, organizationId, actorId, event.id);
+    return NextResponse.json(event, { status: 201 });
+  });
 }
