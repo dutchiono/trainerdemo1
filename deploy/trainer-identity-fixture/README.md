@@ -1,0 +1,7 @@
+# Trainer identity rehearsal (test-only)
+
+This fixture exercises the candidate release and rollback contract against real systemd and Unix permissions in a disposable GitHub-hosted Ubuntu runner. It is not the untracked production deployment script, and changes no Trainer runtime or release workflow.
+
+It uses two synthetic no-login users/groups, separate root-owned environment files, release directories which only the associated group can read, atomic current symlinks, isolated loopback listeners, effective process identity checks, and a health-gated rollback to the previous candidate. It asserts both principals are denied access to the other's environment file, current release, and process environment and can't write to each other's release directory. It verifies the second service still has the same running process after the first service is upgraded and then rolled back. Only an inert Python HTTP probe runs; no database, passwords, credentials, real deployment account, domain, network-exposed service, or customer data is used. The script refuses non-hosted/non-disposable runner contexts and removes its units, accounts and fixture directory at exit.
+
+This proves the launch/rollback and process-isolation behavior, not the owner’s live cutover. The actual server-specific deployment scripts, database ACLs, loopback configuration and approved rollback path still must be reviewed and tested separately before any real-host change.

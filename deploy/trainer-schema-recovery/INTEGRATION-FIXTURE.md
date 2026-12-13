@@ -1,0 +1,7 @@
+# Isolated Trainer schema migration rehearsal
+
+This is a test-only integration, not a production deployment command. The dedicated CI branch runs an ephemeral PostgreSQL service and in-process signing/encryption keys. The test creates fixture schemas, serializes and encrypts a synthetic snapshot, restores it into a second table, checks its rows, signs a receipt, and then runs real SQL DDL only through the guard. All URLs are fixed to the dedicated runner's local service. The fixture never calls the Trainer deploy workflow.
+
+The receipt is validated against exact trusted release context first. Then a separate autocommit INSERT with uniqueness on (environment, deployment ID) claims the attempt before any migration. Concurrent duplicate requests yield one invocation. Failed DDL in the test rolls back its database transaction, but the claim remains consumed. A recovery/retry needs a separately signed receipt for a new attempt.
+
+The restore verification in this fixture is same-runner, not off-site backup evidence. There is no production wiring, key management, database-role or infrastructure provisioning, real archive, automated rollback, or environment-wide lock for distinct attempts. Before wiring it in, grant the real orchestrator only required access, put its claim store outside the migration rollback/blast radius, require durable recovery evidence from independent operations, and serialize releases for each environment.
