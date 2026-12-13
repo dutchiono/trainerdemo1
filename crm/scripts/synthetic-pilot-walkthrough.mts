@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { hash } from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -51,9 +52,9 @@ try {
   const ac = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "Asia/Tokyo" });
   const cp = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "America/Los_Angeles" });
   const tc = await browser.newContext(), oc = await browser.newContext(), bc = await browser.newContext();
-  async function login(context: typeof cp, email: string, portal = "trainer") {
+  async function login(context: typeof cp, email: string, portal = "trainer", suppliedPassword = password) {
     const csrf = await checked(await context.request.get(origin + "/api/auth/csrf"), 200);
-    await context.request.post(origin + "/api/auth/callback/credentials", { form: { csrfToken: String(csrf.csrfToken), email, password, portal, callbackUrl: origin + "/dashboard", json: "true" } });
+    await context.request.post(origin + "/api/auth/callback/credentials", { form: { csrfToken: String(csrf.csrfToken), email, password: suppliedPassword, portal, callbackUrl: origin + "/dashboard", json: "true" } });
     const session = await context.request.get(origin + "/api/auth/session").then((r: Response) => r.json());
     assert.equal((session.user as { email: string })?.email, email);
   }
@@ -298,6 +299,44 @@ try {
     await guide.getByRole("button", { name: "Skip guide" }).click();
   }
   pass("coach and athlete Help finishes and restarts in mobile Chromium");
+
+  // Exercise independent OWNER recovery last: it intentionally revokes cp.
+  const authPin = createHash("sha256").update("qa").update("\0").update("trainer_walk").digest("hex");
+  const ownerPassword = "synthetic-only-owner-replacement-42";
+  const recover = (orgId: string, accountId: string, databasePin = authPin, value = ownerPassword) =>
+    execFileSync(process.execPath, ["--import", "tsx", "scripts/recover-owner-password.ts", orgId, accountId, databasePin],
+      { input: value + "\n", encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+  assert.throws(() => recover(org.id, owner.id, "0".repeat(64)));
+  assert.throws(() => recover(org.id, outsider.id));
+  assert.throws(() => recover(org.id, otherAthlete.id));
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: owner.id } })).authVersion, owner.authVersion);
+  // Even a real, synthetic athlete-reset token cannot change an OWNER.
+  const athleteReset = "X".repeat(43);
+  await prisma.clientAccessToken.create({ data: { email: owner.email, purpose: "RESET",
+    tokenHash: createHash("sha256").update(athleteReset).digest("hex"), expiresAt: new Date(Date.now() + 60000) } });
+  assert.equal((await cp.request.post(origin + "/api/client-access/complete", { data: {
+    token: athleteReset, purpose: "RESET", password: ownerPassword } })).status(), 409);
+  recover(org.id, owner.id);
+  const rotated = await prisma.user.findUniqueOrThrow({ where: { id: owner.id } });
+  assert.equal(rotated.authVersion, owner.authVersion + 1);
+  assert.equal(await prisma.auditEvent.count({ where: { organizationId: org.id, actorId: null,
+    entityId: owner.id, action: "owner.password.operator_reset" } }), 1);
+  const invalidated = await cp.request.get(origin + "/api/auth/session");
+  assert.equal(Boolean((await invalidated.json()).user), false);
+  const old = await browser.newContext();
+  try {
+    const csrf = await checked(await old.request.get(origin + "/api/auth/csrf"), 200);
+    await old.request.post(origin + "/api/auth/callback/credentials", { form: {
+      csrfToken: String(csrf.csrfToken), email: owner.email, password, portal: "trainer", json: "true" } });
+    assert.equal(Boolean((await old.request.get(origin + "/api/auth/session").then((r: Response) => r.json())).user), false);
+  } finally { await old.close(); }
+  const restored = await browser.newContext();
+  try { await login(restored, owner.email, "trainer", ownerPassword); }
+  finally { await restored.close(); }
+  assert.throws(() => recover(org.id, owner.id));
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: outsider.id } })).passwordHash, passwordHash);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: otherAthlete.id } })).passwordHash, passwordHash);
+  pass("owner recovery uses independent exact DB/org/account pins, preserves other users, revokes session, rejects old login and accepts new login");
 } finally {
   await browser.close();
   await prisma.$disconnect();
