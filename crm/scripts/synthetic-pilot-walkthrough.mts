@@ -418,6 +418,70 @@ try {
   assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: outsider.id } })).passwordHash, passwordHash);
   assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: otherAthlete.id } })).passwordHash, passwordHash);
   pass("owner recovery uses independent exact DB/org/account pins, preserves other users, revokes session, rejects old login and accepts new login");
+
+  // Exercise the ordinary athlete reset page with a locally seeded token.
+  // This is a fixture-only replacement for mail delivery; never send a message.
+  const resetBefore = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+  const expiryToken = "E".repeat(43);
+  const resetToken = "R".repeat(43);
+  const replacementPassword = "synthetic-athlete-reset-only-42";
+  const tokenDigest = (value: string) => createHash("sha256").update(value).digest("hex");
+  const resetKey = { email_purpose: { email: athleteEmail, purpose: "RESET" as const } };
+  await prisma.clientAccessToken.create({ data: {
+    email: athleteEmail, purpose: "RESET", tokenHash: tokenDigest(expiryToken),
+    expiresAt: new Date(Date.now() - 60_000),
+  } });
+  const expired: Response = await ac.request.post(origin + "/api/client-access/complete", { data: {
+    token: expiryToken, purpose: "RESET", password: replacementPassword,
+  } });
+  assert.equal(expired.status(), 400);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).authVersion, resetBefore.authVersion);
+  await prisma.clientAccessToken.update({ where: resetKey, data: {
+    tokenHash: tokenDigest(resetToken), expiresAt: new Date(Date.now() + 60_000),
+  } });
+
+  const recovery = await browser.newContext({ ...pw.devices["Pixel 7"] });
+  try {
+    const resetPage = await recovery.newPage();
+    const link = new URL(origin + "/client/reset");
+    link.hash = new URLSearchParams({ token: resetToken }).toString();
+    const nav: { url(): string } | null = await resetPage.goto(link.toString());
+    assert(nav);
+    assert.equal(new URL(nav.url()).search, "");
+    await resetPage.waitForURL(origin + "/client/reset");
+    await resetPage.getByRole("heading", { name: "Choose a new password" }).waitFor();
+    await resetPage.getByLabel("Password", { exact: true }).fill(replacementPassword);
+    await resetPage.getByLabel("Confirm password", { exact: true }).fill(replacementPassword);
+    await resetPage.getByRole("button", { name: "Update password" }).click();
+    await resetPage.getByText("Your password has been updated.", { exact: true }).waitFor();
+    assert.equal(await prisma.clientAccessToken.findUnique({ where: resetKey }), null);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).authVersion, resetBefore.authVersion + 1);
+    assert.equal(Boolean((await ac.request.get(origin + "/api/auth/session").then((r: Response) => r.json())).user), false);
+    const replay: Response = await recovery.request.post(origin + "/api/client-access/complete", { data: {
+      token: resetToken, purpose: "RESET", password: "synthetic-replay-attempt-42",
+    } });
+    assert.equal(replay.status(), 400);
+
+    const oldCsrf = await checked(await recovery.request.get(origin + "/api/auth/csrf"), 200);
+    await recovery.request.post(origin + "/api/auth/callback/credentials", { form: {
+      csrfToken: String(oldCsrf.csrfToken), email: athleteEmail, password, portal: "client", json: "true",
+    } });
+    assert.equal(Boolean((await recovery.request.get(origin + "/api/auth/session").then((r: Response) => r.json())).user), false);
+    await resetPage.getByRole("status").getByRole("link", { name: "Sign in", exact: true }).click();
+    await resetPage.getByLabel("Email", { exact: true }).fill(athleteEmail);
+    await resetPage.getByLabel("Password", { exact: true }).fill(replacementPassword);
+    await resetPage.getByRole("button", { name: "Sign in", exact: true }).click();
+    await resetPage.waitForURL("**/dashboard");
+    const resetSession = await checked(await recovery.request.get(origin + "/api/auth/session"), 200);
+    assert.equal((resetSession.user as { email: string; role: string }).email, athleteEmail);
+    assert.equal((resetSession.user as { role: string }).role, "CLIENT");
+  } finally { await recovery.close(); }
+  const coachAfterAthleteReset = await browser.newContext();
+  try { await login(coachAfterAthleteReset, owner.email, "trainer", ownerPassword); }
+  finally { await coachAfterAthleteReset.close(); }
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: otherAthlete.id } })).passwordHash, passwordHash);
+  pass("athlete password reset works through the real browser form; old credentials/session and expired/reused tokens fail; coach and other athlete stay separate");
+
 } finally {
   await browser.close();
   await prisma.$disconnect();
