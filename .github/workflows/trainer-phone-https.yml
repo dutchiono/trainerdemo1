@@ -1,0 +1,56 @@
+name: Trainer private HTTPS phone fixture
+on:
+  pull_request:
+    branches: [dot/trainer-pilot-activation]
+    paths:
+      - 'crm/scripts/phone-qa/**'
+      - 'crm/docs/PRIVATE-PHONE-FIXTURE.md'
+      - '.github/workflows/trainer-phone-https.yml'
+permissions:
+  contents: read
+jobs:
+  local-https:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crm
+    env:
+      DATABASE_URL: postgresql://fixture:unused@127.0.0.1:9/trainer_fixture
+      NEXT_TELEMETRY_DISABLED: '1'
+      TRAINER_SIGNUP_MODE: invite-only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: |
+          npm ci
+          node ./node_modules/prisma/build/index.js generate --config prisma7.config.ts
+          npm run build
+      - run: |
+          docker pull postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+          docker pull node:22-bookworm@sha256:a9d1a8d55c021ed343f07bf360b214da01a663c00e1ea1ab925e64b296611a31
+      - name: Exercise isolated private HTTPS and verify teardown
+        run: |
+          set -euo pipefail
+          proof=$(mktemp -d)
+          bash scripts/phone-qa/run.sh 127.0.0.1 "$proof" &
+          pid=$!
+          trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf -- "$proof"' EXIT
+          for _ in {1..90}; do
+            if [[ -f "$proof/ready" ]]; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; exit 1; fi
+            sleep 1
+          done
+          test -f "$proof/ready"
+          NODE_EXTRA_CA_CERTS="$proof/fixture-ca.crt" node scripts/phone-qa/smoke.mjs "$proof"
+          kill -TERM "$pid"
+          rc=0
+          wait "$pid" || rc=$?
+          test "$rc" -eq 143
+          grep -q '^fixture containers, synthetic DB' "$proof/teardown.txt"
+          test ! -e "$proof/accounts.txt"
+          test ! -e "$proof/fixture-ca.crt"
