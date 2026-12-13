@@ -90,7 +90,8 @@ try {
     assert.equal(await installedGuest.getByRole("link", { name: "Coach sign-in" }).getAttribute("href"), "/login");
   } finally { await installedGuest.close(); }
   for (const context of [cp, bc]) {
-    const launch = await context.request.get(origin + manifest.start_url, { maxRedirects: 0 });
+    const launch: Response & { headers(): Record<string, string> } =
+      await context.request.get(origin + manifest.start_url, { maxRedirects: 0 });
     assert.equal(launch.status(), 307);
     assert.equal(new URL(launch.headers().location, origin).pathname, "/dashboard");
   }
