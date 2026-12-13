@@ -1,4 +1,5 @@
-# TEMPLATE ONLY. Do not install before exact environment controls are independently verified.
+# TEMPLATE ONLY. Private repository required-reviewer entitlement is unverified.
+# Do not install without independently confirmed entitlement AND enforced review.
 name: Trainer production authorization envelope
 run-name: 'Review app-only Trainer source ${{ inputs.source_sha }} / artifact ${{ inputs.candidate_artifact_id }} / gate ${{ inputs.broker_approval_sha256 }}'
 on:
