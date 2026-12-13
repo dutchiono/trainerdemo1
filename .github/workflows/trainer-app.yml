@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: trainer-${{ github.event_name == 'push' && 'production' || format('pr-{0}', github.event.pull_request.number) }}
+  group: trainer-${{ github.event_name == 'push' && 'main-validation' || format('pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -38,6 +38,9 @@ jobs:
         run: |
           changed=$(bash .github/scripts/trainer-runtime-change.sh "$BEFORE" "$AFTER")
           printf 'runtime_changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+      - name: Check validation-only release boundary
+        working-directory: .
+        run: bash .github/scripts/test-trainer-validation-only.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -50,42 +53,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-  deploy:
-    needs: validate
-    # All PRs validate only; staging rehearsal is intentionally never a CI deployment target.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.validate.outputs.runtime_changed == 'true'
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-      - name: Package reviewed source
-        run: tar -czf /tmp/trainer-${GITHUB_SHA}.tar.gz --exclude=node_modules --exclude=.next -C crm .
-      - name: Configure SSH
-        env:
-          SSH_KEY_B64: ${{ secrets.MIONO_SSH_KEY_B64 }}
-          SSH_HOST: ${{ secrets.MIONO_HOST }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s' "$SSH_KEY_B64" | base64 --decode > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
-      - name: Upload release
-        env:
-          SSH_HOST: ${{ secrets.MIONO_HOST }}
-          SSH_USER: ${{ secrets.MIONO_USER }}
-        run: scp /tmp/trainer-${GITHUB_SHA}.tar.gz "$SSH_USER@$SSH_HOST:/tmp/trainer-${GITHUB_SHA}.tar.gz"
-      - name: Report server resources (no secrets)
-        env:
-          SSH_HOST: ${{ secrets.MIONO_HOST }}
-          SSH_USER: ${{ secrets.MIONO_USER }}
-        run: |
-          ssh "$SSH_USER@$SSH_HOST" 'node --version; npm --version; free -h; df -h /srv/miono /tmp; uptime; swapon --show'
-      # Serialize on the host, not in a shared Actions concurrency group:
-      # GitHub can replace a pending production job with a staging job.
-      - name: Deploy exact commit
-        env:
-          SSH_HOST: ${{ secrets.MIONO_HOST }}
-          SSH_USER: ${{ secrets.MIONO_USER }}
-          TARGET: production
-        run: |
-          ssh "$SSH_USER@$SSH_HOST" "flock -w 900 /tmp/jontrainer-deploy.lock env GITHUB_SHA=$GITHUB_SHA npm_config_jobs=2 npm_config_maxsockets=4 /srv/miono/bin/deploy-jontrainer $TARGET /tmp/trainer-${GITHUB_SHA}.tar.gz"
+      - name: Record a validated app candidate without deploying
+        if: github.event_name == 'push' && steps.changes.outputs.runtime_changed == 'true'
+        run: echo 'Validated application candidate. Production promotion is separate and must not run a schema-changing helper.'
