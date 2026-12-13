@@ -1,0 +1,27 @@
+name: Trainer disposable workbook
+on:
+  pull_request:
+    branches: [dot/trainer-atomic-mirror]
+    paths:
+      - 'verify/trainer/workbook-http.test.mjs'
+      - '.github/workflows/trainer-disposable-workbook.yml'
+      - 'crm/src/lib/sheets/atomic-mirror.ts'
+      - 'crm/package-lock.json'
+permissions:
+  contents: read
+jobs:
+  disposable-workbook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the locked test runner
+        working-directory: crm
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the loopback-only workbook rehearsal
+        run: node --import ./crm/node_modules/tsx/dist/loader.mjs --test verify/trainer/workbook-http.test.mjs
