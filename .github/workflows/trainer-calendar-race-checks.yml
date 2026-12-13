@@ -1,0 +1,66 @@
+name: Trainer calendar concurrent booking fixture
+
+on:
+  push:
+    branches: [dot/trainer-calendar-race-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-calendar-races:
+    if: github.ref == 'refs/heads/dot/trainer-calendar-race-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: trainer_calendar
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+        ports: ['127.0.0.1:55462:5432']
+        options: >-
+          --health-cmd "pg_isready -U qa -d trainer_calendar"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://qa:qa@127.0.0.1:55462/trainer_calendar
+      NEXTAUTH_URL: http://127.0.0.1:3122
+      NEXTAUTH_SECRET: synthetic-calendar-ci-only
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: crm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/package-lock.json
+      - run: npm ci
+      - name: Compile against disposable database only
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$DATABASE_URL" = postgresql://qa:qa@127.0.0.1:55462/trainer_calendar
+          npx prisma generate --config prisma7.config.ts
+          npx prisma db push --config prisma7.config.ts
+          npm run lint
+          npm run typecheck
+          npm run build
+      - name: Exercise queued HTTP races and the authorized override
+        run: |
+          set -euo pipefail
+          node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3122 > "$RUNNER_TEMP/calendar-fixture.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3122/api/auth/providers >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3122/api/auth/providers >/dev/null
+          node --import tsx scripts/synthetic-calendar-races.mts
