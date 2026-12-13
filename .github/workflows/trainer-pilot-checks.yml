@@ -44,8 +44,10 @@ jobs:
       - name: Install fixture tools on disposable GitHub runner
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends age postgresql-16
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          sudo apt-get install -y --no-install-recommends age postgresql
+          pg_bin=$(find /usr/lib/postgresql -path '*/bin/initdb' -print | sort -V | tail -n 1)
+          test -x "$pg_bin"
+          dirname "$pg_bin" >> "$GITHUB_PATH"
       - name: Rehearse recovery using synthetic data only
         run: |
           bash deploy/trainer-recovery/test-safety.sh
