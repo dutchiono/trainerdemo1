@@ -5,7 +5,8 @@ from io import BytesIO
 import tempfile
 import unittest
 from pathlib import Path
-from zipfile import ZipFile
+from stat import S_IFLNK
+from zipfile import ZipFile, ZipInfo
 from unittest.mock import patch
 
 import verify_authorization_envelope as e
@@ -65,7 +66,7 @@ class Envelope(unittest.TestCase):
     def test_exact_independently_approved(self):
         self.assertEqual(self.verify(),self.req)
     def test_no_or_bad_review_and_attempts_fail(self):
-        for change in ("none","self","staging","wrong-env-id","wrong-human","bot","rejected","multiple","attempt","fallback-job"):
+        for change in ("none","self","staging","wrong-env-id","wrong-human","bot","rejected","multiple","attempt","fallback-job","failed-job"):
             with self.subTest(change=change):
                 api=copy.deepcopy(self.api)
                 row=api["reviews"][0]
@@ -79,6 +80,7 @@ class Envelope(unittest.TestCase):
                 if change=="multiple": api["reviews"].append(row)
                 if change=="attempt": api["authorization_run"]["run_attempt"]=2
                 if change=="fallback-job": api["authorization_jobs"][0]["name"]="upload-only"
+                if change=="failed-job": api["candidate_jobs"][0]["conclusion"]="failure"
                 with self.assertRaises(e.Refused): self.verify(api)
     def test_wrong_source_build_fork_expired_or_changed_workflow_fail(self):
         for section,key,val in [
@@ -92,7 +94,8 @@ class Envelope(unittest.TestCase):
                 api=copy.deepcopy(self.api); api[section][key]=val
                 with self.assertRaises(e.Refused): self.verify(api)
     def test_matching_api_digest_still_refuses_archive_substitution(self):
-        for forged in (archive(self.encoded+b"\n"),archive(self.encoded,"../authorization.json"),
+        symlink=ZipInfo(e.ENTRY);symlink.create_system=3;symlink.external_attr=(S_IFLNK|0o777)<<16
+        for forged in (archive(self.encoded,symlink),archive(self.encoded+b"\n"),archive(self.encoded,"../authorization.json"),
                        archive(self.encoded,extra=True),archive(b"A"*8192),
                        archive(e.encode({**self.req,"staging_proof_sha256":"0"*64},9,WORKFLOW_COMMIT))):
             api=copy.deepcopy(self.api)
