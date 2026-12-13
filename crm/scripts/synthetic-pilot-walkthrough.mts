@@ -59,6 +59,44 @@ try {
     assert.equal((session.user as { email: string })?.email, email);
   }
   await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
+
+  // Exercise the exact installed-start route and browser install ingredients.
+  // Native Chrome/Safari install UI & standalone OS storage remain manual.
+  const installManifest = await fetch(origin + "/manifest.webmanifest");
+  assert.equal(installManifest.status, 200);
+  const manifest = await installManifest.json() as {
+    id: string; name: string; short_name: string; start_url: string; display: string; icons: { src: string }[];
+  };
+  assert.equal(manifest.id, "/client");
+  assert.equal(manifest.name, "JMDeLoCoaching");
+  assert.equal(manifest.short_name, "JMDeLo");
+  assert.equal(manifest.start_url, "/open");
+  assert.equal(manifest.display, "standalone");
+  for (const [assetPath, size] of [["/app-192.png", 192], ["/app-512.png", 512],
+    ["/app-maskable-512.png", 512], ["/apple-touch-icon.png", 180]] as const) {
+    assert(assetPath === "/apple-touch-icon.png" || manifest.icons.some((entry) => entry.src === assetPath));
+    const icon = await fetch(origin + assetPath);
+    assert.equal(icon.status, 200);
+    const png = Buffer.from(await icon.arrayBuffer());
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+  }
+  const installedGuest = await ac.newPage();
+  try {
+    await installedGuest.goto(origin + manifest.start_url);
+    await installedGuest.getByRole("heading", { name: "Open your workspace" }).waitFor();
+    assert.equal(await installedGuest.getByRole("link", { name: "Athlete access" }).getAttribute("href"), "/client");
+    assert.equal(await installedGuest.getByRole("link", { name: "Coach sign-in" }).getAttribute("href"), "/login");
+  } finally { await installedGuest.close(); }
+  for (const context of [cp, bc]) {
+    const launch: Response & { headers(): Record<string, string> } =
+      await context.request.get(origin + manifest.start_url, { maxRedirects: 0 });
+    assert.equal(launch.status(), 307);
+    assert.equal(new URL(launch.headers().location, origin).pathname, "/dashboard");
+  }
+  pass("Android manifest icons and Apple touch icon match; signed-out installed entry exposes correct role links and both signed-in roles route to dashboard");
+
   const athlete = await ac.newPage();
   assert.equal((await ac.request.post(origin + "/api/client-access/register", { data: output })).status(), 403);
   await athlete.goto(origin + "/client/register");
