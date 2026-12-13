@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 from zipfile import ZipFile
 
@@ -116,7 +117,8 @@ def verify_envelope(*, archive, approval_run_id, approval_artifact_id, trusted_p
         with ZipFile(BytesIO(archive)) as package:
             items = package.infolist()
             require(len(items) == 1 and items[0].filename == ENTRY and 0 < items[0].file_size <= MAX_ENVELOPE)
-            require(not items[0].is_dir() and not items[0].flag_bits & 1)
+            file_kind = stat.S_IFMT(items[0].external_attr >> 16)
+            require(file_kind in (0, stat.S_IFREG) and not items[0].is_dir() and not items[0].flag_bits & 1)
             payload = package.read(items[0])
         require(payload == encode(expected, approval_run_id, policy["authorization_workflow_revision"]))
         return dict(expected)
