@@ -172,6 +172,16 @@ try {
   assert.equal(await athlete.getByRole("button", { name: "Swap exercise", exact: true }).count(), 0);
   await athlete.getByRole("button", { name: "Mark set 1 complete", exact: true }).click();
   await athlete.getByRole("button", { name: "Minimize rest timer" }).click();
+  const progressSave = athlete.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/workouts/log" && res.request().method() === "POST");
+  await athlete.getByRole("button", { name: "Save", exact: true }).click();
+  const progress = await checked(await progressSave, 200);
+  const partial = await prisma.workoutSession.findUniqueOrThrow({ where: { id: String(progress.id) } });
+  assert.equal(partial.status, "IN_PROGRESS");
+  await athlete.goto(origin + "/dashboard");
+  await athlete.goto(origin + "/workouts/" + template.id + "?week=1");
+  await athlete.getByRole("button", { name: "Resume Workout", exact: true }).click();
+  await athlete.getByRole("button", { name: "Mark set 1 incomplete", exact: true }).waitFor();
+  pass("athlete saves progress, leaves the workout, and resumes with the persisted completed set");
   await athlete.getByRole("button", { name: "Finish Workout", exact: true }).click();
   const finish = athlete.getByRole("dialog", { name: "Finish workout" });
   await finish.getByText(/Optional pain and notes are off/).waitFor();
