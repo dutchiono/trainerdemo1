@@ -1,0 +1,40 @@
+name: Trainer atomic mirror mock checks
+
+on:
+  push:
+    branches: [dot/trainer-atomic-mirror-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  mirror-mocks:
+    if: github.ref == 'refs/heads/dot/trainer-atomic-mirror-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:6554/unused
+      GOOGLE_SERVICE_ACCOUNT_JSON: ""
+      GOOGLE_SERVICE_ACCOUNT_JSON_BASE64: ""
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: crm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/package-lock.json
+      - name: Verify checked-out commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - run: npm ci
+      - name: Generate Prisma types without a database
+        run: npx prisma generate --config prisma7.config.ts
+      - name: Mock-only atomic HTTP and worksheet range tests
+        run: node --import tsx --test src/lib/sheets/atomic-mirror.test.ts
+      - run: npm run lint
+      - run: npm run typecheck
