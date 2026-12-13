@@ -222,14 +222,16 @@ try {
     await guide.getByRole("button", { name: "Done", exact: true }).click();
     await guide.waitFor({ state: "hidden" });
     const key = `trainer-workspace-guide-v2:${accountId}:${role}`;
-    assert.equal(await page.evaluate((k: string) => localStorage.getItem(k), key), "yes");
+    await page.waitForFunction((k: string) => localStorage.getItem(k) === "yes", key);
     await page.reload();
     await restart.waitFor();
     assert.equal(await guide.isVisible(), false);
     await restart.click();
     await guide.getByText(/guide · 1 of 3/i).waitFor();
+    // The native dialog queues its close event; hidden does not mean onClose has saved.
+    await page.evaluate((k: string) => localStorage.removeItem(k), key);
     await guide.getByRole("button", { name: "Skip guide" }).click();
-    await guide.waitFor({ state: "hidden" });
+    await page.waitForFunction((k: string) => localStorage.getItem(k) === "yes", key);
     // Simulate a new account on the same browser with another account already completed.
     await page.evaluate((k: string) => { localStorage.removeItem(k); localStorage.setItem(k.replace(/v2:[^:]+:/, "v2:other-fixture:"), "yes"); }, key);
     await page.reload();
