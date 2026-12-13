@@ -2,14 +2,14 @@ name: Trainer device-browser smoke
 
 on:
   push:
-    branches: [dot/trainer-device-browser-ci]
+    branches: [dot/trainer-device-offline-fix]
 
 permissions:
   contents: read
 
 jobs:
   emulated-browser:
-    if: github.ref == 'refs/heads/dot/trainer-device-browser-ci'
+    if: github.ref == 'refs/heads/dot/trainer-device-offline-fix'
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     strategy:
@@ -35,6 +35,7 @@ jobs:
       NEXTAUTH_SECRET: synthetic-device-ci-only
       TRAINER_SIGNUP_MODE: invite-only
       NEXT_TELEMETRY_DISABLED: "1"
+      DEVICE_EXPECT_OFFLINE_FALLBACK: 'yes'
       DEVICE_SMOKE_ENGINE: ${{ matrix.engine }}
     defaults:
       run:

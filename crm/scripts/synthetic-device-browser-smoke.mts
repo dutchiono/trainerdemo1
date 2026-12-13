@@ -157,14 +157,26 @@ try {
   assert.equal(await athleteAccess.evaluate(async () => Boolean(await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription())), false);
   pass("real appointment API and athlete reminder near/far threshold, reschedule and cancellation; no notification requests, changed permission, or push subscription");
 
+  const cachedPaths = await athleteAccess.evaluate(async () => {
+    const names = (await caches.keys()).filter((name) => name.startsWith("jmdelo-shell-"));
+    return (await Promise.all(names.map(async (name) => (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname)))).flat();
+  });
+  assert(cachedPaths.includes("/icon.svg"));
+  assert(cachedPaths.every((path) => path === "/icon.svg" || path === "/offline.html" || path.startsWith("/_next/static/")));
   await ac.setOffline(true);
+  const unauthenticatedJson = await athleteAccess.evaluate(async () => fetch("/api/auth/session?offline-probe=1").then((response) => ({ status: response.status, type: response.headers.get("content-type") })).catch(() => null));
+  assert.equal(unauthenticatedJson, null, "Private API must fail offline, not return an HTML fallback or cached response");
   const offline = await athleteAccess.goto(origin + "/dashboard?device-smoke-offline=1", { waitUntil: "domcontentloaded", timeout: 12000 }).catch(() => null);
   const fallback = await athleteAccess.getByRole("heading", { name: "You’re offline", exact: true }).count();
   if (expectedFallback) {
     assert.equal(offline?.status(), 503);
+    assert.equal(offline?.headers()["x-trainer-offline"], "1");
     assert.equal(fallback, 1);
     assert.equal(await athleteAccess.getByText("Athlete Fixture", { exact: true }).count(), 0);
-    pass("offline navigation shows public fallback without private dashboard content");
+    await ac.setOffline(false);
+    await athleteAccess.getByRole("link", { name: "Try again", exact: true }).click();
+    await athleteAccess.waitForURL("**/dashboard");
+    pass("offline document shows public 503 fallback; API and customer data not cached; retry restores online entry");
   } else {
     assert.equal(fallback, 0);
     assert.equal(offline, null, "Current pilot has no offline document fallback, and private dashboard must not be cached");
