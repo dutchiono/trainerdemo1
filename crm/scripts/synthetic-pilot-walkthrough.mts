@@ -467,7 +467,7 @@ try {
       csrfToken: String(oldCsrf.csrfToken), email: athleteEmail, password, portal: "client", json: "true",
     } });
     assert.equal(Boolean((await recovery.request.get(origin + "/api/auth/session").then((r: Response) => r.json())).user), false);
-    await resetPage.getByRole("link", { name: "Sign in", exact: true }).click();
+    await resetPage.getByRole("status").getByRole("link", { name: "Sign in", exact: true }).click();
     await resetPage.getByLabel("Email", { exact: true }).fill(athleteEmail);
     await resetPage.getByLabel("Password", { exact: true }).fill(replacementPassword);
     await resetPage.getByRole("button", { name: "Sign in", exact: true }).click();
