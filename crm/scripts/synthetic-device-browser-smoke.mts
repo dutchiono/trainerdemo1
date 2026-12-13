@@ -20,7 +20,9 @@ const expectedFallback = process.env.DEVICE_EXPECT_OFFLINE_FALLBACK === "yes";
 const require = createRequire(import.meta.url);
 const pw = require("playwright");
 const tlsOptions = { key: readFileSync(process.env.DEVICE_SMOKE_TLS_KEY!), cert: readFileSync(process.env.DEVICE_SMOKE_TLS_CERT!) };
+let originOffline = false;
 const proxy = https.createServer(tlsOptions, (req, res) => {
+  if (originOffline) { req.socket.destroy(); return; }
   const upstream = http.request({
     hostname: "127.0.0.1", port: 3121, path: req.url, method: req.method,
     headers: { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-host": "localhost:3443" },
@@ -163,6 +165,9 @@ try {
   });
   assert(cachedPaths.includes("/icon.svg"));
   assert(cachedPaths.every((path) => path === "/icon.svg" || path === "/offline.html" || path.startsWith("/_next/static/")));
+  // In Chromium, page-level offline emulation need not cut off a worker's fetch.
+  // Stop this fixture's own loopback origin too so both browser engines see a real failed socket.
+  originOffline = true;
   await ac.setOffline(true);
   const unauthenticatedJson = await athleteAccess.evaluate(async () => fetch("/api/auth/session?offline-probe=1").then((response) => ({ status: response.status, type: response.headers.get("content-type") })).catch(() => null));
   assert.equal(unauthenticatedJson, null, "Private API must fail offline, not return an HTML fallback or cached response");
@@ -173,6 +178,7 @@ try {
     assert.equal(offline?.headers()["x-trainer-offline"], "1");
     assert.equal(fallback, 1);
     assert.equal(await athleteAccess.getByText("Athlete Fixture", { exact: true }).count(), 0);
+    originOffline = false;
     await ac.setOffline(false);
     await athleteAccess.getByRole("link", { name: "Try again", exact: true }).click();
     await athleteAccess.waitForURL("**/dashboard");
