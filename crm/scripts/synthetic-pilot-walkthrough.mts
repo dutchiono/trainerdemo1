@@ -431,7 +431,7 @@ try {
     email: athleteEmail, purpose: "RESET", tokenHash: tokenDigest(expiryToken),
     expiresAt: new Date(Date.now() - 60_000),
   } });
-  const expired = await ac.request.post(origin + "/api/client-access/complete", { data: {
+  const expired: Response = await ac.request.post(origin + "/api/client-access/complete", { data: {
     token: expiryToken, purpose: "RESET", password: replacementPassword,
   } });
   assert.equal(expired.status(), 400);
@@ -445,7 +445,7 @@ try {
     const resetPage = await recovery.newPage();
     const link = new URL(origin + "/client/reset");
     link.hash = new URLSearchParams({ token: resetToken }).toString();
-    const nav = await resetPage.goto(link.toString());
+    const nav: { url(): string } | null = await resetPage.goto(link.toString());
     assert(nav);
     assert.equal(new URL(nav.url()).search, "");
     await resetPage.waitForURL(origin + "/client/reset");
@@ -457,7 +457,7 @@ try {
     assert.equal(await prisma.clientAccessToken.findUnique({ where: resetKey }), null);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).authVersion, resetBefore.authVersion + 1);
     assert.equal(Boolean((await ac.request.get(origin + "/api/auth/session").then((r: Response) => r.json())).user), false);
-    const replay = await recovery.request.post(origin + "/api/client-access/complete", { data: {
+    const replay: Response = await recovery.request.post(origin + "/api/client-access/complete", { data: {
       token: resetToken, purpose: "RESET", password: "synthetic-replay-attempt-42",
     } });
     assert.equal(replay.status(), 400);
