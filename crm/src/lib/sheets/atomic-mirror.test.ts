@@ -66,3 +66,26 @@ test("mock HTTP sees one RAW batch; rejection leaves both tabs unchanged, no cle
   assert.equal(current.get("'Exercise Listing'!D4"), "new");
   assert.equal(current.get("'TRAINING PROGRAM - PH1 WK1'!F3"), 10);
 });
+
+test("generic catalog sync does not fill blank existing Notes or Cues", () => {
+  const fixture = [[], [], header, [42, "Synthetic Row", "", "before", "", "", "", ""]];
+  const plan = planExerciseWrites(fixture,
+    [[99, "Synthetic Row", "unapproved note", "after", "", "", "", "unapproved cue"]], normalize);
+  assert.deepEqual(plan.writes.map(({range}) => range), ["'Exercise Listing'!D4"]);
+  assert.equal(plan.writes[0].values[0][0], "after");
+});
+
+test("oversized or ambiguous transport never splits, falls back, or retries", async () => {
+  const range = "'Exercise Listing'!D4";
+  let cards = 0;
+  const mock: typeof fetch = async () => {
+    cards += 1;
+    throw new Error("synthetic response lost");
+  };
+  await assert.rejects(submitMirrorBatch("fake-copy", ["fake-original"],
+    [{range, majorDimension:"ROWS", values:[["x".repeat(1_800_000)]]}], "synthetic-only", mock), /too large/);
+  assert.equal(cards, 0);
+  await assert.rejects(submitMirrorBatch("fake-copy", ["fake-original"],
+    [{range, majorDimension:"ROWS", values:[["synthetic"]]}], "synthetic-only", mock), /response lost/);
+  assert.equal(cards, 1);
+});
