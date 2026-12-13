@@ -37,6 +37,7 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
       athleteName={athleteName}
       userName={session.user.name || "Coach"}
       role={session.user.role}
+      guideAccountId={session.user.id}
       alertCount={alertCount}
     >
       {children}

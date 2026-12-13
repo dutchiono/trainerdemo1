@@ -17,7 +17,7 @@ const guides = {
   ],
 } as const;
 
-export function WorkspaceGuide({ mode, autoStart = true }: { mode: keyof typeof guides; autoStart?: boolean }) {
+export function WorkspaceGuide({ mode, accountId, autoStart = true }: { mode: keyof typeof guides; accountId: string; autoStart?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const firstRunAttempted = useRef(false);
@@ -26,16 +26,18 @@ export function WorkspaceGuide({ mode, autoStart = true }: { mode: keyof typeof 
   const pathname = usePathname();
   const steps = guides[mode];
   const step = steps[index];
-  const seenKey = `trainer-workspace-guide-v1:${mode}`;
+  const seenKey = `trainer-workspace-guide-v2:${accountId}:${mode}`;
 
   useEffect(() => {
     const el = dialog.current;
     if (!autoStart || pathname !== "/dashboard" || firstRunAttempted.current || !el || el.open) return;
     firstRunAttempted.current = true;
     try {
-      if (!window.localStorage.getItem(seenKey)) el.showModal();
+      if (!window.localStorage.getItem(seenKey)) { returnFocus.current = true; el.showModal(); }
     } catch {
       // Help remains available when a browser blocks storage.
+      returnFocus.current = true;
+      el.showModal();
     }
   }, [autoStart, pathname, seenKey]);
 

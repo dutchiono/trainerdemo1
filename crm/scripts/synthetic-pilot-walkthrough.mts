@@ -30,6 +30,9 @@ async function checked(response: Response, status: number) {
 function wall(d: Date) {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d).replace(" ", "T");
 }
+function appointmentLabel(d: Date) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(d);
+}
 function pass(text: string) { console.log("PASS " + text); }
 try {
   assert.equal(await prisma.organization.count(), 0, "Start with an empty disposable database");
@@ -45,7 +48,7 @@ try {
   const athleteEmail = "athlete@example.test";
   const invite = execFileSync(process.execPath, ["--import", "tsx", "scripts/issue-athlete-pilot-invite.ts"], { input: athleteEmail + "\n", encoding: "utf8" }).trim();
   const output = { firstName: "QA", lastName: "Athlete", email: athleteEmail, password, acceptedTermsVersion: terms };
-  const ac = await browser.newContext({ ...pw.devices["Pixel 7"] });
+  const ac = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "Asia/Tokyo" });
   const cp = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "America/Los_Angeles" });
   const tc = await browser.newContext(), oc = await browser.newContext(), bc = await browser.newContext();
   async function login(context: typeof cp, email: string, portal = "trainer") {
@@ -132,10 +135,13 @@ try {
   assert.equal((await post("/api/calendar", { title: "Overlap", clientId: lead.id, trainerId: owner.id, type: "SESSION", start, end })).status(), 409);
   await athlete.goto(origin + "/dashboard");
   await athlete.getByText("Within 24 hours", { exact: true }).waitFor();
-  await athlete.getByText("QA appointment", { exact: true }).waitFor();
+  const reminder = athlete.getByRole("listitem").filter({ hasText: "QA appointment" });
+  await reminder.getByText(appointmentLabel(startAt), { exact: true }).waitFor();
+  assert.equal(await athlete.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "Asia/Tokyo");
+  assert.equal(await coach.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "America/Los_Angeles");
   const other = await bc.newPage(); await other.goto(origin + "/dashboard");
   assert.equal(await other.getByText("QA appointment", { exact: true }).count(), 0);
-  const moved = new Date(startAt.getTime() + 30 * 60000);
+  const moved = new Date(startAt.getTime() + 48 * 3600000);
   const movedStart = wall(moved), movedEnd = wall(new Date(moved.getTime() + 45 * 60000));
   const appointment = coach.locator("article").filter({ hasText: "QA appointment" }).first();
   await appointment.getByRole("button", { name: "Reschedule", exact: true }).click();
@@ -149,6 +155,10 @@ try {
   const rec = await checked(await movedResponse, 200);
   assert.equal(rec.ok, true);
   assert.equal((await prisma.calendarEvent.findUniqueOrThrow({ where: { id: String(created.id) } })).startsAt.getTime(), moved.getTime());
+  await athlete.reload();
+  await reminder.getByText(appointmentLabel(moved), { exact: true }).waitFor();
+  assert.equal(await reminder.getByText("Within 24 hours", { exact: true }).count(), 0);
+  assert.equal(await reminder.getByText(appointmentLabel(startAt), { exact: true }).count(), 0);
   await coach.goto(origin + "/calendar?week=" + movedStart.slice(0, 10));
   const cancelResponse = coach.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/calendar/" + created.id && res.request().method() === "PATCH");
   await coach.locator("article").filter({ hasText: "QA appointment" }).first().getByRole("button", { name: "Cancel", exact: true }).click();
@@ -200,7 +210,7 @@ try {
   assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
   assert.equal(await prisma.dailyCoachingLog.count({ where: { clientId: lead.id } }), 1);
   pass("consent gates UI and server; opted-in nutrition saves; revocation stops new writes and preserves history");
-  for (const [page, role] of [[coach, "coach"], [athlete, "athlete"]] as const) {
+  for (const [page, role, accountId] of [[coach, "coach", owner.id], [athlete, "athlete", user.id]] as const) {
     await page.goto(origin + "/dashboard");
     const guide = page.getByRole("dialog");
     if (await guide.isVisible()) await guide.getByRole("button", { name: "Skip guide" }).click();
@@ -210,7 +220,21 @@ try {
     await guide.getByRole("button", { name: "Next", exact: true }).click();
     await guide.getByRole("button", { name: "Next", exact: true }).click();
     await guide.getByRole("button", { name: "Done", exact: true }).click();
+    await guide.waitFor({ state: "hidden" });
+    const key = `trainer-workspace-guide-v2:${accountId}:${role}`;
+    await page.waitForFunction((k: string) => localStorage.getItem(k) === "yes", key);
+    await page.reload();
+    await restart.waitFor();
+    assert.equal(await guide.isVisible(), false);
     await restart.click();
+    await guide.getByText(/guide · 1 of 3/i).waitFor();
+    // The native dialog queues its close event; hidden does not mean onClose has saved.
+    await page.evaluate((k: string) => localStorage.removeItem(k), key);
+    await guide.getByRole("button", { name: "Skip guide" }).click();
+    await page.waitForFunction((k: string) => localStorage.getItem(k) === "yes", key);
+    // Simulate a new account on the same browser with another account already completed.
+    await page.evaluate((k: string) => { localStorage.removeItem(k); localStorage.setItem(k.replace(/v2:[^:]+:/, "v2:other-fixture:"), "yes"); }, key);
+    await page.reload();
     await guide.getByText(/guide · 1 of 3/i).waitFor();
     await guide.getByRole("button", { name: "Skip guide" }).click();
   }

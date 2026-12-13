@@ -39,6 +39,7 @@ export function PreviewAwareCrmShell({
   userName,
   role,
   alertCount,
+  guideAccountId,
 }: {
   children: ReactNode;
   isClient: boolean;
@@ -47,6 +48,7 @@ export function PreviewAwareCrmShell({
   userName: string;
   role: string;
   alertCount: number;
+  guideAccountId: string;
 }) {
   const pathname = usePathname();
   const showClientShell = isClient || (clientView && !isTrainerOnlyRoute(pathname));
@@ -55,7 +57,7 @@ export function PreviewAwareCrmShell({
     return (
       <ClientAppShell isPreview={!isClient} athleteName={athleteName}>
         {children}
-        <WorkspaceGuide key="athlete" mode="athlete" autoStart={isClient} />
+        <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} />
       </ClientAppShell>
     );
   }
@@ -72,7 +74,7 @@ export function PreviewAwareCrmShell({
         <ViewModeSwitch clientView={false} />
         {children}
       </main>
-      <WorkspaceGuide key="coach" mode="coach" />
+      <WorkspaceGuide key={`coach:${guideAccountId}`} mode="coach" accountId={guideAccountId} />
     </div>
   );
 }
