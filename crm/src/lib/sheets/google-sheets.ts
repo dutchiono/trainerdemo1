@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, createSign } from "node:crypto";
 import ExcelJS from "exceljs";
+import { guardMirrorDestination, submitMirrorBatch, type MirrorRange } from "./atomic-mirror";
 import { trainerWorkbook, trainerWorkbookSource, type WorkbookIssue } from "./trainer-workbook";
 
 type ServiceAccount = { client_email: string; private_key: string; token_uri?: string };
@@ -163,42 +164,13 @@ export async function readSheetRanges(
   return data.valueRanges || [];
 }
 
-export async function writeSheetRange(
-  spreadsheetId: string,
-  range: string,
-  values: (string | number)[][],
-) {
-  if (spreadsheetId === trainerWorkbookSource.id) {
-    throw new Error("Safety lock: writing to Jon's Main template is disabled. Only the working Copy can be updated.");
-  }
+export async function writeMirrorBatch(id: string, protectedIds: readonly string[], writes: readonly MirrorRange[]) {
+  const sources = [trainerWorkbookSource.id, ...protectedIds];
+  guardMirrorDestination(id, sources);
+  if (!writes.length) return;
   const account = credentials();
   if (!account) throw new Error("Google Sheets credentials are not configured on the server");
-  const token = await accessToken(account);
-  const encoded = encodeURIComponent(range);
-  return googleRequest<{ updatedCells?: number; updatedRows?: number }>(
-    `spreadsheets/${spreadsheetId}/values/${encoded}?valueInputOption=USER_ENTERED`,
-    token,
-    {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ range, majorDimension: "ROWS", values }),
-    },
-  );
-}
-
-export async function clearSheetRange(spreadsheetId: string, range: string) {
-  if (spreadsheetId === trainerWorkbookSource.id) {
-    throw new Error("Safety lock: clearing Jon's Main template is disabled. Only the working Copy can be updated.");
-  }
-  const account = credentials();
-  if (!account) throw new Error("Google Sheets credentials are not configured on the server");
-  const token = await accessToken(account);
-  const encoded = encodeURIComponent(range);
-  return googleRequest<Record<string, unknown>>(
-    `spreadsheets/${spreadsheetId}/values/${encoded}:clear`,
-    token,
-    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
-  );
+  await submitMirrorBatch(id, sources, writes, await accessToken(account));
 }
 
 function headerColumnCount(rows: unknown[][] | undefined): number {
