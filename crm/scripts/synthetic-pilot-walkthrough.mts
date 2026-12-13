@@ -46,7 +46,7 @@ try {
   const invite = execFileSync(process.execPath, ["--import", "tsx", "scripts/issue-athlete-pilot-invite.ts"], { input: athleteEmail + "\n", encoding: "utf8" }).trim();
   const output = { firstName: "QA", lastName: "Athlete", email: athleteEmail, password, acceptedTermsVersion: terms };
   const ac = await browser.newContext({ ...pw.devices["Pixel 7"] });
-  const cp = await browser.newContext({ timezoneId: "America/Los_Angeles" });
+  const cp = await browser.newContext({ ...pw.devices["Pixel 7"], timezoneId: "America/Los_Angeles" });
   const tc = await browser.newContext(), oc = await browser.newContext(), bc = await browser.newContext();
   async function login(context: typeof cp, email: string, portal = "trainer") {
     const csrf = await checked(await context.request.get(origin + "/api/auth/csrf"), 200);
@@ -136,10 +136,23 @@ try {
   const other = await bc.newPage(); await other.goto(origin + "/dashboard");
   assert.equal(await other.getByText("QA appointment", { exact: true }).count(), 0);
   const moved = new Date(startAt.getTime() + 30 * 60000);
-  const rec = await checked(await cp.request.patch(origin + "/api/calendar/" + created.id, { data: { start: wall(moved), end: wall(new Date(moved.getTime() + 45 * 60000)) } }), 200);
+  const movedStart = wall(moved), movedEnd = wall(new Date(moved.getTime() + 45 * 60000));
+  const appointment = coach.locator("article").filter({ hasText: "QA appointment" }).first();
+  await appointment.getByRole("button", { name: "Reschedule", exact: true }).click();
+  const edit = coach.locator("form").filter({ has: coach.getByRole("button", { name: "Save appointment" }) });
+  await edit.getByLabel("Start date").fill(movedStart.slice(0, 10));
+  await edit.getByLabel("Start time").fill(movedStart.slice(11));
+  await edit.getByLabel(/End date/).fill(movedEnd.slice(0, 10) === movedStart.slice(0, 10) ? "" : movedEnd.slice(0, 10));
+  await edit.getByLabel("End time").fill(movedEnd.slice(11));
+  const movedResponse = coach.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/calendar/" + created.id && res.request().method() === "PATCH");
+  await edit.getByRole("button", { name: "Save appointment" }).click();
+  const rec = await checked(await movedResponse, 200);
   assert.equal(rec.ok, true);
   assert.equal((await prisma.calendarEvent.findUniqueOrThrow({ where: { id: String(created.id) } })).startsAt.getTime(), moved.getTime());
-  await checked(await cp.request.patch(origin + "/api/calendar/" + created.id, { data: { status: "CANCELLED" } }), 200);
+  await coach.goto(origin + "/calendar?week=" + movedStart.slice(0, 10));
+  const cancelResponse = coach.waitForResponse((res: BrowserResponse) => res.url() === origin + "/api/calendar/" + created.id && res.request().method() === "PATCH");
+  await coach.locator("article").filter({ hasText: "QA appointment" }).first().getByRole("button", { name: "Cancel", exact: true }).click();
+  await checked(await cancelResponse, 200);
   await athlete.reload();
   assert.equal(await athlete.getByText("QA appointment", { exact: true }).count(), 0);
   pass("authorized coach publishes/assigns program and schedules via calendar UI; organization timezone, conflict, privacy, reschedule and cancellation verified");
@@ -169,17 +182,39 @@ try {
   assert.equal(await athlete.getByLabel("Actual (g)", { exact: true }).count(), 0);
   const actual = { dayKey: today, itemKey: "metric:proteinGrams", status: "COMPLETED", actual: "139", expectedTarget: "140 g", expectedTitle: "Protein", expectedAssignmentId: assignmentId };
   assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
-  assert.equal((await ac.request.put(origin + "/api/privacy/preferences", { data: { enabled: true } })).status(), 200);
-  await athlete.reload();
+  await athlete.goto(origin + "/profile");
+  const privacy = athlete.getByRole("switch", { name: "Optional coaching data" });
+  assert.equal(await privacy.getAttribute("aria-checked"), "false");
+  await privacy.click();
+  await athlete.getByText("Optional coaching data is on.", { exact: true }).waitFor();
+  await athlete.goto(nutrition);
   await athlete.getByLabel("Actual (g)", { exact: true }).fill("139");
   await athlete.getByRole("button", { name: "Log amount", exact: true }).click();
   await athlete.getByText("Saved amount: 139 g", { exact: true }).waitFor();
-  assert.equal((await ac.request.put(origin + "/api/privacy/preferences", { data: { enabled: false } })).status(), 200);
-  await athlete.reload();
+  await athlete.goto(origin + "/profile");
+  assert.equal(await privacy.getAttribute("aria-checked"), "true");
+  await privacy.click();
+  await athlete.getByText("Optional coaching data is off.", { exact: true }).waitFor();
+  await athlete.goto(nutrition);
   await athlete.getByText(/Optional daily logging is off/).waitFor();
   assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
   assert.equal(await prisma.dailyCoachingLog.count({ where: { clientId: lead.id } }), 1);
   pass("consent gates UI and server; opted-in nutrition saves; revocation stops new writes and preserves history");
+  for (const [page, role] of [[coach, "coach"], [athlete, "athlete"]] as const) {
+    await page.goto(origin + "/dashboard");
+    const guide = page.getByRole("dialog");
+    if (await guide.isVisible()) await guide.getByRole("button", { name: "Skip guide" }).click();
+    const restart = page.getByRole("button", { name: `Restart ${role} guide` });
+    await restart.click();
+    await guide.getByText(/guide · 1 of 3/i).waitFor();
+    await guide.getByRole("button", { name: "Next", exact: true }).click();
+    await guide.getByRole("button", { name: "Next", exact: true }).click();
+    await guide.getByRole("button", { name: "Done", exact: true }).click();
+    await restart.click();
+    await guide.getByText(/guide · 1 of 3/i).waitFor();
+    await guide.getByRole("button", { name: "Skip guide" }).click();
+  }
+  pass("coach and athlete Help finishes and restarts in mobile Chromium");
 } finally {
   await browser.close();
   await prisma.$disconnect();
