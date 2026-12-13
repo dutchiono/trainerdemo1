@@ -1,0 +1,61 @@
+name: Trainer synthetic privacy redaction
+on:
+  push:
+    branches: [dot/trainer-privacy-redaction-ci]
+permissions:
+  contents: read
+jobs:
+  privacy:
+    if: github.ref == 'refs/heads/dot/trainer-privacy-redaction-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: trainer_walk
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+        ports:
+          - '127.0.0.1:55461:5432'
+        options: >-
+          --health-cmd "pg_isready -U qa -d trainer_walk"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      RESEND_API_KEY: synthetic-not-a-real-key
+      TRAINER_REDACTION_MAIL: mock-only
+      DATABASE_URL: postgresql://qa:qa@127.0.0.1:55461/trainer_walk
+      NEXTAUTH_URL: http://127.0.0.1:3121
+      NEXTAUTH_SECRET: ci-test-only-not-a-production-auth-secret
+      TRAINER_SIGNUP_MODE: invite-only
+      NEXT_TELEMETRY_DISABLED: '1'
+    defaults:
+      run:
+        working-directory: crm
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: crm/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma db push --config prisma7.config.ts
+      - run: npm run build
+      - name: Run synthetic HTTP and application log regression
+        run: |
+          set -euo pipefail
+          node --require ./scripts/synthetic-privacy-mail.cjs ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3121 > "$RUNNER_TEMP/privacy-app.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:3121/api/auth/providers > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3121/api/auth/providers > /dev/null
+          node --import tsx scripts/synthetic-privacy-redaction.mts
