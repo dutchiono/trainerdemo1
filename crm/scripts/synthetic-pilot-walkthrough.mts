@@ -185,6 +185,43 @@ try {
   assert.equal((await bc.request.post(origin + "/api/workouts/log", { data: { assignmentId, templateId: template.id, weekNumber: 1, status: "COMPLETED", results: [] } })).status(), 404);
   pass("opted-out athlete sees read-only movement name and saves basic workout; coach sees it; other athlete cannot log this assignment");
 
+  // Exercise the consent-sensitive API routes with schema-valid synthetic
+  // data. Hidden controls alone cannot prove the server refuses a write.
+  const prefsUrl = origin + "/api/privacy/preferences";
+  const checkinUrl = origin + "/api/check-ins";
+  const historyUrl = checkinUrl + "?clientId=" + encodeURIComponent(lead.id);
+  const wellness = {
+    clientId: lead.id, weekly: {
+      weekOf: today, averageWeight: 150, weekReflection: "Synthetic baseline",
+      trainingWins: "Fixture", lifeWins: "Fixture", habitsSupported: "Fixture",
+      habitsSuppressed: "Fixture", painLevel: 1, painReflection: "Fixture only",
+      hungerLevel: 3, waterOunces: 70, totalSleepHours: 52, selfImage: "Fixture",
+      internalDialogue: "Fixture", directionReflection: "Fixture",
+    },
+  };
+  const bodyMetrics = {
+    weightLb: 150, heightIn: 65, age: 30, sex: "MALE", activityLevel: "LIGHT",
+    goal: "MAINTENANCE", trainingDaysPerWeek: 3, coachOverride: false,
+    schedule: [], notes: "Synthetic body metrics",
+  };
+  const metricsUrl = origin + "/api/nutrition/" + lead.id;
+  const guest = await browser.newContext();
+  try {
+    assert.equal((await guest.request.put(prefsUrl, { data: { enabled: true } })).status(), 401);
+    assert.equal((await guest.request.post(checkinUrl, { data: wellness })).status(), 401);
+  } finally { await guest.close(); }
+  assert.equal((await cp.request.put(prefsUrl, { data: { enabled: true } })).status(), 403);
+  assert.equal((await ac.request.put(prefsUrl, { data: { enabled: true }, headers: { origin: "https://example.test", "sec-fetch-site": "cross-site" } })).status(), 403);
+  assert.equal((await ac.request.post(checkinUrl, { data: wellness })).status(), 403);
+  assert.equal((await cp.request.post(checkinUrl, { data: wellness })).status(), 403);
+  assert.equal((await cp.request.put(metricsUrl, { data: bodyMetrics })).status(), 403);
+  assert.equal((await oc.request.put(metricsUrl, { data: bodyMetrics })).status(), 404);
+  assert.equal(await prisma.checkIn.count({ where: { clientId: lead.id } }), 0);
+  assert.equal(await prisma.nutritionPlan.count({ where: { clientId: lead.id } }), 0);
+  assert.equal(await prisma.nutritionPlanHistory.count({ where: { clientId: lead.id } }), 0);
+  assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: lead.id } })).optionalCoachingDataOptInAt, null);
+  pass("optional weekly wellness and nutrition body metrics are blocked by default; coach and cross-site consent writes fail closed");
+
   await prisma.nutritionPlan.create({ data: { clientId: lead.id, proteinGrams: 140 } });
   const nutrition = origin + "/coaching?section=nutrition";
   await athlete.goto(nutrition);
@@ -197,6 +234,11 @@ try {
   assert.equal(await privacy.getAttribute("aria-checked"), "false");
   await privacy.click();
   await athlete.getByText("Optional coaching data is on.", { exact: true }).waitFor();
+  const firstCheckin = await checked(await ac.request.post(checkinUrl, { data: wellness }), 201);
+  const recorded = firstCheckin.record as { id: string };
+  assert.equal((await bc.request.get(historyUrl)).status(), 404);
+  assert.equal((await oc.request.get(historyUrl)).status(), 404);
+  assert.equal((await cp.request.get(historyUrl)).status(), 200);
   await athlete.goto(nutrition);
   await athlete.getByLabel("Actual (g)", { exact: true }).fill("139");
   await athlete.getByRole("button", { name: "Log amount", exact: true }).click();
@@ -209,6 +251,13 @@ try {
   await athlete.getByText(/Optional daily logging is off/).waitFor();
   assert.equal((await ac.request.post(origin + "/api/daily-coaching", { data: actual })).status(), 403);
   assert.equal(await prisma.dailyCoachingLog.count({ where: { clientId: lead.id } }), 1);
+  const afterRevocation = { ...wellness, weekly: { ...wellness.weekly, weekReflection: "Synthetic blocked overwrite" } };
+  assert.equal((await ac.request.post(checkinUrl, { data: afterRevocation })).status(), 403);
+  assert.equal((await cp.request.put(metricsUrl, { data: bodyMetrics })).status(), 403);
+  assert.equal(await prisma.checkIn.count({ where: { clientId: lead.id } }), 1);
+  assert.equal((await prisma.checkIn.findUniqueOrThrow({ where: { id: recorded.id } })).weekReflection, wellness.weekly.weekReflection);
+  assert.equal(await prisma.nutritionPlanHistory.count({ where: { clientId: lead.id } }), 0);
+  assert.equal((await ac.request.get(historyUrl)).status(), 200);
   pass("consent gates UI and server; opted-in nutrition saves; revocation stops new writes and preserves history");
   for (const [page, role, accountId] of [[coach, "coach", owner.id], [athlete, "athlete", user.id]] as const) {
     await page.goto(origin + "/dashboard");
