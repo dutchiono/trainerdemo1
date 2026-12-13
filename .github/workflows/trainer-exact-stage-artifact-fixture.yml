@@ -1,0 +1,36 @@
+name: Exact Trainer stage artifact isolated launcher proof
+on:
+  pull_request:
+    branches: [dot/trainer-pilot-activation]
+    paths:
+      - '.github/workflows/trainer-exact-stage-artifact-fixture.yml'
+      - 'deploy/trainer-native/fixture/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-stage-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.1'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 49137384693
+          name: trainer-pilot-compiled-4fcedd4eb632c937c7d9c79a8d4a9f4216894058
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/trainer-verified-input
+      - name: Verify exact inner SHA and extract only reviewed safe runtime members
+        run: python3 -B deploy/trainer-native/fixture/prepare-exact-stage.py
+      - name: Boot exact staging launcher in a disposable private loopback namespace
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          [[ "$(node --version)" == v22.22.1 ]]
+          sudo install -m 0755 "$(command -v node)" /usr/bin/node
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_TEMP unshare --mount --net --fork --kill-child /usr/bin/bash deploy/trainer-native/fixture/run-loopback.sh "$RUNNER_TEMP/trainer-proven-stage"
