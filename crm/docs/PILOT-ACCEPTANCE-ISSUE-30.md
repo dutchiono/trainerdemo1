@@ -12,11 +12,11 @@ Pilot base: `70686a0a55249e86d71ca51680cdcda30b359bbe` (dot/trainer-pilot-activa
 | [Mobile emulation](https://github.com/dutchiono/trainerdemo1/actions/runs/49062984557) | 7d4e4c7c37dfd3d00be40260e54e24eb1c94b0e1 | Chromium and WebKit, ephemeral TLS, install ingredients, offline, Help |
 | [Calendar races](https://github.com/dutchiono/trainerdemo1/actions/runs/49063994454) | 08c79d099b4e7a3c9f2f54124cb9dd285022291a | Disposable database, queued HTTP races, authorized override |
 
-The existing pilot-only workflow runs on PRs targeting dot/trainer-pilot-activation and uses synthetic fixtures on a disposable GitHub runner. This PR targets that branch only to invoke the safe workflow, without touching main. The main-target trainer-app workflow can deploy staging; do not retarget this PR to main or mark existing drafts ready merely to obtain tests.
+The existing pilot-only workflow runs on PRs targeting dot/trainer-pilot-activation and uses synthetic fixtures on a disposable GitHub runner. This PR targets that branch only to invoke the safe workflow, without touching main. The current main workflow validates pull requests without deploying; production requires a runtime-changing main push. Keep this PR on pilot to run the disposable coach/athlete workflow.
 
 ## Coverage gaps to close before pilot acceptance
 
-The existing synthetic walkthrough checks registration/invite consumption, owner activation via UI, API program creation/revision/assignment, appointment creation via UI, API rescheduling/cancellation, athlete reminders, workout logging and coach visibility, cross-athlete denial, and opt-in/revocation (preference API). It does not establish UI program creation, coach invitation UI, UI reschedule, password reset, Help restart, or physical device behavior on this exact head. Prior separate tests are supporting evidence only.
+The existing synthetic walkthrough checks registration/invite consumption, owner activation via UI, API program creation/revision/assignment, appointment creation/rescheduling/cancellation via UI, athlete reminders, workout logging and coach visibility, cross-athlete denial, and opt-in/revocation via the athlete privacy screen. The [expanded test run](https://github.com/dutchiono/trainerdemo1/actions/runs/49067604838) on `f3047d46ec0a7444d6bb3e56458f489737143693` also covers finishing and restarting Help for both roles in Chromium with a Pixel 7 browser profile. It does not establish UI program creation, coach invitation UI, password reset, or physical device behavior. Prior separate tests are supporting evidence only.
 
 ## Device checklist (all unchecked until observed)
 
