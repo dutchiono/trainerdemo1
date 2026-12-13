@@ -1,0 +1,41 @@
+name: Trainer Copy to App disposable rehearsal
+on:
+  push:
+    branches: [dot/trainer-copy-app-disposable]
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: postgresql://fixture:fixture@127.0.0.1:55491/trainer_copy_fixture
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: trainer_copy_fixture
+        ports:
+          - 55491:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d trainer_copy_fixture"
+          --health-interval 4s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rehearse original Copy to App logic with synthetic rows
+        working-directory: crm
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          printf '%s\n' 'import { defineConfig, env } from "prisma/config";' 'export default defineConfig({ schema: "prisma/schema.prisma", datasource: { url: env("DATABASE_URL") } });' > prisma.fixture.config.ts
+          npx prisma generate --config prisma.fixture.config.ts
+          npx prisma db push --config prisma.fixture.config.ts
+          node --import tsx --test scripts/copy-app-rehearsal.test.ts
