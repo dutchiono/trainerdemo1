@@ -1,6 +1,6 @@
 # Staff-approved athlete pilot
 
-This change adds an environment gate and requires no database migration. Set `TRAINER_SIGNUP_MODE=invite-only` in the staging app's runtime configuration and restart that app. Unset mode (the existing default) or `open` preserves public signup. An unknown set value fails closed. Set, verify and preserve the mode on any environment intended to be invite-only; deploying the code alone does not close open signup.
+This change adds an environment gate and requires no database migration. Set `TRAINER_SIGNUP_MODE=invite-only` in the staging app's runtime configuration and restart that app. Missing, empty or invalid configuration requires an invitation. Only explicit `open` enables public signup; use it only when enrollment is intentionally opened. Verify and preserve the mode on release.
 
 ## Issue and use an invitation
 
