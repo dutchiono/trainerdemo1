@@ -120,10 +120,15 @@ try {
     id: string; name: string; short_name: string; start_url: string; display: string; icons: { src: string }[];
   };
   assert.equal(manifest.id, "/client");
-  assert.equal(manifest.name, "JMDeLoCoaching");
-  assert.equal(manifest.short_name, "JMDeLo");
+  assert.equal(manifest.name, "DeLoCo Training");
+  assert.equal(manifest.short_name, "DeLoCo");
   assert.equal(manifest.start_url, "/open");
   assert.equal(manifest.display, "standalone");
+  const publicHome = await fetch(origin + "/");
+  assert.equal(publicHome.status, 200);
+  const publicHomeHtml = await publicHome.text();
+  assert.match(publicHomeHtml, /DeLoCo Training/);
+  assert.doesNotMatch(publicHomeHtml, /Workspace &amp; testing directory|delocotraining-staging/);
   for (const [assetPath, size] of [["/app-192.png", 192], ["/app-512.png", 512],
     ["/app-maskable-512.png", 512], ["/apple-touch-icon.png", 180]] as const) {
     assert(assetPath === "/apple-touch-icon.png" || manifest.icons.some((entry) => entry.src === assetPath));

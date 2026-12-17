@@ -7,7 +7,7 @@ import { BrandLogoMark } from "@/components/BrandLogo";
 import { EmbeddedStripeCheckout } from "@/components/billing/EmbeddedStripeCheckout";
 
 export const metadata: Metadata = {
-  title: "Coaching Plan — JMDeLoCoaching",
+  title: "Coaching Plan — DeLoCo Training",
   robots: { index: false, follow: false },
 };
 
@@ -46,7 +46,7 @@ export default async function PaySubscriptionPage({
             <BrandLogoMark variant="on-dark" size={42} />
             <div>
               <p className="text-xs font-bold uppercase tracking-[.18em] text-[#BDB2A1]">
-                JMDeLoCoaching · @delo_lifts
+                DeLoCo Training · @delo_lifts
               </p>
               <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[#EEF0EA]">
                 {subscription.planName}

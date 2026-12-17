@@ -21,11 +21,11 @@ const brandMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JMDeLoCoaching — Coaching Workspace",
-  description: "Client, training program, scheduling, and billing workspace for JMDeLoCoaching (@delo_lifts).",
-  applicationName: "JMDeLoCoaching",
+  title: "DeLoCo Training — Personal Coaching",
+  description: "Personal training, scheduling, and progress tracking with DeLoCo Training (@delo_lifts).",
+  applicationName: "DeLoCo Training",
   icons: { apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }] },
-  appleWebApp: { capable: true, title: "JMDeLo", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "DeLoCo", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 

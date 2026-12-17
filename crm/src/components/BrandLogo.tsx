@@ -17,7 +17,7 @@ export function BrandLogoMark({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="JMDeLoCoaching logo"
+      aria-label="DeLoCo Training logo"
       className="shrink-0"
     >
       <rect width="48" height="48" rx="12" fill={bg} />
@@ -51,7 +51,7 @@ export function BrandWordmark({
       <BrandLogoMark variant={variant} size={size} />
       <div className="min-w-0">
         <strong className={`block truncate text-[15px] font-bold tracking-tight ${titleColor}`}>
-          JMDeLoCoaching
+          DeLoCo Training
         </strong>
         {subtitle && <small className={`block truncate text-xs ${subColor}`}>{subtitle}</small>}
       </div>
