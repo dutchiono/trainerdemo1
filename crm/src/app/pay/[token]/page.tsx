@@ -7,7 +7,7 @@ import { BrandLogoMark } from "@/components/BrandLogo";
 import { EmbeddedStripeCheckout } from "@/components/billing/EmbeddedStripeCheckout";
 
 export const metadata: Metadata = {
-  title: "Invoice Payment — JMDeLoCoaching",
+  title: "Invoice Payment — DeLoCo Training",
   robots: { index: false, follow: false },
 };
 
@@ -48,7 +48,7 @@ export default async function PayInvoicePage({
             <BrandLogoMark variant="on-dark" size={42} />
             <div>
               <p className="text-xs font-bold uppercase tracking-[.18em] text-[#BDB2A1]">
-                JMDeLoCoaching · @delo_lifts
+                DeLoCo Training · @delo_lifts
               </p>
               <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[#EEF0EA]">
                 Invoice {invoice.number}

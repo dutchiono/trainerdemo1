@@ -38,7 +38,7 @@ test("mock HTTP sees one RAW batch; rejection leaves both tabs unchanged, no cle
   const write: MirrorRange = { range: "'TRAINING PROGRAM - PH1 WK1'!F3", majorDimension: "ROWS", values: [[10]] };
   const plans = [...planExerciseWrites(existing, proposals, normalize).writes, write];
   let calls = 0;
-  const mock: typeof fetch = async (url, init) => {
+  const mock: typeof fetch = Object.assign(async (...[url, init]: Parameters<typeof fetch>) => {
     calls += 1;
     assert.equal(String(url), "https://sheets.googleapis.com/v4/spreadsheets/fake-copy/values:batchUpdate");
     assert.equal(init?.method, "POST");
@@ -52,7 +52,7 @@ test("mock HTTP sees one RAW batch; rejection leaves both tabs unchanged, no cle
     }
     for (const [range, value] of staged) current.set(range, value);
     return new Response("{}", { status: 200 });
-  };
+  }, { preconnect() {} });
   await assert.rejects(submitMirrorBatch("fake-source", ["fake-source"], plans, "synthetic-only", mock), /separate/);
   await submitMirrorBatch("fake-copy", ["fake-source"], [], "synthetic-only", mock);
   assert.equal(calls, 0);
@@ -78,10 +78,10 @@ test("generic catalog sync does not fill blank existing Notes or Cues", () => {
 test("oversized or ambiguous transport never splits, falls back, or retries", async () => {
   const range = "'Exercise Listing'!D4";
   let cards = 0;
-  const mock: typeof fetch = async () => {
+  const mock: typeof fetch = Object.assign(async () => {
     cards += 1;
     throw new Error("synthetic response lost");
-  };
+  }, { preconnect() {} });
   await assert.rejects(submitMirrorBatch("fake-copy", ["fake-original"],
     [{range, majorDimension:"ROWS", values:[["x".repeat(1_800_000)]]}], "synthetic-only", mock), /too large/);
   assert.equal(cards, 0);

@@ -15,7 +15,7 @@ export async function sendMail(input: MailInput): Promise<boolean> {
     process.env.MAIL_FROM ||
     process.env.RESEND_FROM_EMAIL ||
     process.env.SMTP_USER ||
-    "JMDeLoCoaching <alerts@jontrainer.miono.live>";
+    "DeLoCo Training <alerts@jontrainer.miono.live>";
 
   try {
     if (process.env.RESEND_API_KEY) {

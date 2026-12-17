@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "JMDeLoCoaching",
-    short_name: "JMDeLo",
-    description: "Training, check-ins, nutrition and billing for JMDeLoCoaching.",
+    name: "DeLoCo Training",
+    short_name: "DeLoCo",
+    description: "Personal training, check-ins, and progress tracking with DeLoCo Training.",
     id: "/client", // Preserve the identity of installations from the previous manifest.
     start_url: "/open",
     scope: "/",
