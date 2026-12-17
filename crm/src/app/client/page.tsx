@@ -18,7 +18,7 @@ export default async function AthleteLanding() {
           <div className="mt-10 grid gap-3">
             {athlete ? <Link href="/dashboard" className="rounded-full bg-[#C9F36A] px-6 py-4 text-center font-bold text-[#17231F]">Open my coaching</Link> : <>
               <Link href="/client/register" className="rounded-full bg-[#C9F36A] px-6 py-4 text-center font-bold text-[#17231F]">Create athlete account</Link>
-              <Link href="/client/login" className="rounded-full border border-[#F3F6EE]/50 px-6 py-4 text-center font-bold">Sign in</Link>
+              <Link href="/login" className="rounded-full border border-[#F3F6EE]/50 px-6 py-4 text-center font-bold">Sign in</Link>
             </>}
           </div>
         </section>
