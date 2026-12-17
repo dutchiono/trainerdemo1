@@ -3,10 +3,8 @@ import { BrandWordmark } from "@/components/BrandLogo";
 
 const pages = [
   { name: "Main landing", path: "/", description: "This directory — all testing and access links." },
-  { name: "Trainer workspace", path: "/admin", description: "Existing admin workspace with trainer / client preview switch." },
   { name: "Athlete landing", path: "/client", description: "Standalone client-only entrance to share with athletes." },
   { name: "Athlete signup", path: "/client/register", description: "Register a real athlete account and test verification email." },
-  { name: "Athlete login", path: "/client/login", description: "Sign in using actual athlete credentials." },
   { name: "Password recovery", path: "/client/forgot", description: "Request a password reset email and test account recovery." },
 ];
 
@@ -18,7 +16,11 @@ export default function Home() {
         <header className="mt-12">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#185B47]">Access directory</p>
           <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">JMDeLoCoaching</h1>
-          <p className="mt-3 text-base leading-relaxed text-[#626B64]">One place for Jon and Miono to access and test every part of the coaching platform.</p>
+          <p className="mt-3 text-base leading-relaxed text-[#626B64]">Coaches and athletes sign in here to open their own workspace.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/login" className="rounded-full bg-[#185B47] px-6 py-3 font-bold text-white hover:bg-[#123B30]">Sign in</Link>
+            <Link href="/client/register" className="rounded-full border border-[#185B47] px-6 py-3 font-bold text-[#185B47]">Create athlete account</Link>
+          </div>
         </header>
         <section aria-label="All access links" className="mt-8 overflow-hidden rounded-2xl border border-[#C9D0C5] bg-white">
           <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-[#C9D0C5] bg-[#E8EDE3] px-4 py-3 text-xs font-bold uppercase tracking-wide text-[#185B47] sm:px-6 sm:text-sm">

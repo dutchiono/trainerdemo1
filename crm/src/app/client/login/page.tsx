@@ -1,2 +1,5 @@
-import { AthleteAccessForm } from "@/components/AthleteAccessForm";
-export default function Page() { return <AthleteAccessForm mode="login" />; }
+import { redirect } from "next/navigation";
+
+export default function Page() {
+  redirect("/login");
+}

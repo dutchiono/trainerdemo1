@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8).max(200),
-  portal: z.enum(["client", "trainer"]).default("trainer"),
+  portal: z.enum(["client", "trainer", "unified"]).default("trainer"),
 });
 
 export const authOptions: NextAuthOptions = {
@@ -39,7 +39,7 @@ export const authOptions: NextAuthOptions = {
           },
         });
 
-        if (!user?.isActive || (parsed.data.portal === "client") !== (user.role === "CLIENT") || !(await compare(parsed.data.password, user.passwordHash))) {
+        if (!user?.isActive || (parsed.data.portal !== "unified" && (parsed.data.portal === "client") !== (user.role === "CLIENT")) || !(await compare(parsed.data.password, user.passwordHash))) {
           return null;
         }
 

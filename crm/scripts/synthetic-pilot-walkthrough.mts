@@ -70,6 +70,48 @@ try {
   }
   await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
 
+  // Both roles sign in through the same real UI. Keep the onboarding setup context untouched.
+  for (const [account, role, oldBookmark] of [[owner, "OWNER", false], [otherAthlete, "CLIENT", true]] as const) {
+    const context = await browser.newContext(phone);
+    try {
+      const page = await context.newPage();
+      if (oldBookmark) {
+        await page.goto(origin + "/client/login");
+      } else {
+        await page.goto(origin + "/");
+        await page.getByRole("link", { name: "Sign in", exact: true }).click();
+      }
+      await page.waitForURL(origin + "/login");
+      const emailInput = page.getByLabel("Email", { exact: true });
+      const passwordInput = page.getByLabel("Password", { exact: true });
+      assert.equal(await emailInput.inputValue(), "");
+      assert.equal(await passwordInput.inputValue(), "");
+      await emailInput.fill(account.email);
+      await passwordInput.fill(password);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.waitForURL(origin + "/dashboard");
+      const session = await checked(await context.request.get(origin + "/api/auth/session"), 200);
+      const user = session.user as { email: string; role: string };
+      assert.equal(user.email, account.email);
+      assert.equal(user.role, role);
+      if (role === "CLIENT") {
+        assert.equal(await page.getByRole("link", { name: "Schedule", exact: true }).count(), 0);
+      }
+    } finally { await context.close(); }
+  }
+  for (const [email, portal, suppliedPassword] of [[owner.email, "client", password], [otherAthlete.email, "trainer", password], [owner.email, "unified", "wrong-fixture-password"]] as const) {
+    const context = await browser.newContext();
+    try {
+      const csrf = await checked(await context.request.get(origin + "/api/auth/csrf"), 200);
+      await context.request.post(origin + "/api/auth/callback/credentials", { form: {
+        csrfToken: String(csrf.csrfToken), email, password: suppliedPassword, portal,
+        callbackUrl: origin + "/dashboard", json: "true",
+      } });
+      assert.equal((await checked(await context.request.get(origin + "/api/auth/session"), 200)).user, undefined);
+    } finally { await context.close(); }
+  }
+  pass("One login handles both roles; old athlete bookmark, legacy scopes and invalid credentials remain safe");
+
   // Exercise the exact installed-start route and browser install ingredients.
   // Native Chrome/Safari install UI & standalone OS storage remain manual.
   const installManifest = await fetch(origin + "/manifest.webmanifest");
@@ -97,7 +139,7 @@ try {
     await installedGuest.goto(origin + manifest.start_url);
     await installedGuest.getByRole("heading", { name: "Open your workspace" }).waitFor();
     assert.equal(await installedGuest.getByRole("link", { name: "Athlete access" }).getAttribute("href"), "/client");
-    assert.equal(await installedGuest.getByRole("link", { name: "Coach sign-in" }).getAttribute("href"), "/login");
+    assert.equal(await installedGuest.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/login");
   } finally { await installedGuest.close(); }
   for (const context of [cp, bc]) {
     const launch: Response & { headers(): Record<string, string> } =
