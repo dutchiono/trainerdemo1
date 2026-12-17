@@ -14,8 +14,8 @@ export default async function InstalledAppEntry() {
         <BrandWordmark variant="on-dark" subtitle="Coaching workspace" size={48} />
         <h1 className="mt-10 text-3xl font-black">Open your workspace</h1>
         <div className="mt-6 grid gap-3">
-          <Link href="/client" className="rounded-full bg-[#C9F36A] px-6 py-4 text-center font-bold text-[#17231F]">Athlete access</Link>
-          <Link href="/login" className="rounded-full border border-[#F3F6EE]/50 px-6 py-4 text-center font-bold">Coach sign-in</Link>
+          <Link href="/login" className="rounded-full bg-[#C9F36A] px-6 py-4 text-center font-bold text-[#17231F]">Sign in</Link>
+          <Link href="/client" className="rounded-full border border-[#F3F6EE]/50 px-6 py-4 text-center font-bold">Athlete access</Link>
         </div>
       </div>
     </main>
