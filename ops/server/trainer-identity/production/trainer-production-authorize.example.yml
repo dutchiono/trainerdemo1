@@ -1,0 +1,69 @@
+# TEMPLATE ONLY. Private repository required-reviewer entitlement is unverified.
+# Do not install without independently confirmed entitlement AND enforced review.
+name: Trainer production authorization envelope
+run-name: 'Review app-only Trainer source ${{ inputs.source_sha }} / artifact ${{ inputs.candidate_artifact_id }} / gate ${{ inputs.broker_approval_sha256 }}'
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        type: string
+        required: true
+      candidate_run_id:
+        type: string
+        required: true
+      candidate_artifact_id:
+        type: string
+        required: true
+      candidate_zip_sha256:
+        type: string
+        required: true
+      native_tree_sha256:
+        type: string
+        required: true
+      staging_proof_sha256:
+        type: string
+        required: true
+      encrypted_restore_sha256:
+        type: string
+        required: true
+      broker_approval_sha256:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: trainer-production-authorization
+  cancel-in-progress: false
+jobs:
+  authorize-production:
+    if: github.repository == 'dutchiono/trainerdemo1' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: trainer-production-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Emit bounded authorization evidence only
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_ZIP_SHA256: ${{ inputs.candidate_zip_sha256 }}
+          NATIVE_TREE_SHA256: ${{ inputs.native_tree_sha256 }}
+          STAGING_PROOF_SHA256: ${{ inputs.staging_proof_sha256 }}
+          ENCRYPTED_RESTORE_SHA256: ${{ inputs.encrypted_restore_sha256 }}
+          BROKER_APPROVAL_SHA256: ${{ inputs.broker_approval_sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -m 700 authorization
+          python3 -I -B .github/scripts/verify_authorization_envelope.py --emit authorization/authorization.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trainer-production-authorization-${{ github.run_id }}
+          path: authorization/authorization.json
+          if-no-files-found: error
+          retention-days: 1
