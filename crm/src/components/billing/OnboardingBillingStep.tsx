@@ -50,6 +50,7 @@ export type OnboardingBillingContext = {
 };
 
 type ActiveCheckoutTarget = {
+  id: string;
   kind: "subscription" | "invoice";
   planName: string;
   amountCents: number;
@@ -82,6 +83,7 @@ export function OnboardingBillingStep({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const [activeTarget, setActiveTarget] = useState<ActiveCheckoutTarget | null>(null);
+  const [simulationState, setSimulationState] = useState<"idle" | "saving" | "complete">("idle");
 
   const resolved = useMemo(
     () => resolveOnboardingProgramServices(config, billingContext?.assignedProgram?.id),
@@ -132,6 +134,7 @@ export function OnboardingBillingStep({
         return;
       }
       setActiveTarget({
+        id: data.id,
         kind: data.kind,
         planName: data.planName,
         amountCents: data.amountCents,
@@ -143,6 +146,28 @@ export function OnboardingBillingStep({
       setError("Network error preparing checkout. Please try again.");
     } finally {
       setStarting(false);
+    }
+  }
+
+  async function simulateSuccessfulPayment(target: ActiveCheckoutTarget) {
+    setError("");
+    setSimulationState("saving");
+    try {
+      const response = await fetch("/api/onboarding/billing/simulate-payment", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clientId, kind: target.kind, targetId: target.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Could not simulate payment");
+        setSimulationState("idle");
+        return;
+      }
+      setSimulationState("complete");
+    } catch {
+      setError("Network error simulating payment. Please try again.");
+      setSimulationState("idle");
     }
   }
 
@@ -181,6 +206,7 @@ export function OnboardingBillingStep({
     config.mode !== "select_plan"
       ? pendingSub
         ? {
+            id: pendingSub.id,
             kind: "subscription",
             planName: pendingSub.planName,
             amountCents: pendingSub.amountCents,
@@ -190,6 +216,7 @@ export function OnboardingBillingStep({
           }
         : openInvoice
           ? {
+              id: openInvoice.id,
               kind: "invoice",
               planName: `${openInvoice.number} — ${openInvoice.summary}`,
               amountCents: openInvoice.balanceCents,
@@ -267,6 +294,33 @@ export function OnboardingBillingStep({
                   : undefined
             }
           />
+
+          {!stripeConfigured && (
+            <label className="mt-5 flex cursor-pointer gap-3 rounded-2xl border border-amber-200/40 bg-amber-100/10 p-4 text-sm text-white">
+              <input
+                type="checkbox"
+                checked={simulationState !== "idle"}
+                disabled={simulationState !== "idle"}
+                onChange={(event) => {
+                  if (event.target.checked) void simulateSuccessfulPayment(checkoutToShow);
+                }}
+                className="mt-0.5 size-5 shrink-0 accent-amber-300"
+              />
+              <span>
+                <strong className="block text-amber-100">
+                  {simulationState === "complete"
+                    ? "Successful Stripe payment simulated"
+                    : simulationState === "saving"
+                      ? "Simulating successful payment…"
+                      : "Simulate successful Stripe payment"}
+                </strong>
+                <span className="mt-1 block text-white/65">
+                  Testing only. This marks the invoice paid or the plan active so the rest of the
+                  athlete onboarding flow can be tested.
+                </span>
+              </span>
+            </label>
+          )}
         </section>
       ) : config.mode === "assigned_only" ? (
         <section className="rounded-2xl border border-[#D9D5CC] bg-white p-6 text-[#2A2926]">
