@@ -146,6 +146,7 @@ const staffSections: NavSection[] = [
       { href: "/data-sync", label: "Spreadsheet sync", icon: icons.sync },
       { href: "/launch-checklist", label: "Launch checklist", icon: icons.checkIns },
       { href: "/builder", label: "Builder dashboard", icon: icons.setup },
+      { href: "/access-directory", label: "Access directory", icon: icons.sync },
     ],
   },
 ];
