@@ -70,6 +70,31 @@ try {
   }
   await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
 
+  const directory = await tc.newPage();
+  try {
+    await directory.goto(origin + "/access-directory");
+    assert.equal(
+      await directory.getByRole("link", { name: "Access directory", exact: true }).getAttribute("href"),
+      "/access-directory",
+    );
+    await directory.getByRole("heading", { name: "Access directory", exact: true }).waitFor();
+    assert.equal(await directory.getByRole("link", { name: "Live", exact: true }).count(), 22);
+    assert.equal(await directory.getByRole("link", { name: "Staging", exact: true }).count(), 22);
+    assert.equal(
+      await directory.getByRole("link", { name: "Live", exact: true }).first().getAttribute("href"),
+      "https://delocotraining.miono.live/dashboard",
+    );
+    assert.equal(
+      await directory.getByRole("link", { name: "Staging", exact: true }).first().getAttribute("href"),
+      "https://delocotraining-staging.miono.live/dashboard",
+    );
+  } finally { await directory.close(); }
+  const clientDirectory: Response & { headers(): Record<string, string> } =
+    await bc.request.get(origin + "/access-directory", { maxRedirects: 0 });
+  assert.equal(clientDirectory.status(), 307);
+  assert.equal(new URL(clientDirectory.headers().location, origin).pathname, "/dashboard");
+  pass("staff access directory exposes all live/staging routes while athlete access is denied");
+
   // Both roles sign in through the same real UI. Keep the onboarding setup context untouched.
   for (const [account, role, oldBookmark] of [[owner, "OWNER", false], [otherAthlete, "CLIENT", true]] as const) {
     const context = await browser.newContext(phone);
@@ -219,6 +244,80 @@ try {
   assert.equal(await prisma.auditEvent.count({ where: { organizationId: org.id, actorId: owner.id, action: "athlete.pilot_lead.activated", entityId: lead.id } }), 1);
   assert.equal((await cp.request.post(activationUrl, { data: {} })).status(), 404);
   pass("owner activates through actual Clients UI with no fixture status promotion; unsafe actor/tenant/origin/lead/replay denied, no billing or consent writes");
+
+  await prisma.onboardingTemplate.upsert({
+    where: { organizationId: org.id },
+    update: {
+      content: {
+        billing: {
+          enabled: true,
+          mode: "assigned_only",
+          allowYearlyToggle: false,
+          defaultServiceIds: [],
+          programServiceMap: {},
+          heading: "Complete synthetic payment",
+          description: "Disposable browser-test invoice only.",
+        },
+      },
+    },
+    create: {
+      organizationId: org.id,
+      content: {
+        billing: {
+          enabled: true,
+          mode: "assigned_only",
+          allowYearlyToggle: false,
+          defaultServiceIds: [],
+          programServiceMap: {},
+          heading: "Complete synthetic payment",
+          description: "Disposable browser-test invoice only.",
+        },
+      },
+    },
+  });
+  const simulatedInvoice = await prisma.invoice.create({
+    data: {
+      organizationId: org.id,
+      clientId: lead.id,
+      number: "QA-SIMULATED-STRIPE",
+      status: "OPEN",
+      subtotalCents: 12500,
+      totalCents: 12500,
+      lineItems: {
+        create: {
+          description: "Synthetic coaching invoice",
+          quantity: 1,
+          unitPriceCents: 12500,
+          totalCents: 12500,
+        },
+      },
+    },
+  });
+  await athlete.goto(origin + "/onboarding?step=billing");
+  const simulatedPayment = athlete.waitForResponse(
+    (res: BrowserResponse) =>
+      res.url() === origin + "/api/onboarding/billing/simulate-payment" &&
+      res.request().method() === "POST",
+  );
+  await athlete.getByRole("checkbox", { name: "Simulate successful Stripe payment" }).check();
+  await checked(await simulatedPayment, 200);
+  await athlete.getByText("Successful Stripe payment simulated", { exact: true }).waitFor();
+  const paidInvoice = await prisma.invoice.findUniqueOrThrow({
+    where: { id: simulatedInvoice.id },
+    include: { payments: true },
+  });
+  assert.equal(paidInvoice.status, "PAID");
+  assert.equal(paidInvoice.amountPaidCents, 12500);
+  assert.equal(paidInvoice.payments.length, 1);
+  assert.equal(paidInvoice.payments[0].status, "SUCCEEDED");
+  assert.equal(paidInvoice.payments[0].method, "SIMULATED_STRIPE");
+  assert.equal(await prisma.auditEvent.count({ where: {
+    organizationId: org.id,
+    actorId: user.id,
+    action: "payment.succeeded_simulated",
+    entityId: simulatedInvoice.id,
+  } }), 1);
+  pass("athlete checks the simulated Stripe success control; invoice, payment and audit records agree");
 
   if (isWebKit) {
     // iPhone viewport and user agent with the actual WebKit engine. These are
