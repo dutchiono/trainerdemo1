@@ -15,10 +15,13 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
   const router = useRouter();
   const [programId, setProgramId] = useState(programs[0]?.id || "");
   const [addingDay, setAddingDay] = useState(false);
-  const [everyWeek, setEveryWeek] = useState(false);
+  const [weekChoice, setWeekChoice] = useState("1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const active = useMemo(() => programs.find((program) => program.id === programId) || programs[0], [programId, programs]);
+
+  const everyWeek = weekChoice === "every";
+  const weeks = Array.from({ length: active?.durationWeeks || 1 }, (_, i) => i + 1);
 
   async function send(payload: object) {
     setBusy(true); setMessage("");
@@ -33,7 +36,7 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const daily = data.get("day") === "daily";
-    if (await send({ action: "createRoutine", programId: active?.id, type, name: data.get("name"), week: Number(data.get("week")), day: daily ? 1 : Number(data.get("day")), everyWeek, daily })) {
+    if (await send({ action: "createRoutine", programId: active?.id, type, name: data.get("name"), week: everyWeek ? Number(data.get("fromWeek")) : Number(weekChoice), day: daily ? 1 : Number(data.get("day")), everyWeek, daily })) {
       setAddingDay(false);
     }
   }
@@ -62,14 +65,26 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     {type === "NUTRITION" && <form key={active?.id} onSubmit={saveNutritionDefaults} className="grid gap-3 border-b border-[#D9D5CC] pb-5 sm:grid-cols-5"><p className="text-sm font-black sm:col-span-5">Program nutrition template</p>{([['caloriesTarget','Calories'],['proteinGrams','Protein (g)'],['carbsGrams','Carbs (g)'],['fatGrams','Fat (g)'],['waterOunces','Water (oz)']] as const).map(([key,label]) => <label key={key} className="grid gap-1 text-xs font-bold">{label}<input name={key} type="number" min="0" defaultValue={active?.nutritionDefaults?.[key] ?? ""} className={field} /></label>)}<div className="sm:col-span-5 flex justify-end"><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Save template targets</button></div></form>}
 
     <section>
-      <div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-black">Program days</h2><p className="text-sm text-[#6B665E]">Set one day or repeat it across the program.</p></div>{!addingDay && <button type="button" onClick={() => { setEveryWeek(false); setAddingDay(true); }} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">New program day</button>}</div>
-      {addingDay && <form onSubmit={createDay} className="mt-3 grid items-end gap-2 border-y border-[#D9D5CC] py-4 md:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_6rem_7rem_auto]">
+      <div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-black">Program days</h2><p className="text-sm text-[#6B665E]">Set one day or repeat it across the program.</p></div>{!addingDay && <button type="button" onClick={() => { setWeekChoice("1"); setAddingDay(true); }} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">New program day</button>}</div>
+      {addingDay && <form onSubmit={createDay} className={`mt-3 grid items-end gap-2 border-y border-[#D9D5CC] py-4 ${everyWeek ? "lg:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_7rem_7rem_auto]" : "lg:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_7rem_auto]"}`}>
         <label className="grid gap-1 text-xs font-bold">Day name<input name="name" required placeholder={type === "NUTRITION" ? "Training-day nutrition" : "Daily fundamentals"} className={field} /></label>
-        <label className="grid gap-1 text-xs font-bold">Repeat<select aria-label="Repeat" value={everyWeek ? "every" : "one"} onChange={(event) => setEveryWeek(event.target.value === "every")} className={field}><option value="one">One week</option><option value="every">Every week</option></select></label>
-        <label className="grid gap-1 text-xs font-bold">{everyWeek ? "From week" : "Week"}<input name="week" type="number" min="1" max={active?.durationWeeks || 1} defaultValue="1" required className={field} /></label>
+        <label className="grid gap-1 text-xs font-bold">Week
+          <select aria-label="Week" aria-describedby="routine-week-duration" value={weekChoice} onChange={(event) => setWeekChoice(event.target.value)} className={field}>
+            {weeks.map((week) => <option key={week} value={week}>{week}</option>)}
+            <option value="every">Every week</option>
+          </select>
+        </label>
+        {everyWeek && <label className="grid gap-1 text-xs font-bold">From week
+          <select name="fromWeek" aria-label="From week" aria-describedby="routine-week-duration" defaultValue="1" className={field}>
+            {weeks.map((week) => <option key={week} value={week}>{week}</option>)}
+          </select>
+        </label>}
         <label className="grid gap-1 text-xs font-bold">Day<select name="day" aria-label="Day" className={field}>{[1,2,3,4,5,6,7].map((day) => <option key={day}>{day}</option>)}<option value="daily">Daily</option></select></label>
         <div className="flex justify-end gap-2"><button type="button" onClick={() => setAddingDay(false)} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">Cancel</button><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add day</button></div>
-        <p className="text-xs text-[#6B665E] md:col-span-5">To change a recurring target mid-program, add another entry with the same item name and a later start week. Changes apply to new assignments.</p>
+        <p id="routine-week-duration" className="text-xs text-[#6B665E] lg:col-span-full">
+          This template has {weeks.length} {weeks.length === 1 ? "week" : "weeks"}.
+          {everyWeek && " To change a recurring target mid-program, add another entry with the same item name and a later start week. Changes apply to new assignments."}
+        </p>
       </form>}
     </section>
 
