@@ -11,6 +11,33 @@ type Routine = { id: string; name: string; dayOffset: number; type: string; item
 const field = "min-w-0 rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm";
 const saveButton = "rounded-lg border border-[#2A2926] px-3 py-2 text-sm font-bold";
 
+type HabitOccurrence = { routine: Routine; item: Item };
+function groupedHabits(routines: Routine[]) {
+  const groups = new Map<string, { label: string; occurrences: HabitOccurrence[] }>();
+  for (const routine of [...routines].sort((a, b) => a.dayOffset - b.dayOffset)) {
+    for (const item of routine.items) {
+      const title = item.title.trim().replace(/\s+/g, " ");
+      const key = title.toLowerCase();
+      const group = groups.get(key) ?? { label: title || "Unnamed habit", occurrences: [] };
+      group.occurrences.push({ routine, item });
+      groups.set(key, group);
+    }
+  }
+  return [...groups].map(([key, group]) => ({ key, ...group }));
+}
+
+function habitDayLabel(dayOffset: number) {
+  return `Week ${Math.floor(dayOffset / 7) + 1} · Day ${(dayOffset % 7) + 1}`;
+}
+
+function HabitDisclosureArrow() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4 shrink-0 transition-transform group-open/habit:rotate-90">
+      <path d="m6 3 5 5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function ClientProgramStructureEditor({
   assignmentId,
   sessions,
@@ -123,33 +150,89 @@ export function ClientProgramStructureEditor({
               <input name="dayOffset" type="number" min="0" defaultValue="0" aria-label="Day offset" className={field} />
               <button disabled={busy} className="rounded-lg bg-[#2A2926] px-3 py-2 font-bold text-white">Add day</button>
             </form>
-            <div className="divide-y divide-[#D9D5CC]">
-              {list.map((routine) => (
-                <div key={routine.id} className="py-4">
-                  <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "UPDATE", targetId: routine.id })} className="grid gap-2 md:grid-cols-[2fr_100px_auto_auto]">
-                    <input name="name" defaultValue={routine.name} aria-label={`${label} day name`} className={field} />
-                    <input name="dayOffset" type="number" min="0" defaultValue={routine.dayOffset} aria-label="Day offset" className={field} />
-                    <button disabled={busy} className={saveButton}>Save</button>
-                    {controls(category, "ROUTINE", routine.id)}
-                  </form>
-                  <div className="mt-2 divide-y divide-[#E7E4DC]">
-                    {routine.items.map((item) => (
-                      <form key={item.id} onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "UPDATE", targetId: item.id })} className="grid gap-2 py-2 md:grid-cols-[2fr_1fr_auto_auto]">
-                        <input name="title" defaultValue={item.title} aria-label="Item" className={field} />
-                        <input name="target" defaultValue={item.target || ""} placeholder="Target" className={field} />
-                        <button disabled={busy} className={saveButton}>Save</button>
-                        {controls(category, "ITEM", item.id)}
-                      </form>
+            {category === "HABIT" && (
+              <div className="mt-3 divide-y divide-[#D9D5CC]">
+                {groupedHabits(list).map(({ key, label, occurrences }) => {
+                  const days = new Set(occurrences.map(({ routine }) => routine.dayOffset)).size;
+                  return (
+                    <details key={key} className="group/habit py-1">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-md px-1 py-2 focus-visible:outline focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+                        <HabitDisclosureArrow />
+                        <strong className="min-w-0 flex-1 break-words">{label}</strong>
+                        <span className="shrink-0 text-xs text-[#6B665E]">{days} scheduled {days === 1 ? "day" : "days"}</span>
+                      </summary>
+                      <div className="divide-y divide-[#E7E4DC] px-1 pb-2">
+                        {occurrences.map(({ routine, item }) => (
+                          <div key={item.id} className="py-3">
+                            <p className="mb-1 text-xs font-bold text-[#6B665E]">{habitDayLabel(routine.dayOffset)} <span className="font-normal">· {routine.name}</span></p>
+                            <form aria-label={`${label} · ${habitDayLabel(routine.dayOffset)} · ${routine.name}`} onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "UPDATE", targetId: item.id })} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_auto]">
+                              <input name="title" defaultValue={item.title} aria-label="Habit name" className={field} />
+                              <input name="target" defaultValue={item.target || ""} aria-label="Target" className={field} />
+                              <button disabled={busy} className={saveButton}>Save</button>
+                              {controls(category, "ITEM", item.id)}
+                            </form>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            )}
+            {category === "HABIT" ? (
+              list.length > 0 && (
+                <details className="mt-3 rounded-lg border border-[#D9D5CC] px-3">
+                  <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold">Manage habit days</summary>
+                  <p className="pb-2 text-sm text-[#6B665E]">Add a habit to a day, or change the whole day. To edit an individual target, open its habit above.</p>
+                  <div className="divide-y divide-[#D9D5CC]">
+                    {[...list].sort((a, b) => a.dayOffset - b.dayOffset).map((routine) => (
+                      <details key={routine.id} className="py-1">
+                        <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold">{habitDayLabel(routine.dayOffset)} · {routine.name}</summary>
+                        <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "UPDATE", targetId: routine.id })} className="grid gap-2 md:grid-cols-[2fr_100px_auto_auto]">
+                          <input name="name" defaultValue={routine.name} aria-label="Habit day name" className={field} />
+                          <input name="dayOffset" type="number" min="0" defaultValue={routine.dayOffset} aria-label="Day offset" className={field} />
+                          <button disabled={busy} className={saveButton}>Save day</button>
+                          {controls(category, "ROUTINE", routine.id)}
+                        </form>
+                        <form onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "ADD", parentId: routine.id }, true)} className="my-2 grid gap-2 md:grid-cols-[2fr_1fr_auto]">
+                          <input name="title" required aria-label="New habit" placeholder="New habit" className={field} />
+                          <input name="target" aria-label="Target" placeholder="Target" className={field} />
+                          <button disabled={busy} className={saveButton}>Add habit</button>
+                        </form>
+                      </details>
                     ))}
                   </div>
-                  <form onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "ADD", parentId: routine.id }, true)} className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_auto]">
-                    <input name="title" required placeholder="New item" className={field} />
-                    <input name="target" placeholder="Target" className={field} />
-                    <button disabled={busy} className={saveButton}>Add item</button>
-                  </form>
-                </div>
-              ))}
-            </div>
+                </details>
+              )
+            ) : (
+              <div className="divide-y divide-[#D9D5CC]">
+                {list.map((routine) => (
+                  <div key={routine.id} className="py-4">
+                    <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "UPDATE", targetId: routine.id })} className="grid gap-2 md:grid-cols-[2fr_100px_auto_auto]">
+                      <input name="name" defaultValue={routine.name} aria-label={`${label} day name`} className={field} />
+                      <input name="dayOffset" type="number" min="0" defaultValue={routine.dayOffset} aria-label="Day offset" className={field} />
+                      <button disabled={busy} className={saveButton}>Save</button>
+                      {controls(category, "ROUTINE", routine.id)}
+                    </form>
+                    <div className="mt-2 divide-y divide-[#E7E4DC]">
+                      {routine.items.map((item) => (
+                        <form key={item.id} onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "UPDATE", targetId: item.id })} className="grid gap-2 py-2 md:grid-cols-[2fr_1fr_auto_auto]">
+                          <input name="title" defaultValue={item.title} aria-label="Item" className={field} />
+                          <input name="target" defaultValue={item.target || ""} placeholder="Target" className={field} />
+                          <button disabled={busy} className={saveButton}>Save</button>
+                          {controls(category, "ITEM", item.id)}
+                        </form>
+                      ))}
+                    </div>
+                    <form onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "ADD", parentId: routine.id }, true)} className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_auto]">
+                      <input name="title" required placeholder="New item" className={field} />
+                      <input name="target" placeholder="Target" className={field} />
+                      <button disabled={busy} className={saveButton}>Add item</button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         );
       })}
