@@ -53,17 +53,17 @@ export async function verifyCoachAssignedHabits({
   const managedDay = manage.locator("details").filter({ has: page.locator("summary").getByText("Week 1 · Day 1 · Baseline steps", { exact: true }) });
   await managedDay.locator("summary").click();
   assert.equal(await managedDay.getByRole("button", { name: "Save day", exact: true }).count(), 1);
-  await managedDay.getByRole("textbox", { name: "New habit" }).fill("Sunlight");
+  await managedDay.getByRole("textbox", { name: "New habit" }).fill("Box breathing");
   await managedDay.getByRole("textbox", { name: "Target" }).fill("10 minutes");
   const added = page.waitForResponse((r) => r.url() === endpoint && r.request().method() === "POST");
   await managedDay.getByRole("button", { name: "Add habit", exact: true }).click();
   assert.equal((await added).status(), 200);
-  const sunlight = habits.locator("details").filter({ has: page.locator("summary").getByText("Sunlight", { exact: true }) });
-  await sunlight.locator("summary").waitFor();
-  assert.match(await sunlight.locator("summary").textContent() || "", /1 scheduled day/);
-  await sunlight.getByRole("textbox", { name: "Target", includeHidden: true }).waitFor({ state: "hidden" });
-  await sunlight.locator("summary").click();
-  assert.equal(await sunlight.getByRole("textbox", { name: "Target" }).inputValue(), "10 minutes");
+  const breathing = habits.locator("details").filter({ has: page.locator("summary").getByText("Box breathing", { exact: true }) });
+  await breathing.locator("summary").waitFor();
+  assert.match(await breathing.locator("summary").textContent() || "", /1 scheduled day/);
+  await breathing.getByRole("textbox", { name: "Target", includeHidden: true }).waitFor({ state: "hidden" });
+  await breathing.locator("summary").click();
+  assert.equal(await breathing.getByRole("textbox", { name: "Target" }).inputValue(), "10 minutes");
   await steps.locator("summary").click();
   const stepsTarget = first.getByRole("textbox", { name: "Target" });
   await stepsTarget.fill("6200 steps");
@@ -76,6 +76,6 @@ export async function verifyCoachAssignedHabits({
   await steps.locator("summary").click();
   assert.equal(await stepsTarget.inputValue(), "6200 steps");
   assert.equal(await steps.getByRole("form", { name: "Steps · Week 1 · Day 2 · Baseline steps", exact: true }).getByRole("textbox", { name: "Target" }).inputValue(), "6000 steps");
-  await sunlight.locator("summary").click();
-  assert.equal(await sunlight.getByRole("textbox", { name: "Target" }).inputValue(), "10 minutes");
+  await breathing.locator("summary").click();
+  assert.equal(await breathing.getByRole("textbox", { name: "Target" }).inputValue(), "10 minutes");
 }
