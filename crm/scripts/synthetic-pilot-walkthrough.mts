@@ -446,6 +446,12 @@ try {
       clientId: targetClient.id, nutritionProgramId: targetsOnlyTemplateId, startsOn: starts.toISOString().slice(0, 10),
     } }), 201);
     assert.equal(await prisma.assignedRoutine.count({ where: { programAssignmentId: String(targetAssignment.id) } }), 0);
+    // Saving a different value later must not silently change the already assigned target.
+    await editor.getByLabel("Protein (g)", { exact: true }).fill("200");
+    const updateTarget = editor.waitForResponse((r: BrowserResponse) =>
+      r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+    await editor.getByRole("button", { name: "Save template targets" }).click();
+    await checked(await updateTarget, 200);
 
     const targetContext = await browser.newContext(phone);
     try {
