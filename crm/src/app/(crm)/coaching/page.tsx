@@ -91,6 +91,10 @@ export default async function CoachingPage({
       .filter((item) => item.type === type);
   };
 
+  const scheduledNutrition = section === "nutrition"
+    ? currentWeekSlots.map((slot) => ({ slot, items: itemsForSlot(slot, "NUTRITION") })).filter(({ items }) => items.length > 0)
+    : [];
+
   return (
     <div className="client-stagger space-y-5">
       <header className="flex items-center justify-between gap-3">
@@ -242,9 +246,26 @@ export default async function CoachingPage({
             <h2 className="text-base font-black text-[var(--c-ink)]">
               This week
             </h2>
+            {dailyPlan && dailyPlan.items.some((item) => item.unit != null) && (
+              <section aria-label="Daily nutrition targets" className="mt-3 rounded-xl bg-[var(--c-surface-muted)] p-3">
+                <h3 className="text-sm font-bold text-[var(--c-ink)]">Daily nutrition targets</h3>
+                <p className="mt-1 text-xs text-[var(--c-muted)]">These targets apply each day this week.</p>
+                <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {dailyPlan.items.filter((item) => item.unit != null).map((item) => (
+                    <div key={item.key}>
+                      <dt className="text-xs text-[var(--c-muted)]">{item.title}</dt>
+                      <dd className="text-sm font-semibold text-[var(--c-ink)]">{item.target}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+            <h3 className="mt-4 text-sm font-bold text-[var(--c-ink)]">Extra scheduled nutrition items</h3>
             <div className="mt-3 divide-y divide-[var(--c-border)]">
-              {currentWeekSlots.map((slot) => {
-                const items = itemsForSlot(slot, "NUTRITION");
+              {scheduledNutrition.length === 0 && (
+                <p className="text-sm text-[var(--c-muted)]">No extra items scheduled this week.</p>
+              )}
+              {scheduledNutrition.map(({ slot, items }) => {
                 return (
                   <div
                     key={slot.dateKey}
@@ -259,24 +280,12 @@ export default async function CoachingPage({
                       </span>
                     </div>
                     <div>
-                      {items.length ? (
-                        items.map((item) => (
-                          <div key={item.id} className="mb-2 last:mb-0">
-                            <strong className="block text-sm text-[var(--c-ink)]">
-                              {item.title}
-                            </strong>
-                            {item.target && (
-                              <span className="text-xs text-[var(--c-muted)]">
-                                {item.target}
-                              </span>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <span className="text-sm text-[var(--c-muted)]">
-                          No separate nutrition routine
-                        </span>
-                      )}
+                      {items.map((item) => (
+                        <div key={item.id} className="mb-2 last:mb-0">
+                          <strong className="block text-sm text-[var(--c-ink)]">{item.title}</strong>
+                          {item.target && <span className="text-xs text-[var(--c-muted)]">{item.target}</span>}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 );
