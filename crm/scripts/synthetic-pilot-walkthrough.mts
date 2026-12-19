@@ -330,10 +330,9 @@ try {
   if (isWebKit) await editor.setViewportSize({ width: 1024, height: 768 });
   const recurringContext = await browser.newContext(phone);
   try {
-    const createTemplate = async (kind: "Habit" | "Nutrition") => {
+    const createTemplate = async (kind: "Habit" | "Nutrition", name = "QA recurring " + kind) => {
       await editor.goto(origin + (kind === "Habit" ? "/habits" : "/nutrition"));
       await editor.getByRole("button", { name: `New ${kind.toLowerCase()} template` }).click();
-      const name = "QA recurring " + kind;
       await editor.getByPlaceholder(`${kind} template name`).fill(name);
       await editor.getByLabel("Duration in weeks").fill(kind === "Habit" ? "12" : "9");
       const created = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/programs" && r.request().method() === "POST");
@@ -413,6 +412,61 @@ try {
     const weekNutrition = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week", exact: true }) });
     await weekNutrition.getByText("80 oz", { exact: true }).waitFor();
     assert.equal(await weekNutrition.getByText("64 oz", { exact: true }).count(), 6);
+
+    // Jon’s target-only flow: save the daily macros once, add no program
+    // day or item, assign, and check both athlete views in the browser.
+    const targetsOnlyTemplateId = await createTemplate("Nutrition", "QA daily nutrition targets");
+    const dailyNutritionValues = [
+      ["Calories", "2400", "2400 kcal"],
+      ["Protein (g)", "231", "231 g"],
+      ["Carbs (g)", "250", "250 g"],
+      ["Fat (g)", "70", "70 g"],
+      ["Water (oz)", "120", "120 oz"],
+    ] as const;
+    for (const [label, value] of dailyNutritionValues) {
+      await editor.getByLabel(label, { exact: true }).fill(value);
+    }
+    const targetSave = editor.waitForResponse((r: BrowserResponse) =>
+      r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+    await editor.getByRole("button", { name: "Save template targets" }).click();
+    await checked(await targetSave, 200);
+    await editor.getByText("No extra items scheduled. You can assign this template with just daily targets.", { exact: true }).waitFor();
+    await editor.reload();
+    await editor.getByRole("combobox", { name: "Template", exact: true }).selectOption(targetsOnlyTemplateId);
+    assert.equal(await editor.getByLabel("Protein (g)", { exact: true }).inputValue(), "231");
+
+    const targetUser = await createUser("daily-nutrition-targets@example.test", "CLIENT");
+    const targetClient = await prisma.client.create({ data: {
+      organizationId: org.id, userId: targetUser.id, status: "ACTIVE",
+      firstName: "Macro", lastName: "Fixture",
+    } });
+    // Conflicting direct target verifies the saved template wins for assigned fields.
+    await prisma.nutritionPlan.create({ data: { clientId: targetClient.id, proteinGrams: 140 } });
+    const targetAssignment = await checked(await cp.request.post(origin + "/api/workouts/assign", { data: {
+      clientId: targetClient.id, nutritionProgramId: targetsOnlyTemplateId, startsOn: starts.toISOString().slice(0, 10),
+    } }), 201);
+    assert.equal(await prisma.assignedRoutine.count({ where: { programAssignmentId: String(targetAssignment.id) } }), 0);
+
+    const targetContext = await browser.newContext(phone);
+    try {
+      await login(targetContext, targetUser.email, "client");
+      const targetView = await targetContext.newPage();
+      await targetView.goto(origin + "/coaching?section=nutrition");
+      const today = targetView.locator("section").filter({
+        has: targetView.getByRole("heading", { name: "Today’s nutrition", exact: true }),
+      });
+      const weeklyTargets = targetView.getByRole("region", { name: "Daily nutrition targets", exact: true });
+      for (const [, , target] of dailyNutritionValues) {
+        await today.getByText("Target: " + target, { exact: true }).waitFor();
+        await weeklyTargets.getByText(target, { exact: true }).waitFor();
+        assert.equal(await weeklyTargets.getByText(target, { exact: true }).count(), 1);
+      }
+      assert.equal(await today.getByText("Target: 140 g", { exact: true }).count(), 0);
+      await targetView.getByText("No extra items scheduled this week.", { exact: true }).waitFor();
+    } finally {
+      await targetContext.close();
+    }
+    pass("saved template-only daily macros render once in the weekly summary and on Today, without extra routines or a coach-only sign-in");
   } finally {
     await editor.close();
     await recurringContext.close();
