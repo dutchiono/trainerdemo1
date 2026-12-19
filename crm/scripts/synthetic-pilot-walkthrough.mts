@@ -413,6 +413,9 @@ try {
     const weekNutrition = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week", exact: true }) });
     await weekNutrition.getByText("80 oz", { exact: true }).waitFor();
     assert.equal(await weekNutrition.getByText("64 oz", { exact: true }).count(), 6);
+    const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mts");
+    await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
+    pass("coach assigned habits collapse by name and preserve independent day edits");
   } finally {
     await editor.close();
     await recurringContext.close();
