@@ -319,6 +319,93 @@ try {
   } }), 1);
   pass("athlete checks the simulated Stripe success control; invoice, payment and audit records agree");
 
+  // Both browser engines drive the same controls a coach sees and verify
+  // persisted assignment dates plus the athlete's resulting week schedule.
+  const recurrenceUser = await createUser("recurrence@example.test", "CLIENT");
+  const recurrenceClient = await prisma.client.create({ data: {
+    organizationId: org.id, userId: recurrenceUser.id, status: "ACTIVE",
+    firstName: "Recurring", lastName: "Fixture",
+  } });
+  const editor = await cp.newPage();
+  const recurringContext = await browser.newContext(phone);
+  try {
+    const createTemplate = async (kind: "Habit" | "Nutrition") => {
+      await editor.goto(origin + (kind === "Habit" ? "/habits" : "/nutrition"));
+      await editor.getByRole("button", { name: `New ${kind.toLowerCase()} template` }).click();
+      const name = "QA recurring " + kind;
+      await editor.getByPlaceholder(`${kind} template name`).fill(name);
+      await editor.getByLabel("Duration in weeks").fill(kind === "Habit" ? "4" : "3");
+      const created = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/programs" && r.request().method() === "POST");
+      await editor.getByRole("button", { name: "Create template" }).click();
+      const result = await checked(await created, 201);
+      await editor.getByLabel("Template", { exact: true }).selectOption(String(result.id));
+      return String(result.id);
+    };
+    const addRule = async (kind: "Habit" | "Nutrition", name: string, start: number, weekRepeat: boolean, day: string, title: string, target: string) => {
+      await editor.getByRole("button", { name: "New program day" }).click();
+      await editor.getByLabel("Day name").fill(name);
+      await editor.getByLabel("Repeat", { exact: true }).selectOption(weekRepeat ? "every" : "one");
+      await editor.getByLabel(weekRepeat ? "From week" : "Week", { exact: true }).fill(String(start));
+      await editor.getByLabel("Day", { exact: true }).selectOption(day);
+      const saved = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+      await editor.getByRole("button", { name: "Add day", exact: true }).click();
+      const rule = await checked(await saved, 200);
+      const card = editor.getByRole("region", { name, exact: true });
+      const weekText = weekRepeat ? `Every week from week ${start}` : `Week ${start}`;
+      await card.getByText(`${weekText} · ${day === "daily" ? "Daily" : "Day " + day}`, { exact: true }).waitFor();
+      await card.getByLabel(kind === "Habit" ? "Habit" : "Nutrition item", { exact: true }).fill(title);
+      await card.getByLabel("Target", { exact: true }).fill(target);
+      const itemSaved = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+      await card.getByRole("button", { name: "Add", exact: true }).click();
+      await checked(await itemSaved, 200);
+      await card.getByText(target, { exact: true }).waitFor();
+      return String(rule.id);
+    };
+    const habitProgramId = await createTemplate("Habit");
+    await addRule("Habit", "Baseline steps", 1, true, "daily", "Steps", "6000 steps");
+    const raised = await addRule("Habit", "Raise steps", 2, true, "daily", "Steps", "8000 steps");
+    await addRule("Habit", "Single-day exception", 2, false, "1", "Steps", "9000 steps");
+    const nutritionProgramId = await createTemplate("Nutrition");
+    await addRule("Nutrition", "Daily hydration", 1, true, "daily", "Hydration", "64 oz");
+    await addRule("Nutrition", "Weekly hydration override", 2, true, "3", "Hydration", "80 oz");
+    const forbiddenRule = { action: "createRoutine", programId: habitProgramId,
+      type: "HABIT", name: "Not allowed", week: 1, day: 1, everyWeek: true, daily: true };
+    assert.equal((await ac.request.post(origin + "/api/program-routines", { data: forbiddenRule })).status(), 403);
+    assert.equal((await oc.request.post(origin + "/api/program-routines", { data: forbiddenRule })).status(), 404);
+    assert.equal((await cp.request.post(origin + "/api/program-routines", { data: { ...forbiddenRule, week: 5 } })).status(), 400);
+
+    const starts = new Date(wall(new Date()).slice(0, 10) + "T12:00:00Z");
+    starts.setUTCDate(starts.getUTCDate() - ((starts.getUTCDay() + 6) % 7) - 7);
+    const { id } = await checked(await cp.request.post(origin + "/api/workouts/assign", { data: {
+      clientId: recurrenceClient.id, habitProgramId, nutritionProgramId, startsOn: starts.toISOString().slice(0, 10),
+    } }), 201);
+    const assigned = await prisma.assignedRoutine.findMany({
+      where: { programAssignmentId: String(id) }, include: { items: true }, orderBy: [{ type: "asc" }, { dayOffset: "asc" }],
+    });
+    const indexed = (type: "HABIT" | "NUTRITION") => assigned.filter((entry) => entry.type === type).map((entry) => {
+      assert.equal(entry.items.length, 1);
+      return [entry.dayOffset, entry.items[0].target];
+    });
+    assert.deepEqual(indexed("HABIT"), Array.from({ length: 28 }, (_, day) => [day, day === 7 ? "9000 steps" : day >= 7 ? "8000 steps" : "6000 steps"]));
+    assert.deepEqual(indexed("NUTRITION"), Array.from({ length: 21 }, (_, day) => [day, day >= 7 && day % 7 === 2 ? "80 oz" : "64 oz"]));
+    // Removing a source entry after assignment must not remove the athlete's snapshot.
+    await checked(await cp.request.post(origin + "/api/program-routines", { data: { action: "deleteRoutine", id: raised } }), 200);
+    await login(recurringContext, recurrenceUser.email, "client");
+    const view = await recurringContext.newPage();
+    await view.goto(origin + "/coaching?section=habits");
+    const weekHabits = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week’s habits", exact: true }) });
+    await weekHabits.getByText("9000 steps", { exact: true }).waitFor();
+    assert.equal(await weekHabits.getByText("8000 steps", { exact: true }).count(), 6);
+    await view.goto(origin + "/coaching?section=nutrition");
+    const weekNutrition = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week", exact: true }) });
+    await weekNutrition.getByText("80 oz", { exact: true }).waitFor();
+    assert.equal(await weekNutrition.getByText("64 oz", { exact: true }).count(), 6);
+  } finally {
+    await editor.close();
+    await recurringContext.close();
+  }
+  pass("habit and nutrition recurrence controls, future changes, one-day exceptions, athlete rendering and frozen assignments");
+
   if (isWebKit) {
     // iPhone viewport and user agent with the actual WebKit engine. These are
     // browser checks, not OS installation or iPhone hardware certification.

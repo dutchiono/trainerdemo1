@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { materializeRoutineSchedule } from "@/lib/routine-schedule";
 
 const schema = z
   .object({
@@ -59,7 +61,7 @@ export async function POST(request: Request) {
       include: {
         routines: {
           include: { items: { orderBy: { sortOrder: "asc" } } },
-          orderBy: { dayOffset: "asc" },
+          orderBy: [{ dayOffset: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         },
         workoutRevisions: {
           where: { active: true },
@@ -134,10 +136,27 @@ export async function POST(request: Request) {
   }
   for (const [type, sourceId] of [["NUTRITION", parsed.data.nutritionProgramId], ["HABIT", parsed.data.habitProgramId]] as const) {
     const source = sourceId ? templateById.get(sourceId) : null;
-    for (const [sortOrder, routine] of (source?.routines || []).entries()) {
-      const items = routine.items.filter((item) => item.type === type);
-      if (!items.length) continue;
-      await tx.assignedRoutine.create({ data: { programAssignmentId: createdAssignment.id, sourceRoutineId: routine.id, type, name: routine.name, dayOffset: routine.dayOffset, sortOrder, items: { create: items.map((item) => ({ sourceItemId: item.id, title: item.title, target: item.target, instructions: item.instructions, mediaUrl: item.mediaUrl, sortOrder: item.sortOrder })) } } });
+    const rules = (source?.routines || []).map((routine) => ({
+      ...routine, items: routine.items.filter((item) => item.type === type),
+    }));
+    // The recurrence horizon is the selected template’s own duration.
+    const occurrences = materializeRoutineSchedule(rules, source?.durationWeeks || 1);
+    // Store ordinary dated routine snapshots so rollback can read assignments
+    // created by this release and later template edits never alter past work.
+    const dated = occurrences.map(({ routine, dayOffset, items }, sortOrder) => ({
+      id: randomUUID(), programAssignmentId: createdAssignment.id, sourceRoutineId: routine.id,
+      type, name: routine.name, dayOffset, sortOrder, items,
+    }));
+    for (let offset = 0; offset < dated.length; offset += 500) {
+      const batch = dated.slice(offset, offset + 500);
+      await tx.assignedRoutine.createMany({ data: batch.map(({ id, programAssignmentId, sourceRoutineId, type, name, dayOffset, sortOrder }) => ({ id, programAssignmentId, sourceRoutineId, type, name, dayOffset, sortOrder })) });
+      const items = batch.flatMap(({ id, items }) => items.map((item) => ({
+        assignedRoutineId: id, sourceItemId: item.id, title: item.title, target: item.target,
+        instructions: item.instructions, mediaUrl: item.mediaUrl, sortOrder: item.sortOrder,
+      })));
+      for (let itemOffset = 0; itemOffset < items.length; itemOffset += 500) {
+        await tx.assignedRoutineItem.createMany({ data: items.slice(itemOffset, itemOffset + 500) });
+      }
     }
   }
   await tx.programAssignmentEvent.create({
