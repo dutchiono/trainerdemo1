@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getViewMode } from "@/lib/view-mode";
+import { habitDaysLabel } from "@/lib/habit-schedule";
 import { getClientWorkspaceData } from "@/lib/client-experience";
 import { dailyCoachingPlan, latestDailyEntries, routineItemsForDay } from "@/lib/daily-coaching";
 import { prisma } from "@/lib/prisma";
@@ -33,6 +34,7 @@ export default async function CoachingPage({
       userId: session.user.id,
       role: session.user.role,
       previewClientId: view.previewClientId,
+      includeHabitSchedule: section === "habits",
     });
 
   if (!client) {
@@ -90,6 +92,10 @@ export default async function CoachingPage({
     return routineItemsForDay(programData.currentWeek, slot.dayNumber, currentWeekSlots, programData.routines)
       .filter((item) => item.type === type);
   };
+
+  const scheduledNutrition = section === "nutrition"
+    ? currentWeekSlots.map((slot) => ({ slot, items: itemsForSlot(slot, "NUTRITION") })).filter(({ items }) => items.length > 0)
+    : [];
 
   return (
     <div className="client-stagger space-y-5">
@@ -242,9 +248,26 @@ export default async function CoachingPage({
             <h2 className="text-base font-black text-[var(--c-ink)]">
               This week
             </h2>
+            {dailyPlan && dailyPlan.items.some((item) => item.unit != null) && (
+              <section aria-label="Daily nutrition targets" className="mt-3 rounded-xl bg-[var(--c-surface-muted)] p-3">
+                <h3 className="text-sm font-bold text-[var(--c-ink)]">Daily nutrition targets</h3>
+                <p className="mt-1 text-xs text-[var(--c-muted)]">These targets apply each day this week.</p>
+                <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {dailyPlan.items.filter((item) => item.unit != null).map((item) => (
+                    <div key={item.key}>
+                      <dt className="text-xs text-[var(--c-muted)]">{item.title}</dt>
+                      <dd className="text-sm font-semibold text-[var(--c-ink)]">{item.target}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+            <h3 className="mt-4 text-sm font-bold text-[var(--c-ink)]">Extra scheduled nutrition items</h3>
             <div className="mt-3 divide-y divide-[var(--c-border)]">
-              {currentWeekSlots.map((slot) => {
-                const items = itemsForSlot(slot, "NUTRITION");
+              {scheduledNutrition.length === 0 && (
+                <p className="text-sm text-[var(--c-muted)]">No extra items scheduled this week.</p>
+              )}
+              {scheduledNutrition.map(({ slot, items }) => {
                 return (
                   <div
                     key={slot.dateKey}
@@ -259,24 +282,12 @@ export default async function CoachingPage({
                       </span>
                     </div>
                     <div>
-                      {items.length ? (
-                        items.map((item) => (
-                          <div key={item.id} className="mb-2 last:mb-0">
-                            <strong className="block text-sm text-[var(--c-ink)]">
-                              {item.title}
-                            </strong>
-                            {item.target && (
-                              <span className="text-xs text-[var(--c-muted)]">
-                                {item.target}
-                              </span>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <span className="text-sm text-[var(--c-muted)]">
-                          No separate nutrition routine
-                        </span>
-                      )}
+                      {items.map((item) => (
+                        <div key={item.id} className="mb-2 last:mb-0">
+                          <strong className="block text-sm text-[var(--c-ink)]">{item.title}</strong>
+                          {item.target && <span className="text-xs text-[var(--c-muted)]">{item.target}</span>}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 );
@@ -288,59 +299,30 @@ export default async function CoachingPage({
 
       {section === "habits" && (
         <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-base font-black text-[var(--c-ink)]">
-              This week’s habits
-            </h2>
-            <span className="text-xs text-[var(--c-muted)]">
-              Moves with your coaching day
-            </span>
-          </div>
+          <h2 className="text-base font-black text-[var(--c-ink)]">Habit schedule</h2>
+          <p className="mt-1 text-xs text-[var(--c-muted)]">Open a habit to see its programmed weeks and any target changes.</p>
           <div className="mt-3 divide-y divide-[var(--c-border)]">
-            {currentWeekSlots.map((slot) => {
-              const items = itemsForSlot(slot, "HABIT");
-              return (
-                <div
-                  key={slot.dateKey}
-                  className="grid grid-cols-[52px_1fr] gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div>
-                    <strong className="block text-xs text-[var(--c-ink)]">
-                      {slot.threeLetterDay}
-                    </strong>
-                    <span className="num text-xs text-[var(--c-muted)]">
-                      {slot.dayOfMonth}
-                    </span>
-                  </div>
-                  <div>
-                    {items.length ? (
-                      items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="mb-2 flex items-start gap-2 last:mb-0"
-                        >
-                          <span className="mt-0.5 size-4 shrink-0 rounded-full border border-[var(--c-border)]" />
-                          <div>
-                            <strong className="block text-sm text-[var(--c-ink)]">
-                              {item.title}
-                            </strong>
-                            {item.target && (
-                              <span className="text-xs text-[var(--c-muted)]">
-                                {item.target}
-                              </span>
-                            )}
-                          </div>
+            {(programData?.habitSchedule ?? []).map((habit) => (
+              <details key={habit.key} className="py-3">
+                <summary className="cursor-pointer text-sm font-bold text-[var(--c-ink)]">
+                  {habit.title}{habit.target && <span className="ml-2 font-normal text-[var(--c-muted)]">{habit.target}</span>}
+                </summary>
+                <ul className="mt-2 space-y-2 pl-4 text-sm text-[var(--c-muted)]">
+                  {habit.blocks.map((block) => (
+                    <li key={block.from}>
+                      <strong className="text-[var(--c-ink)]">{block.from === block.to ? `Week ${block.from}` : `Weeks ${block.from}–${block.to}`}</strong>
+                      {block.patterns.map(({ days, target, instructions }) => (
+                        <div key={JSON.stringify([target, instructions])}>
+                          {habitDaysLabel(days)}{target ? ` · ${target}` : ""}
+                          {instructions && <p>{instructions}</p>}
                         </div>
-                      ))
-                    ) : (
-                      <span className="text-sm text-[var(--c-muted)]">
-                        No specific habits
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+            {!programData?.habitSchedule?.length && <p className="py-2 text-sm text-[var(--c-muted)]">No habits are scheduled.</p>}
           </div>
         </section>
       )}

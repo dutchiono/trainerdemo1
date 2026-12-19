@@ -330,10 +330,9 @@ try {
   if (isWebKit) await editor.setViewportSize({ width: 1024, height: 768 });
   const recurringContext = await browser.newContext(phone);
   try {
-    const createTemplate = async (kind: "Habit" | "Nutrition") => {
+    const createTemplate = async (kind: "Habit" | "Nutrition", name = "QA recurring " + kind) => {
       await editor.goto(origin + (kind === "Habit" ? "/habits" : "/nutrition"));
       await editor.getByRole("button", { name: `New ${kind.toLowerCase()} template` }).click();
-      const name = "QA recurring " + kind;
       await editor.getByPlaceholder(`${kind} template name`).fill(name);
       await editor.getByLabel("Duration in weeks").fill(kind === "Habit" ? "12" : "9");
       const created = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/programs" && r.request().method() === "POST");
@@ -376,6 +375,7 @@ try {
     };
     const habitProgramId = await createTemplate("Habit");
     await addRule("Habit", "Baseline steps", 1, true, "daily", "Steps", "6000 steps");
+    await addRule("Habit", "Morning sunlight", 1, true, "daily", "Sunlight", "10 minutes");
     const raised = await addRule("Habit", "Raise steps", 7, true, "daily", "Steps", "8000 steps");
     await addRule("Habit", "Single-day exception", 7, false, "1", "Steps", "9000 steps");
     const nutritionProgramId = await createTemplate("Nutrition");
@@ -395,7 +395,7 @@ try {
     const assigned = await prisma.assignedRoutine.findMany({
       where: { programAssignmentId: String(id) }, include: { items: true }, orderBy: [{ type: "asc" }, { dayOffset: "asc" }],
     });
-    const indexed = (type: "HABIT" | "NUTRITION") => assigned.filter((entry) => entry.type === type).map((entry) => {
+    const indexed = (type: "HABIT" | "NUTRITION") => assigned.filter((entry) => entry.type === type && (type !== "HABIT" || entry.items[0]?.title === "Steps")).map((entry) => {
       assert.equal(entry.items.length, 1);
       return [entry.dayOffset, entry.items[0].target];
     });
@@ -409,13 +409,90 @@ try {
     await login(recurringContext, recurrenceUser.email, "client");
     const view = await recurringContext.newPage();
     await view.goto(origin + "/coaching?section=habits");
-    const weekHabits = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week’s habits", exact: true }) });
-    await weekHabits.getByText("9000 steps", { exact: true }).waitFor();
-    assert.equal(await weekHabits.getByText("8000 steps", { exact: true }).count(), 6);
+    const habitSchedule = view.locator("section").filter({ has: view.getByRole("heading", { name: "Habit schedule", exact: true }) });
+    const stepRow = habitSchedule.locator("details").filter({ has: view.locator("summary").filter({ hasText: "Steps" }) });
+    await stepRow.locator("summary").waitFor();
+    assert.equal(await stepRow.count(), 1);
+    assert.equal(await stepRow.getAttribute("open"), null);
+    await stepRow.locator("summary").click();
+    await stepRow.getByText("Weeks 1–6", { exact: true }).waitFor();
+    await stepRow.getByText("Daily · 6000 steps", { exact: true }).waitFor();
+    await stepRow.getByText("Week 7", { exact: true }).waitFor();
+    await stepRow.getByText("Mon · 9000 steps", { exact: true }).waitFor();
+    await stepRow.getByText("Tue, Wed, Thu, Fri, Sat, Sun · 8000 steps", { exact: true }).waitFor();
+    await stepRow.getByText("Daily · 8000 steps", { exact: true }).waitFor();
+    const sunlightRow = habitSchedule.locator("details").filter({ has: view.locator("summary").filter({ hasText: "Sunlight" }) });
+    await sunlightRow.locator("summary").waitFor();
+    assert.equal(await sunlightRow.getAttribute("open"), null);
+    assert.equal(await habitSchedule.locator("details").count(), 2);
+    await sunlightRow.locator("summary").click();
+    await sunlightRow.getByText("Weeks 1–12", { exact: true }).waitFor();
+    await sunlightRow.getByText("Daily · 10 minutes", { exact: true }).waitFor();
     await view.goto(origin + "/coaching?section=nutrition");
     const weekNutrition = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week", exact: true }) });
     await weekNutrition.getByText("80 oz", { exact: true }).waitFor();
     assert.equal(await weekNutrition.getByText("64 oz", { exact: true }).count(), 6);
+
+    // Jon’s target-only flow: save the daily macros once, add no program
+    // day or item, assign, and check both athlete views in the browser.
+    const targetsOnlyTemplateId = await createTemplate("Nutrition", "QA daily nutrition targets");
+    const dailyNutritionValues = [
+      ["Calories", "2400", "2400 kcal"],
+      ["Protein (g)", "231", "231 g"],
+      ["Carbs (g)", "250", "250 g"],
+      ["Fat (g)", "70", "70 g"],
+      ["Water (oz)", "120", "120 oz"],
+    ] as const;
+    for (const [label, value] of dailyNutritionValues) {
+      await editor.getByLabel(label, { exact: true }).fill(value);
+    }
+    const targetSave = editor.waitForResponse((r: BrowserResponse) =>
+      r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+    await editor.getByRole("button", { name: "Save template targets" }).click();
+    await checked(await targetSave, 200);
+    await editor.getByText("No extra items scheduled. You can assign this template with just daily targets.", { exact: true }).waitFor();
+    await editor.reload();
+    await editor.getByRole("combobox", { name: "Template", exact: true }).selectOption(targetsOnlyTemplateId);
+    assert.equal(await editor.getByLabel("Protein (g)", { exact: true }).inputValue(), "231");
+
+    const targetUser = await createUser("daily-nutrition-targets@example.test", "CLIENT");
+    const targetClient = await prisma.client.create({ data: {
+      organizationId: org.id, userId: targetUser.id, status: "ACTIVE",
+      firstName: "Macro", lastName: "Fixture",
+    } });
+    // Conflicting direct target verifies the saved template wins for assigned fields.
+    await prisma.nutritionPlan.create({ data: { clientId: targetClient.id, proteinGrams: 140 } });
+    const targetAssignment = await checked(await cp.request.post(origin + "/api/workouts/assign", { data: {
+      clientId: targetClient.id, nutritionProgramId: targetsOnlyTemplateId, startsOn: starts.toISOString().slice(0, 10),
+    } }), 201);
+    assert.equal(await prisma.assignedRoutine.count({ where: { programAssignmentId: String(targetAssignment.id) } }), 0);
+    // Saving a different value later must not silently change the already assigned target.
+    await editor.getByLabel("Protein (g)", { exact: true }).fill("200");
+    const updateTarget = editor.waitForResponse((r: BrowserResponse) =>
+      r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+    await editor.getByRole("button", { name: "Save template targets" }).click();
+    await checked(await updateTarget, 200);
+
+    const targetContext = await browser.newContext(phone);
+    try {
+      await login(targetContext, targetUser.email, "client");
+      const targetView = await targetContext.newPage();
+      await targetView.goto(origin + "/coaching?section=nutrition");
+      const today = targetView.locator("section").filter({
+        has: targetView.getByRole("heading", { name: "Today’s nutrition", exact: true }),
+      });
+      const weeklyTargets = targetView.getByRole("region", { name: "Daily nutrition targets", exact: true });
+      for (const [, , target] of dailyNutritionValues) {
+        await today.getByText("Target: " + target, { exact: true }).waitFor();
+        await weeklyTargets.getByText(target, { exact: true }).waitFor();
+        assert.equal(await weeklyTargets.getByText(target, { exact: true }).count(), 1);
+      }
+      assert.equal(await today.getByText("Target: 140 g", { exact: true }).count(), 0);
+      await targetView.getByText("No extra items scheduled this week.", { exact: true }).waitFor();
+    } finally {
+      await targetContext.close();
+    }
+    pass("saved template-only daily macros render once in the weekly summary and on Today, without extra routines or a coach-only sign-in");
   } finally {
     await editor.close();
     await recurringContext.close();
@@ -481,6 +558,29 @@ try {
   const { id: assignmentId } = await checked(await post("/api/workouts/assign", { clientId: lead.id, workoutProgramId: program.id, startsOn: monday.toISOString().slice(0, 10) }), 201);
   const template = await prisma.assignedWorkoutTemplate.findFirstOrThrow({ where: { programAssignmentId: String(assignmentId) }, include: { exercises: true } });
   assert.equal(template.exercises[0].movement, "QA movement");
+
+  // The coach's assigned-program editor starts compact and keeps a session open through Save.
+  await coach.goto(origin + "/clients/" + lead.id + "/programs/" + assignmentId);
+  const workoutSummary = coach.locator("details > summary").filter({ hasText: "QA workout" });
+  await workoutSummary.waitFor();
+  const workoutCard = workoutSummary.locator("..");
+  const workoutSave = workoutCard.getByRole("button", { name: "Save", exact: true }).first();
+  const exerciseForm = workoutCard.getByRole("button", { name: "Add exercise", exact: true });
+  assert.match(await workoutSummary.innerText(), /Monday · weeks 1–4/);
+  assert.match(await workoutSummary.innerText(), /1 exercise/);
+  assert.equal(await workoutCard.getAttribute("open"), null);
+  assert.equal(await exerciseForm.isVisible(), false);
+  await workoutSummary.click();
+  await exerciseForm.waitFor();
+  await workoutCard.getByLabel("Session name", { exact: true }).fill("QA workout revised");
+  await workoutSave.click();
+  await workoutSummary.getByText("QA workout revised", { exact: true }).waitFor();
+  assert.notEqual(await workoutCard.getAttribute("open"), null);
+  await workoutSummary.click();
+  assert.equal(await workoutCard.getAttribute("open"), null);
+  assert.equal(await exerciseForm.isVisible(), false);
+  pass("coach assigned workout collapses, keeps editing controls inside, and stays open after saving");
+
 
   let startAt = new Date(Math.floor(now.getTime() / 60000) * 60000 + 3600000);
   if (wall(startAt).slice(0, 10) !== wall(new Date(startAt.getTime() + 75 * 60000)).slice(0, 10)) {
