@@ -338,7 +338,8 @@ try {
       const created = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/programs" && r.request().method() === "POST");
       await editor.getByRole("button", { name: "Create template" }).click();
       const result = await checked(await created, 201);
-      await editor.getByLabel("Template", { exact: true }).selectOption(String(result.id));
+      await editor.reload();
+      await editor.getByRole("combobox", { name: "Template", exact: true }).selectOption(String(result.id));
       return String(result.id);
     };
     const addRule = async (kind: "Habit" | "Nutrition", name: string, start: number, weekRepeat: boolean, day: string, title: string, target: string) => {
