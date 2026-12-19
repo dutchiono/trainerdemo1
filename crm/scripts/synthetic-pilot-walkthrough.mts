@@ -556,6 +556,29 @@ try {
   const template = await prisma.assignedWorkoutTemplate.findFirstOrThrow({ where: { programAssignmentId: String(assignmentId) }, include: { exercises: true } });
   assert.equal(template.exercises[0].movement, "QA movement");
 
+  // The coach's assigned-program editor starts compact and keeps a session open through Save.
+  await coach.goto(origin + "/clients/" + lead.id + "/programs/" + assignmentId);
+  const workoutSummary = coach.locator("details > summary").filter({ hasText: "QA workout" });
+  await workoutSummary.waitFor();
+  const workoutCard = workoutSummary.locator("..");
+  const workoutSave = workoutCard.getByRole("button", { name: "Save", exact: true }).first();
+  const exerciseForm = workoutCard.getByRole("button", { name: "Add exercise", exact: true });
+  assert.match(await workoutSummary.innerText(), /Monday · weeks 1–4/);
+  assert.match(await workoutSummary.innerText(), /1 exercise/);
+  assert.equal(await workoutCard.getAttribute("open"), null);
+  assert.equal(await exerciseForm.isVisible(), false);
+  await workoutSummary.click();
+  await exerciseForm.waitFor();
+  await workoutCard.getByLabel("Session name", { exact: true }).fill("QA workout revised");
+  await workoutSave.click();
+  await workoutSummary.getByText("QA workout revised", { exact: true }).waitFor();
+  assert.notEqual(await workoutCard.getAttribute("open"), null);
+  await workoutSummary.click();
+  assert.equal(await workoutCard.getAttribute("open"), null);
+  assert.equal(await exerciseForm.isVisible(), false);
+  pass("coach assigned workout collapses, keeps editing controls inside, and stays open after saving");
+
+
   let startAt = new Date(Math.floor(now.getTime() / 60000) * 60000 + 3600000);
   if (wall(startAt).slice(0, 10) !== wall(new Date(startAt.getTime() + 75 * 60000)).slice(0, 10)) {
     startAt = new Date(startAt.getTime() + 3 * 3600000);

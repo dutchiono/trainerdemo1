@@ -73,10 +73,14 @@ export function ClientProgramStructureEditor({
         </form>
         <div className="divide-y divide-[#D9D5CC]">
           {sessions.map((session) => (
-            <details key={session.id} className="group py-4" open>
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-between gap-4">
-                <span><strong>{session.name}</strong><span className="ml-2 text-sm text-[#6B665E]">{session.dayLabel} · weeks {session.startWeek}–{session.endWeek}</span></span>
-                <span className="text-xs font-bold group-open:hidden">Edit</span>
+            <details key={session.id} className="group py-1">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                <span aria-hidden="true" className="shrink-0 text-xs text-[#6B665E] transition-transform group-open:rotate-90">▸</span>
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <strong className="break-words">{session.name}</strong>
+                  <span className="text-sm text-[#6B665E]">{session.dayLabel} · weeks {session.startWeek}–{session.endWeek}</span>
+                </span>
+                <span className="shrink-0 text-xs text-[#6B665E]">{session.exercises.length} {session.exercises.length === 1 ? "exercise" : "exercises"}</span>
               </summary>
               <form onSubmit={(event) => submit(event, { category: "WORKOUT", entity: "SESSION", action: "UPDATE", targetId: session.id })} className="grid gap-2 md:grid-cols-[2fr_1.2fr_80px_80px_80px_auto_auto]">
                 <input name="name" defaultValue={session.name} aria-label="Session name" className={field} />
