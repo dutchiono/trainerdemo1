@@ -26,6 +26,7 @@ export default async function HabitsPage() {
           programId: true,
           name: true,
           dayOffset: true,
+          notes: true,
           items: {
             where: { type: "HABIT" },
             select: { id: true, title: true, target: true, instructions: true },

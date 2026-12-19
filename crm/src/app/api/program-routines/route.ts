@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { routineScheduleNotes } from "@/lib/routine-schedule";
 
 const typeSchema = z.enum(["NUTRITION", "HABIT"]);
 
@@ -13,6 +14,8 @@ const createRoutineSchema = z.object({
   name: z.string().trim().min(1).max(120),
   week: z.number().int().min(1).max(260),
   day: z.number().int().min(1).max(7),
+  daily: z.boolean().default(false),
+  everyWeek: z.boolean().default(false),
 });
 
 const addItemSchema = z.object({
@@ -61,7 +64,7 @@ export async function POST(request: Request) {
     const program = await prisma.program.findFirst({ where: { id: parsed.data.programId, organizationId, kind: parsed.data.type }, select: { id: true, durationWeeks: true } });
     if (!program) return NextResponse.json({ error: "Program not found" }, { status: 404 });
     if (parsed.data.week > (program.durationWeeks || 1)) return NextResponse.json({ error: "Week is outside this program" }, { status: 400 });
-    const routine = await prisma.routine.create({ data: { organizationId, programId: program.id, name: parsed.data.name, dayOffset: (parsed.data.week - 1) * 7 + parsed.data.day - 1 } });
+    const routine = await prisma.routine.create({ data: { organizationId, programId: program.id, name: parsed.data.name, dayOffset: (parsed.data.week - 1) * 7 + (parsed.data.daily ? 0 : parsed.data.day - 1), notes: routineScheduleNotes(parsed.data.everyWeek, parsed.data.daily) } });
     return NextResponse.json({ id: routine.id });
   }
 

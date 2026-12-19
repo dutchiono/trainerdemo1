@@ -1,4 +1,5 @@
 import "server-only";
+import { routineRepeat } from "@/lib/routine-schedule";
 import { prisma } from "@/lib/prisma";
 import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
@@ -441,7 +442,7 @@ export async function getClientWorkspaceData(args: {
     const sourceRoutines = materializedRoutines.length ? materializedRoutines : [
       ...(nutritionSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "NUTRITION") })),
       ...(habitSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "HABIT") })),
-    ].filter((routine) => routine.items.length > 0);
+    ].filter((routine) => !routineRepeat(routine.notes) && routine.items.length > 0);
     const sourceNames = [assignment.workoutEnabled ? workoutSource?.name : null, nutritionSource?.name, habitSource?.name].filter((item): item is string => Boolean(item));
     programData = {
       assignmentId: assignment.id,

@@ -2,9 +2,10 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { routineRepeat } from "@/lib/routine-schedule";
 
 type Item = { id: string; title: string; target: string | null; instructions: string | null };
-type Routine = { id: string; programId: string | null; name: string; dayOffset: number; items: Item[] };
+type Routine = { id: string; programId: string | null; name: string; dayOffset: number; notes: string | null; items: Item[] };
 type NutritionDefaults = { caloriesTarget?: number | null; proteinGrams?: number | null; carbsGrams?: number | null; fatGrams?: number | null; waterOunces?: number | null };
 type Program = { id: string; name: string; durationWeeks: number; nutritionDefaults?: NutritionDefaults | null; routines: Routine[] };
 
@@ -14,6 +15,7 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
   const router = useRouter();
   const [programId, setProgramId] = useState(programs[0]?.id || "");
   const [addingDay, setAddingDay] = useState(false);
+  const [everyWeek, setEveryWeek] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const active = useMemo(() => programs.find((program) => program.id === programId) || programs[0], [programId, programs]);
@@ -24,14 +26,16 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     const result = await response.json() as { error?: string };
     setBusy(false); setMessage(response.ok ? "Saved." : result.error || "Could not save");
     if (response.ok) router.refresh();
+    return response.ok;
   }
 
-  function createDay(event: FormEvent<HTMLFormElement>) {
+  async function createDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void send({ action: "createRoutine", programId: active?.id, type, name: data.get("name"), week: Number(data.get("week")), day: Number(data.get("day")) });
-    event.currentTarget.reset();
-    setAddingDay(false);
+    const daily = data.get("day") === "daily";
+    if (await send({ action: "createRoutine", programId: active?.id, type, name: data.get("name"), week: Number(data.get("week")), day: daily ? 1 : Number(data.get("day")), everyWeek, daily })) {
+      setAddingDay(false);
+    }
   }
 
   function addItem(event: FormEvent<HTMLFormElement>, routineId: string) {
@@ -52,18 +56,20 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
 
   return <div className="space-y-5">
     <div className="border-y border-[#D9D5CC] py-4">
-      <label className="grid max-w-xl gap-1 text-xs font-black uppercase tracking-wide text-[#6B665E]">Template<select value={active?.id} onChange={(event) => setProgramId(event.target.value)} className={field}>{programs.map((program) => <option key={program.id} value={program.id}>{program.name} · {program.durationWeeks} weeks</option>)}</select></label>
+      <label className="grid max-w-xl gap-1 text-xs font-black uppercase tracking-wide text-[#6B665E]">Template<select aria-label="Template" value={active?.id} onChange={(event) => { setProgramId(event.target.value); setAddingDay(false); }} className={field}>{programs.map((program) => <option key={program.id} value={program.id}>{program.name} · {program.durationWeeks} weeks</option>)}</select></label>
     </div>
 
     {type === "NUTRITION" && <form key={active?.id} onSubmit={saveNutritionDefaults} className="grid gap-3 border-b border-[#D9D5CC] pb-5 sm:grid-cols-5"><p className="text-sm font-black sm:col-span-5">Program nutrition template</p>{([['caloriesTarget','Calories'],['proteinGrams','Protein (g)'],['carbsGrams','Carbs (g)'],['fatGrams','Fat (g)'],['waterOunces','Water (oz)']] as const).map(([key,label]) => <label key={key} className="grid gap-1 text-xs font-bold">{label}<input name={key} type="number" min="0" defaultValue={active?.nutritionDefaults?.[key] ?? ""} className={field} /></label>)}<div className="sm:col-span-5 flex justify-end"><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Save template targets</button></div></form>}
 
     <section>
-      <div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-black">Program days</h2><p className="text-sm text-[#6B665E]">Build the schedule in week and day order.</p></div>{!addingDay && <button type="button" onClick={() => setAddingDay(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">New program day</button>}</div>
-      {addingDay && <form onSubmit={createDay} className="mt-3 grid items-end gap-2 border-y border-[#D9D5CC] py-4 md:grid-cols-[1fr_100px_100px_auto]">
+      <div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-black">Program days</h2><p className="text-sm text-[#6B665E]">Set one day or repeat it across the program.</p></div>{!addingDay && <button type="button" onClick={() => { setEveryWeek(false); setAddingDay(true); }} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">New program day</button>}</div>
+      {addingDay && <form onSubmit={createDay} className="mt-3 grid items-end gap-2 border-y border-[#D9D5CC] py-4 md:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_6rem_7rem_auto]">
         <label className="grid gap-1 text-xs font-bold">Day name<input name="name" required placeholder={type === "NUTRITION" ? "Training-day nutrition" : "Daily fundamentals"} className={field} /></label>
-        <label className="grid gap-1 text-xs font-bold">Week<input name="week" type="number" min="1" max={active?.durationWeeks || 1} defaultValue="1" required className={field} /></label>
-        <label className="grid gap-1 text-xs font-bold">Day<select name="day" className={field}>{[1,2,3,4,5,6,7].map((day) => <option key={day}>{day}</option>)}</select></label>
+        <label className="grid gap-1 text-xs font-bold">Repeat<select aria-label="Repeat" value={everyWeek ? "every" : "one"} onChange={(event) => setEveryWeek(event.target.value === "every")} className={field}><option value="one">One week</option><option value="every">Every week</option></select></label>
+        <label className="grid gap-1 text-xs font-bold">{everyWeek ? "From week" : "Week"}<input name="week" type="number" min="1" max={active?.durationWeeks || 1} defaultValue="1" required className={field} /></label>
+        <label className="grid gap-1 text-xs font-bold">Day<select name="day" aria-label="Day" className={field}>{[1,2,3,4,5,6,7].map((day) => <option key={day}>{day}</option>)}<option value="daily">Daily</option></select></label>
         <div className="flex justify-end gap-2"><button type="button" onClick={() => setAddingDay(false)} className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">Cancel</button><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add day</button></div>
+        <p className="text-xs text-[#6B665E] md:col-span-5">To change a recurring target mid-program, add another entry with the same item name and a later start week. Changes apply to new assignments.</p>
       </form>}
     </section>
 
@@ -71,13 +77,16 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
       {active?.routines.map((routine) => {
         const week = Math.floor(routine.dayOffset / 7) + 1;
         const day = routine.dayOffset % 7 + 1;
-        return <section key={routine.id} className="py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-[#6B665E]">Week {week} · Day {day}</p><h2 className="mt-1 text-xl font-black">{routine.name}</h2></div><button type="button" onClick={() => void send({ action: "deleteRoutine", id: routine.id })} className="text-sm font-bold text-red-700">Delete day</button></div>
+        const repeat = routineRepeat(routine.notes);
+        const weekLabel = repeat?.startsWith("weekly") ? `Every week from week ${week}` : `Week ${week}`;
+        const dayLabel = repeat?.endsWith("daily") ? "Daily" : `Day ${day}`;
+        return <section key={routine.id} aria-label={routine.name} className="py-5">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-[#6B665E]">{weekLabel} · {dayLabel}</p><h2 className="mt-1 text-xl font-black">{routine.name}</h2></div><button type="button" onClick={() => void send({ action: "deleteRoutine", id: routine.id })} className="text-sm font-bold text-red-700">Delete day</button></div>
           {routine.items.length ? <div className="mt-3 divide-y divide-[#E7E4DC]">{routine.items.map((item) => <article key={item.id} className="grid gap-1 py-3 md:grid-cols-[1fr_1fr_2fr_auto]"><strong>{item.title}</strong><span className="text-sm text-[#6B665E]">{item.target || "—"}</span><span className="text-sm text-[#6B665E]">{item.instructions || "—"}</span><button type="button" onClick={() => void send({ action: "deleteItem", id: item.id })} className="text-sm font-bold text-red-700">Remove</button></article>)}</div> : <p className="mt-3 text-sm text-[#6B665E]">No {type === "NUTRITION" ? "nutrition items" : "habits"} yet.</p>}
           <form onSubmit={(event) => addItem(event, routine.id)} className="mt-3 grid gap-2 rounded-xl bg-[#F1EEE7] p-3 md:grid-cols-[1fr_1fr_2fr_auto]">
-            <input name="title" required placeholder={type === "NUTRITION" ? "Meal, macro, or hydration target" : "Habit"} className={field} />
-            <input name="target" placeholder="Target" className={field} />
-            <input name="instructions" placeholder="Instructions" className={field} />
+            <input name="title" required aria-label={type === "NUTRITION" ? "Nutrition item" : "Habit"} placeholder={type === "NUTRITION" ? "Meal, macro, or hydration target" : "Habit"} className={field} />
+            <input name="target" aria-label="Target" placeholder="Target" className={field} />
+            <input name="instructions" aria-label="Instructions" placeholder="Instructions" className={field} />
             <button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 font-black text-white">Add</button>
           </form>
         </section>;

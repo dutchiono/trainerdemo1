@@ -35,6 +35,7 @@ export default async function NutritionPage() {
             programId: true,
             name: true,
             dayOffset: true,
+            notes: true,
             items: {
               where: { type: "NUTRITION" },
               select: {
