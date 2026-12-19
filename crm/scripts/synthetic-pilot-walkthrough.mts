@@ -401,9 +401,6 @@ try {
     });
     assert.deepEqual(indexed("HABIT"), Array.from({ length: 84 }, (_, day) => [day, day === 42 ? "9000 steps" : day >= 42 ? "8000 steps" : "6000 steps"]));
     assert.deepEqual(indexed("NUTRITION"), Array.from({ length: 63 }, (_, day) => [day, day >= 42 && day % 7 === 2 ? "80 oz" : "64 oz"]));
-    const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
-    await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
-    pass("coach assigned habits collapse by name and preserve independent day edits");
     // Removing a source entry after assignment must not remove the athlete's snapshot.
     await checked(await cp.request.post(origin + "/api/program-routines", { data: { action: "deleteRoutine", id: raised } }), 200);
     await login(recurringContext, recurrenceUser.email, "client");
@@ -493,6 +490,10 @@ try {
       await targetContext.close();
     }
     pass("saved template-only daily macros render once in the weekly summary and on Today, without extra routines or a coach-only sign-in");
+    // Run assignment edits only after the athlete verifies the pre-edit schedule.
+    const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
+    await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
+    pass("coach assigned habits collapse by name and preserve independent day edits");
   } finally {
     await editor.close();
     await recurringContext.close();
