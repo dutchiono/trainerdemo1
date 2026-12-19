@@ -327,6 +327,7 @@ try {
     firstName: "Recurring", lastName: "Fixture",
   } });
   const editor = await cp.newPage();
+  if (isWebKit) await editor.setViewportSize({ width: 1024, height: 768 });
   const recurringContext = await browser.newContext(phone);
   try {
     const createTemplate = async (kind: "Habit" | "Nutrition") => {
@@ -334,7 +335,7 @@ try {
       await editor.getByRole("button", { name: `New ${kind.toLowerCase()} template` }).click();
       const name = "QA recurring " + kind;
       await editor.getByPlaceholder(`${kind} template name`).fill(name);
-      await editor.getByLabel("Duration in weeks").fill(kind === "Habit" ? "4" : "3");
+      await editor.getByLabel("Duration in weeks").fill(kind === "Habit" ? "12" : "9");
       const created = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/programs" && r.request().method() === "POST");
       await editor.getByRole("button", { name: "Create template" }).click();
       const result = await checked(await created, 201);
@@ -345,8 +346,19 @@ try {
     const addRule = async (kind: "Habit" | "Nutrition", name: string, start: number, weekRepeat: boolean, day: string, title: string, target: string) => {
       await editor.getByRole("button", { name: "New program day" }).click();
       await editor.getByLabel("Day name").fill(name);
-      await editor.getByLabel("Repeat", { exact: true }).selectOption(weekRepeat ? "every" : "one");
-      await editor.getByLabel(weekRepeat ? "From week" : "Week", { exact: true }).fill(String(start));
+      const length = kind === "Habit" ? 12 : 9;
+      const availableWeeks = Array.from({ length }, (_, i) => String(i + 1));
+      const week = editor.getByRole("combobox", { name: "Week", exact: true });
+      const fromWeek = editor.getByRole("combobox", { name: "From week", exact: true });
+      assert.deepEqual(await week.locator("option").allTextContents(), [...availableWeeks, "Every week"]);
+      assert.equal(await fromWeek.count(), 0);
+      await editor.getByText(`This template has ${length} weeks.`, { exact: true }).waitFor();
+      await week.selectOption(weekRepeat ? "every" : String(start));
+      if (weekRepeat) {
+        assert.deepEqual(await fromWeek.locator("option").allTextContents(), availableWeeks);
+        assert.equal(await fromWeek.inputValue(), "1");
+        if (start > 1) await fromWeek.selectOption(String(start));
+      }
       await editor.getByLabel("Day", { exact: true }).selectOption(day);
       const saved = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
       await editor.getByRole("button", { name: "Add day", exact: true }).click();
@@ -364,19 +376,19 @@ try {
     };
     const habitProgramId = await createTemplate("Habit");
     await addRule("Habit", "Baseline steps", 1, true, "daily", "Steps", "6000 steps");
-    const raised = await addRule("Habit", "Raise steps", 2, true, "daily", "Steps", "8000 steps");
-    await addRule("Habit", "Single-day exception", 2, false, "1", "Steps", "9000 steps");
+    const raised = await addRule("Habit", "Raise steps", 7, true, "daily", "Steps", "8000 steps");
+    await addRule("Habit", "Single-day exception", 7, false, "1", "Steps", "9000 steps");
     const nutritionProgramId = await createTemplate("Nutrition");
     await addRule("Nutrition", "Daily hydration", 1, true, "daily", "Hydration", "64 oz");
-    await addRule("Nutrition", "Weekly hydration override", 2, true, "3", "Hydration", "80 oz");
+    await addRule("Nutrition", "Weekly hydration override", 7, true, "3", "Hydration", "80 oz");
     const forbiddenRule = { action: "createRoutine", programId: habitProgramId,
       type: "HABIT", name: "Not allowed", week: 1, day: 1, everyWeek: true, daily: true };
     assert.equal((await ac.request.post(origin + "/api/program-routines", { data: forbiddenRule })).status(), 403);
     assert.equal((await oc.request.post(origin + "/api/program-routines", { data: forbiddenRule })).status(), 404);
-    assert.equal((await cp.request.post(origin + "/api/program-routines", { data: { ...forbiddenRule, week: 5 } })).status(), 400);
+    assert.equal((await cp.request.post(origin + "/api/program-routines", { data: { ...forbiddenRule, week: 13 } })).status(), 400);
 
     const starts = new Date(wall(new Date()).slice(0, 10) + "T12:00:00Z");
-    starts.setUTCDate(starts.getUTCDate() - ((starts.getUTCDay() + 6) % 7) - 7);
+    starts.setUTCDate(starts.getUTCDate() - ((starts.getUTCDay() + 6) % 7) - 6 * 7);
     const { id } = await checked(await cp.request.post(origin + "/api/workouts/assign", { data: {
       clientId: recurrenceClient.id, habitProgramId, nutritionProgramId, startsOn: starts.toISOString().slice(0, 10),
     } }), 201);
@@ -387,8 +399,8 @@ try {
       assert.equal(entry.items.length, 1);
       return [entry.dayOffset, entry.items[0].target];
     });
-    assert.deepEqual(indexed("HABIT"), Array.from({ length: 28 }, (_, day) => [day, day === 7 ? "9000 steps" : day >= 7 ? "8000 steps" : "6000 steps"]));
-    assert.deepEqual(indexed("NUTRITION"), Array.from({ length: 21 }, (_, day) => [day, day >= 7 && day % 7 === 2 ? "80 oz" : "64 oz"]));
+    assert.deepEqual(indexed("HABIT"), Array.from({ length: 84 }, (_, day) => [day, day === 42 ? "9000 steps" : day >= 42 ? "8000 steps" : "6000 steps"]));
+    assert.deepEqual(indexed("NUTRITION"), Array.from({ length: 63 }, (_, day) => [day, day >= 42 && day % 7 === 2 ? "80 oz" : "64 oz"]));
     // Removing a source entry after assignment must not remove the athlete's snapshot.
     await checked(await cp.request.post(origin + "/api/program-routines", { data: { action: "deleteRoutine", id: raised } }), 200);
     await login(recurringContext, recurrenceUser.email, "client");
