@@ -185,9 +185,10 @@ export function ClientProgramStructureEditor({
                   <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold">Manage habit days</summary>
                   <p className="pb-2 text-sm text-[#6B665E]">Add a habit to a day, or change the whole day. To edit an individual target, open its habit above.</p>
                   <div className="divide-y divide-[#D9D5CC]">
-                    {[...list].sort((a, b) => a.dayOffset - b.dayOffset).map((routine) => (
+                    {list.map((routine) => (
                       <details key={routine.id} className="py-1">
                         <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold">{habitDayLabel(routine.dayOffset)} · {routine.name}</summary>
+                        {routine.items.length > 0 && <p className="mb-2 text-xs text-[#6B665E]">Habit order: {routine.items.map((item) => item.title).join(" · ")}</p>}
                         <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "UPDATE", targetId: routine.id })} className="grid gap-2 md:grid-cols-[2fr_100px_auto_auto]">
                           <input name="name" defaultValue={routine.name} aria-label="Habit day name" className={field} />
                           <input name="dayOffset" type="number" min="0" defaultValue={routine.dayOffset} aria-label="Day offset" className={field} />
