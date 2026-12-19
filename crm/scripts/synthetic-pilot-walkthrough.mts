@@ -376,6 +376,7 @@ try {
     };
     const habitProgramId = await createTemplate("Habit");
     await addRule("Habit", "Baseline steps", 1, true, "daily", "Steps", "6000 steps");
+    await addRule("Habit", "Morning sunlight", 1, true, "daily", "Sunlight", "10 minutes");
     const raised = await addRule("Habit", "Raise steps", 7, true, "daily", "Steps", "8000 steps");
     await addRule("Habit", "Single-day exception", 7, false, "1", "Steps", "9000 steps");
     const nutritionProgramId = await createTemplate("Nutrition");
@@ -395,7 +396,7 @@ try {
     const assigned = await prisma.assignedRoutine.findMany({
       where: { programAssignmentId: String(id) }, include: { items: true }, orderBy: [{ type: "asc" }, { dayOffset: "asc" }],
     });
-    const indexed = (type: "HABIT" | "NUTRITION") => assigned.filter((entry) => entry.type === type).map((entry) => {
+    const indexed = (type: "HABIT" | "NUTRITION") => assigned.filter((entry) => entry.type === type && (type !== "HABIT" || entry.items[0]?.title === "Steps")).map((entry) => {
       assert.equal(entry.items.length, 1);
       return [entry.dayOffset, entry.items[0].target];
     });
@@ -418,6 +419,13 @@ try {
     await stepRow.getByText("Mon · 9000 steps", { exact: true }).waitFor();
     await stepRow.getByText("Tue, Wed, Thu, Fri, Sat, Sun · 8000 steps", { exact: true }).waitFor();
     await stepRow.getByText("Daily · 8000 steps", { exact: true }).waitFor();
+    const sunlightRow = habitSchedule.locator("details").filter({ has: view.locator("summary").filter({ hasText: "Sunlight" }) });
+    await sunlightRow.locator("summary").waitFor();
+    assert.equal(await sunlightRow.getAttribute("open"), null);
+    assert.equal(await habitSchedule.locator("details").count(), 2);
+    await sunlightRow.locator("summary").click();
+    await sunlightRow.getByText("Weeks 1–12", { exact: true }).waitFor();
+    await sunlightRow.getByText("Daily · 10 minutes", { exact: true }).waitFor();
     await view.goto(origin + "/coaching?section=nutrition");
     const weekNutrition = view.locator("section").filter({ has: view.getByRole("heading", { name: "This week", exact: true }) });
     await weekNutrition.getByText("80 oz", { exact: true }).waitFor();
