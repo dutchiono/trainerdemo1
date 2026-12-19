@@ -490,6 +490,10 @@ try {
       await targetContext.close();
     }
     pass("saved template-only daily macros render once in the weekly summary and on Today, without extra routines or a coach-only sign-in");
+    // Run assignment edits only after the athlete verifies the pre-edit schedule.
+    const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
+    await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
+    pass("coach assigned habits collapse by name and preserve independent day edits");
   } finally {
     await editor.close();
     await recurringContext.close();
