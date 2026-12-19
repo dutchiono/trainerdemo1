@@ -1,4 +1,5 @@
 import "server-only";
+import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { routineRepeat } from "@/lib/routine-schedule";
 import { prisma } from "@/lib/prisma";
 import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
@@ -224,6 +225,7 @@ export async function getClientWorkspaceData(args: {
   previewClientId: string | null;
   weekNumber?: number;
   includeWorkoutHistory?: boolean;
+  includeHabitSchedule?: boolean;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
@@ -348,6 +350,7 @@ export async function getClientWorkspaceData(args: {
     currentWeekSlots: WeekDaySlot[];
     routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
     nutritionTargets: Record<string, number | null>;
+    habitSchedule?: HabitScheduleGroup[];
   } | null = null;
 
   if (assignment) {
@@ -443,6 +446,28 @@ export async function getClientWorkspaceData(args: {
       ...(nutritionSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "NUTRITION") })),
       ...(habitSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "HABIT") })),
     ].filter((routine) => !routineRepeat(routine.notes) && routine.items.length > 0);
+    const habitSchedule = args.includeHabitSchedule ? (() => {
+      const overridesByWeek = new Map<number, ReturnType<typeof resolvedOverrides>>();
+      return groupHabitSchedule(sourceRoutines.flatMap((routine) => {
+        const week = Math.floor(routine.dayOffset / 7) + 1;
+        const sourceDay = routine.dayOffset % 7 + 1;
+        if (week < 1) return [];
+        const currentSlot = week === currentWeek ? currentWeekSlots.find((slot) =>
+          slot.sourceDayNumber === sourceDay && slot.moveMode === "WHOLE_DAY") : null;
+        const otherMove = week !== currentWeek && assignment.workoutEnabled ? assignment.coachingDayMoves.find((move) =>
+          move.weekNumber === week && move.sourceDayNumber === sourceDay && move.mode === "WHOLE_DAY") : null;
+        const day = currentSlot?.dayNumber ?? (otherMove ? isoDayOfWeek(otherMove.scheduledFor.toISOString().slice(0, 10)) : sourceDay);
+        const today = week === currentWeek && Boolean(currentWeekSlots.find((slot) => slot.dayNumber === day)?.isToday);
+        const overrides = overridesByWeek.get(week) ?? resolvedOverrides(assignment.overrides, "HABIT", week);
+        overridesByWeek.set(week, overrides);
+        return routine.items.filter((item) => item.type === "HABIT").map((item) => ({
+          week, day, today,
+          title: String(overrides.get(`${item.id}:title`) ?? item.title),
+          target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null,
+          instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null,
+        }));
+      }), currentWeek);
+    })() : undefined;
     const sourceNames = [assignment.workoutEnabled ? workoutSource?.name : null, nutritionSource?.name, habitSource?.name].filter((item): item is string => Boolean(item));
     programData = {
       assignmentId: assignment.id,
@@ -461,6 +486,7 @@ export async function getClientWorkspaceData(args: {
       templates,
       sessions,
       currentWeekSlots,
+      habitSchedule,
       routines: sourceRoutines.map((routine) => {
         const overrides = routine.items[0]?.type === "NUTRITION" ? nutritionOverrides : habitOverrides;
         return { ...routine, items: routine.items.map((item) => ({ ...item, title: String(overrides.get(`${item.id}:title`) ?? item.title), target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) };
