@@ -64,6 +64,12 @@ const goalSuggestions: Record<Horizon, string[]> = {
   FIRST_28_DAYS: ["Complete 4 pain-free workouts", "Practice one new movement", "Record 21 days of supportive habits", "Lose about 8 lb"],
 };
 
+function agreementComplete(agreement: AgreementState) {
+  return agreement.communicationAcknowledged && agreement.checkInScheduleAcknowledged &&
+    agreement.photoConsistencyAcknowledged && agreement.officeHoursAcknowledged &&
+    agreement.replyStructureAcknowledged && agreement.acknowledgedName.trim().length >= 2;
+}
+
 function blankWeekly(today: string): WeeklyState {
   return { weekOf: today, averageWeight: "", weekReflection: "", trainingWins: "", lifeWins: "", habitsSupported: "", habitsSuppressed: "", painLevel: 1, painReflection: "", hungerLevel: 3, waterOunces: "", totalSleepHours: "", selfImage: "", internalDialogue: "", directionReflection: "" };
 }
@@ -111,7 +117,8 @@ export function OnboardingFlow({
   const confirmation = useRef<HTMLHeadingElement>(null);
   const [loadedClientId, setLoadedClientId] = useState("");
   const [completedClientId, setCompletedClientId] = useState("");
-  const isComplete = Boolean(clientId && completedClientId === clientId);
+  const [editingClientId, setEditingClientId] = useState(initialStep === 2 ? clients[0]?.id : "");
+  const isComplete = Boolean(!checkInOnly && clientId && completedClientId === clientId && editingClientId !== clientId && step !== 4);
   useEffect(() => {
     if (isComplete) confirmation.current?.focus();
   }, [isComplete]);
@@ -122,8 +129,7 @@ export function OnboardingFlow({
 
   const selectedClient = clients.find((client) => client.id === clientId);
   const optionalEnabled = selectedClient?.optionalDataEnabled === true;
-  const allAgreementChecks = agreement.communicationAcknowledged && agreement.checkInScheduleAcknowledged && agreement.photoConsistencyAcknowledged && agreement.officeHoursAcknowledged && agreement.replyStructureAcknowledged;
-  const canSubmit = allAgreementChecks && agreement.acknowledgedName.trim().length >= 2;
+  const canSubmit = agreementComplete(agreement);
   const prompt = (key: string, fallback: string) => template.checkInPrompts.find((item) => item.key === key) || { title: fallback, hint: "" };
 
   useEffect(() => {
@@ -151,7 +157,7 @@ export function OnboardingFlow({
         if (!response.ok) throw new Error("Could not load onboarding");
         const data = await response.json();
         if (!active) return;
-        setAgreement(data.agreement ? {
+        const savedAgreement: AgreementState = data.agreement ? {
           communicationAcknowledged: data.agreement.communicationAcknowledged,
           checkInScheduleAcknowledged: data.agreement.checkInScheduleAcknowledged,
           photoConsistencyAcknowledged: data.agreement.photoConsistencyAcknowledged,
@@ -159,7 +165,11 @@ export function OnboardingFlow({
           replyStructureAcknowledged: data.agreement.replyStructureAcknowledged,
           acknowledgedName: data.agreement.acknowledgedName,
           questions: data.agreement.questions || "",
-        } : initialAgreement);
+        } : initialAgreement;
+        setAgreement(savedAgreement);
+        if (!checkInOnly && data.agreement?.acknowledgedAt && agreementComplete(savedAgreement)) {
+          setCompletedClientId(clientId);
+        }
         const latestWeek = data.weekly?.weekOf?.slice(0, 10);
         setWeekly(latestWeek === today ? {
           weekOf: today, averageWeight: String(data.weekly.averageWeight ?? ""), weekReflection: data.weekly.weekReflection || "", trainingWins: data.weekly.trainingWins || "", lifeWins: data.weekly.lifeWins || "", habitsSupported: data.weekly.habitsSupported || "", habitsSuppressed: data.weekly.habitsSuppressed || "", painLevel: data.weekly.painLevel || 1, painReflection: data.weekly.painReflection || "", hungerLevel: data.weekly.hungerLevel || 3, waterOunces: String(data.weekly.waterOunces ?? ""), totalSleepHours: String(data.weekly.sleepHours ?? ""), selfImage: data.weekly.selfImage || "", internalDialogue: data.weekly.internalDialogue || "", directionReflection: data.weekly.directionReflection || "",
@@ -174,7 +184,7 @@ export function OnboardingFlow({
     }
     void loadOnboarding();
     return () => { active = false; };
-  }, [clientId, today]);
+  }, [checkInOnly, clientId, today]);
 
   const showBillingStep = useMemo(() => {
     if (checkInOnly || !template.billing?.enabled) return false;
@@ -245,12 +255,12 @@ export function OnboardingFlow({
         setError(data.error || "Could not save onboarding. Your changes are still here; please try again.");
         return;
       }
+      setCompletedClientId(clientId);
+      setEditingClientId("");
       if (showBillingStep) {
         setSuccess("Onboarding saved. Continue with plan setup below.");
         setStep(4);
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        setCompletedClientId(clientId);
       }
     } catch {
       setError("Could not confirm the save. Your changes are still here; please try again.");
@@ -271,10 +281,11 @@ export function OnboardingFlow({
           {lockedClient ? "Your onboarding agreement is saved." : `The onboarding agreement for ${selectedClient?.name} is saved.`}
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link href={nextHref} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">
+          {showBillingStep && <button type="button" onClick={() => { setSuccess(""); setStep(4); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue to plan</button>}
+          <Link href={nextHref} className={showBillingStep ? "rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest" : "rounded-lg bg-field-forest px-5 py-2.5 font-black text-white"}>
             {lockedClient ? "Go to dashboard" : "View client"}
           </Link>
-          <button type="button" onClick={() => { setCompletedClientId(""); setStep(0); }} className="rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest">
+          <button type="button" onClick={() => { setSuccess(""); setEditingClientId(clientId); setStep(0); }} className="rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest">
             Edit onboarding
           </button>
           {!lockedClient && <Link href="/clients" className="px-3 py-2.5 font-bold underline">All clients</Link>}
@@ -286,7 +297,7 @@ export function OnboardingFlow({
   return <form onSubmit={submit} aria-busy={saving || undefined} className="mx-auto max-w-5xl">
     <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
     <div className="mb-5 rounded-2xl border border-field-line bg-white p-4 text-field-forest md:flex md:items-center md:justify-between">
-      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { setLoadedClientId(""); setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
+      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { if (event.target.value === clientId) return; setLoadedClientId(""); setCompletedClientId(""); setEditingClientId(""); setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
       <p className="mt-3 text-sm text-field-muted md:mt-0">Nothing is saved until you submit.</p>
     </div>
 

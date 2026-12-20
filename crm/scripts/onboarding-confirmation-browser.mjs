@@ -84,12 +84,18 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
     assert.equal(await submit(coach).count(), 0);
     assert.equal(await auditCount(), before + 1);
 
+    await begin(coach, true);
+    await confirm(coach, "View client", "/clients/" + clientId);
     await begin(athlete, false);
-    await athlete.waitForFunction(() => document.querySelector('input[placeholder="Athlete name"]')?.value === "Sample Coach");
+    await confirm(athlete, "Go to dashboard", "/dashboard");
+    await athlete.getByRole("button", { name: "Edit onboarding", exact: true }).click();
+    assert.equal(await athlete.getByLabel("Type your name to acknowledge").inputValue(), "Sample Coach");
     await review(athlete, "Sample Athlete");
     const saved = post(athlete);
     await submit(athlete).click();
     assert.equal((await saved).status(), 201);
+    await confirm(athlete, "Go to dashboard", "/dashboard");
+    await athlete.reload();
     await confirm(athlete, "Go to dashboard", "/dashboard");
     assert.equal(await auditCount(), before + 2);
     const row = await prisma.onboardingAgreement.findUniqueOrThrow({ where: { clientId } });

@@ -330,7 +330,9 @@ try {
       },
     },
   });
-  await athlete.goto(origin + "/onboarding?step=billing");
+  await athlete.goto(origin + "/onboarding");
+  await athlete.getByRole("heading", { name: "Onboarding saved", exact: true }).waitFor();
+  await athlete.getByRole("button", { name: "Continue to plan", exact: true }).click();
   const simulatedPayment = athlete.waitForResponse(
     (res: BrowserResponse) =>
       res.url() === origin + "/api/onboarding/billing/simulate-payment" &&
