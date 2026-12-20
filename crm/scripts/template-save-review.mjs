@@ -379,20 +379,22 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.equal(multiPreview.linkedPlanCount,1);
   const multiCommit=await post("/api/template-change-review",{...synced,action:"commit",baselineToken:multiBaseline.baselineToken,previewToken:multiPreview.previewToken});
   assert.equal(multiCommit.applied,1);
-  const [first,second]=await Promise.all([firstName,secondName].map(name=>prisma.assignedWorkoutTemplate.findFirstOrThrow({
+  const [firstSession,secondSession]=await Promise.all([firstName,secondName].map(name=>prisma.assignedWorkoutTemplate.findFirstOrThrow({
     where:{programAssignmentId:active.id,name},include:{exercises:true},
   })));
-  assert(second.scheduleDayCoverage?.["2"]?.length === 7,"Second workout was actually synced to the assigned athlete");
+  assert(secondSession.scheduleDayCoverage?.["2"]?.length === 7,"Second workout was actually synced to the assigned athlete");
   // The athlete has already logged the first workout in the same week.
-  await prisma.workoutSession.create({data:{programAssignmentId:active.id,assignedWorkoutTemplateId:first.id,weekNumber:2,status:"COMPLETED",completedAt:new Date()}});
+  await prisma.workoutSession.create({data:{programAssignmentId:active.id,assignedWorkoutTemplateId:firstSession.id,weekNumber:2,status:"COMPLETED",completedAt:new Date()}});
   await prisma.programAssignment.updateMany({where:{clientId:selected.id,id:{not:active.id}},data:{status:"COMPLETED"}});
   await prisma.programAssignment.update({where:{id:active.id},data:{startsOn:new Date(shift(today,-7)+"T12:00:00Z")}});
   await athlete.goto(origin+"/dashboard");
   await athlete.getByRole("heading",{name:firstName,exact:true}).waitFor();
   const todaySecond=athlete.getByRole("link",{name:"Start workout: "+secondName,exact:true});
   await todaySecond.waitFor();
-  assert((await todaySecond.getAttribute("href"))?.includes("/workouts/"+second.id));
+  assert((await todaySecond.getAttribute("href"))?.includes("/workouts/"+secondSession.id));
   assert.equal(await athlete.getByRole("link",{name:"View workout",exact:true}).count(),1,"Logged first workout only appears once in Today");
+  await todaySecond.click();
+  await athlete.getByText("QA evening row",{exact:true}).first().waitFor();
   await athlete.goto(origin+"/workouts?week=2");
   const dayRow=athlete.locator("#training-day-"+((new Date(today+"T12:00:00Z").getUTCDay()+6)%7+1));
   const weekFirst=dayRow.getByRole("link",{name:new RegExp(firstName)});
@@ -401,10 +403,10 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await weekSecond.waitFor();
   assert.equal(await weekFirst.count(),1);
   assert.equal(await weekSecond.count(),1);
-  assert((await weekFirst.getAttribute("href"))?.includes("/workouts/"+first.id));
+  assert((await weekFirst.getAttribute("href"))?.includes("/workouts/"+firstSession.id));
   await weekSecond.click();
   await athlete.getByText("QA evening row",{exact:true}).first().waitFor();
   const stillLogged=await prisma.workoutSession.findMany({where:{programAssignmentId:active.id}});
-  assert.deepEqual(stillLogged.map(x=>[x.assignedWorkoutTemplateId,x.status]),[[first.id,"COMPLETED"]]);
+  assert.deepEqual(stillLogged.map(x=>[x.assignedWorkoutTemplateId,x.status]),[[firstSession.id,"COMPLETED"]]);
   report("a real synced same-day workout is visible and separately selectable in Today and Week; opening it never duplicates the completed workout");
 }
