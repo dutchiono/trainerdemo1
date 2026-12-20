@@ -119,7 +119,26 @@ try {
   await page.getByRole("link", { name: "Create athlete account", exact: true }).click();
   await page.waitForURL("**/client/register");
   assert.equal(await page.getByLabel("Invitation code").count(), 0);
+  await page.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Send verification link", exact: true }).isVisible(), true);
+  // The one primary login screen also supports inline sign-up, including a
+  // non-enumerating recovery path for someone who tried signing in first.
+  await page.goto(origin + "/login");
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/login");
+  assert.equal(await page.getByLabel("Password", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Invitation code").count(), 0);
+  await page.getByRole("button", { name: "I have an account", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("fixture-not-an-account");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("alert").getByText("Email or password is incorrect.", { exact: true }).waitFor();
+  assert.equal(await prisma.user.count({ where: { email } }), 0, "Failed login must not create an account");
+  assert.equal(await page.getByRole("link", { name: "Reset password", exact: true }).getAttribute("href"), "/client/forgot");
+  await page.getByRole("button", { name: "Create an account", exact: true }).press("Enter");
+  assert.equal(await page.getByLabel("Email", { exact: true }).inputValue(), email, "Carry email without retyping it");
+  assert.equal(new URL(page.url()).pathname, "/login");
   await page.getByRole("button", { name: "Send verification link", exact: true }).click();
   await page.getByText("Check your email.", { exact: true }).waitFor();
   const link = await signupLink(email);
