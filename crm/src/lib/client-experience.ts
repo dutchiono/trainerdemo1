@@ -4,7 +4,7 @@ import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
 import { resolvedNutritionTargets, type NutritionTargets } from "@/lib/template-nutrition-targets";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
-import { routineRepeat } from "@/lib/routine-schedule";
+import { resolveAssignedRoutines } from "@/lib/assigned-routine-resolution";
 import { prisma } from "@/lib/prisma";
 import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
@@ -287,7 +287,7 @@ export async function getClientWorkspaceData(args: {
           } : false,
           overrides: { orderBy: [{ createdAt: "asc" }, { revision: "asc" }] },
           assignedWorkoutTemplates: { include: { exercises: { orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
-          assignedRoutines: { where: { active: true }, include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
+          assignedRoutines: { include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
         },
         orderBy: { startsOn: "desc" },
         take: 1,
@@ -455,11 +455,10 @@ export async function getClientWorkspaceData(args: {
 
     const nutritionSource = templateSnapshot?.nutrition || assignment.nutritionProgram;
     const habitSource = templateSnapshot?.habits || assignment.habitProgram;
-    const materializedRoutines = assignment.assignedRoutines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, type: routine.type })) }));
-    const sourceRoutines = materializedRoutines.length ? materializedRoutines : [
-      ...(nutritionSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "NUTRITION") })),
-      ...(habitSource?.routines || []).map((routine) => ({ ...routine, items: routine.items.filter((item) => item.type === "HABIT") })),
-    ].filter((routine) => !routineRepeat(routine.notes) && routine.items.length > 0);
+    const sourceRoutines = resolveAssignedRoutines(assignment.assignedRoutines, {
+      NUTRITION: nutritionSource?.routines ?? [],
+      HABIT: habitSource?.routines ?? [],
+    });
     const habitSchedule = args.includeHabitSchedule ? (() => {
       const overridesByWeek = new Map<number, ReturnType<typeof resolvedOverrides>>();
       return groupHabitSchedule(sourceRoutines.flatMap((routine) => {
