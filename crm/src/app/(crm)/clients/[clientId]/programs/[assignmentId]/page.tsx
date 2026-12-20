@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { AssignmentCustomizer } from "@/components/AssignmentCustomizer";
 import { ClientProgramStructureEditor } from "@/components/ClientProgramStructureEditor";
+import { CoachTemplateAdditions, type TemplateAdditionKind } from "@/components/CoachTemplateAdditions";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 
 function nutritionDefaults(value: unknown) {
@@ -118,6 +119,9 @@ export default async function AssignmentPage({
         for (const exercise of template.exercises)
           exercises.set(exercise.id, `${template.name} · ${exercise.movement}`);
   }
+  const additionKinds: TemplateAdditionKind[] = [];
+  if (assignment.habitProgramId) additionKinds.push("HABIT");
+  if (assignment.nutritionProgramId) additionKinds.push("NUTRITION");
   const habitSource = snapshot?.habits || assignment.habitProgram;
   const nutritionSource = snapshot?.nutrition || assignment.nutritionProgram;
   const habits = (assignment.assignedRoutines.length
@@ -142,6 +146,14 @@ export default async function AssignmentPage({
         title={`${assignment.client.firstName} ${assignment.client.lastName} · Client program`}
         description="Assignment-only changes. The reusable program and athlete baseline stay unchanged."
       />
+      {assignment.status === "ACTIVE" && additionKinds.length > 0 && (
+        <CoachTemplateAdditions
+          key={assignment.id}
+          assignmentId={assignment.id}
+          athleteName={`${assignment.client.firstName} ${assignment.client.lastName}`}
+          kinds={additionKinds}
+        />
+      )}
       <ClientProgramStructureEditor
         assignmentId={assignment.id}
         sessions={assignment.assignedWorkoutTemplates.map((template) => ({
