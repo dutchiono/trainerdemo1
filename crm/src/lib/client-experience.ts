@@ -1,3 +1,4 @@
+import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { routineRepeat } from "@/lib/routine-schedule";
@@ -304,7 +305,7 @@ export async function getClientWorkspaceData(args: {
             orderBy: { createdAt: "asc" },
           } : false,
           overrides: { orderBy: [{ createdAt: "asc" }, { revision: "asc" }] },
-          assignedWorkoutTemplates: { where: { active: true }, include: { exercises: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
+          assignedWorkoutTemplates: { include: { exercises: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
           assignedRoutines: { where: { active: true }, include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
         },
         orderBy: { startsOn: "desc" },
@@ -327,9 +328,12 @@ export async function getClientWorkspaceData(args: {
     : 1;
   const requestedWeek = Math.max(1, Math.min(durationWeeks, args.weekNumber || currentWeek));
   const revisions = assignment?.workoutEnabled ? workoutSource?.workoutRevisions || [] : [];
-  const assignedPhaseTemplates = assignment?.assignedWorkoutTemplates.filter((template) => requestedWeek >= template.startWeek && requestedWeek <= template.endWeek && (template.trackKey === assignment.trackKey || template.trackKey === "STANDARD")) || [];
-  const assignedPhase = assignedPhaseTemplates.find((template) => template.trackKey === assignment?.trackKey) || assignedPhaseTemplates[0] || null;
-  const revision = assignedPhase ? { phaseName: assignedPhase.phaseName, phaseOverview: assignedPhase.phaseOverview, phaseGoal: assignedPhase.phaseGoal, phaseStage: assignedPhase.phaseStage, startWeek: assignedPhase.startWeek, endWeek: assignedPhase.endWeek, templates: assignedPhaseTemplates.filter((template) => template.trackKey === assignedPhase.trackKey) } : selectPhaseForWeek(revisions, assignment?.trackKey || "STANDARD", requestedWeek);
+  const selectWorkoutWeek = (week:number) => {
+    if(!assignment?.workoutEnabled) return null;
+    const rows=assignment.assignedWorkoutTemplates;
+    return rows.length ? assignedWorkoutWeek(rows,assignment.trackKey,week) : selectPhaseForWeek(revisions,assignment.trackKey,week);
+  };
+  const revision = selectWorkoutWeek(requestedWeek);
 
   let programData: {
     assignmentId: string;
@@ -354,10 +358,12 @@ export async function getClientWorkspaceData(args: {
   } | null = null;
 
   if (assignment) {
-    const workoutOverrides = resolvedOverrides(assignment.overrides, "WORKOUT", requestedWeek);
+
     const habitOverrides = resolvedOverrides(assignment.overrides, "HABIT", requestedWeek);
     const nutritionOverrides = resolvedOverrides(assignment.overrides, "NUTRITION", requestedWeek);
-    const templates: ClientWorkoutTemplate[] = (revision?.templates || []).map((template) => ({
+    const buildTemplates = (week:number): ClientWorkoutTemplate[] => {
+      const workoutOverrides = resolvedOverrides(assignment.overrides, "WORKOUT", week);
+      return (selectWorkoutWeek(week)?.templates || []).map((template) => ({
       id: template.id,
       name: template.name,
       dayLabel: template.dayLabel,
@@ -367,7 +373,7 @@ export async function getClientWorkspaceData(args: {
       purpose: template.purpose,
       exercises: template.exercises.map((exercise, idx) => {
         const lib = libraryByName.get(exercise.movement.trim().toLowerCase());
-        const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, requestedWeek);
+        const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, week);
         const movement = override.movement || exercise.movement;
         const resolvedLib = libraryByName.get(movement.trim().toLowerCase()) || lib;
         const value = (field: string, fallback: unknown) => workoutOverrides.has(`${exercise.id}:${field}`) ? workoutOverrides.get(`${exercise.id}:${field}`) : fallback;
@@ -386,11 +392,13 @@ export async function getClientWorkspaceData(args: {
           section: classifySection(movement, idx, resolvedLib?.role),
         };
       }),
-    }));
+      }));
+    };
+    const templates = buildTemplates(requestedWeek);
 
     // Same-template workout history: resolve the movement prescribed for that
     // specific week, so a later movement override is not given the old load.
-    const revisionExercises = new Map(args.includeWorkoutHistory ? (revision?.templates || []).flatMap((template) =>
+    const revisionExercises = new Map(args.includeWorkoutHistory ? (assignment.assignedWorkoutTemplates.length ? assignment.assignedWorkoutTemplates : revisions.flatMap(r=>r.templates)).flatMap((template) =>
       template.exercises.map((exercise) => [exercise.id, exercise] as const),
     ) : []);
     const movementOverrides = assignment.overrides.filter((override) => override.category === "WORKOUT" && override.field === "movement");
@@ -434,7 +442,7 @@ export async function getClientWorkspaceData(args: {
       startsOn: assignment.startsOn,
       weekNumber: currentWeek,
       todayKey,
-      templates,
+      templates: requestedWeek===currentWeek ? templates : buildTemplates(currentWeek),
       sessions,
       dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === currentWeek),
     });
