@@ -100,7 +100,13 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await addViaUI(currentHabit, "HABIT", "Balance drill draft", "2 minutes");
   await expectDialog("/habits");
   assert.deepEqual(await sourceItems(habitRoutine.id), [original], "Review must not silently commit the new template item");
+  await dismiss("Cancel");
+  assert.equal(await currentHabit.getByLabel("Habit", { exact: true }).inputValue(), "Balance drill draft");
+  assert.deepEqual(await sourceItems(habitRoutine.id), [original]);
+  await currentHabit.getByRole("button", { name: "Add", exact: true }).click();
+  await expectDialog("/habits");
   await dismiss("Discard edits");
+  assert.equal(await currentHabit.getByLabel("Habit", { exact: true }).inputValue(), "");
   assert.deepEqual(await sourceItems(habitRoutine.id), [original], "Discard leaves the saved item untouched");
   assert.deepEqual(await assignedItems(a.id), oldA);
   assert.deepEqual(await assignedItems(b.id), oldB);
