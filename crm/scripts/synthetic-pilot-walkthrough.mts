@@ -492,7 +492,11 @@ try {
     const updateTarget = editor.waitForResponse((r: BrowserResponse) =>
       templateReviewCommitted(r, "setNutritionDefaults"));
     await editor.getByRole("button", { name: "Save template targets" }).click();
+    const macroReview = editor.getByRole("dialog", { name: "Review template changes", exact: true });
+    await macroReview.getByRole("note").filter({ hasText: /nutrition|targets/i }).waitFor();
+    await macroReview.getByRole("button", { name: "Save template only", exact: true }).click();
     await checked(await updateTarget, 200);
+    await macroReview.waitFor({ state: "hidden" });
 
     const targetContext = await browser.newContext(phone);
     try {
