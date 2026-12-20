@@ -265,11 +265,14 @@ try {
   assert.equal(resetResponse.status, 200);
   const resetMail = await waitForMessage(deliveries, m => m.to === email && m.raw.includes("Reset your DeLoCo Training password"));
   const reset = await checkAccountMessage(mimeParts(resetMail.raw), "/client/reset", "Reset password", true);
-  await reset.page.getByRole("heading", { name: /reset.*password/i }).waitFor();
+  await reset.page.getByRole("heading", { name: "Choose a new password", exact: true }).waitFor();
   const newPassword = "new-fixture-password-valid";
-  const completeReset = () => dispatch({ token: tokenIn(reset.link), purpose: "RESET", password: newPassword }, origin, origin + "/api/client-access/complete");
-  assert((await completeReset()).ok);
-  assert(!(await completeReset()).ok, "Reset link is single-use");
+  await reset.page.getByLabel("Password", { exact: true }).fill(newPassword);
+  await reset.page.getByLabel("Confirm password", { exact: true }).fill(newPassword);
+  await reset.page.getByRole("button", { name: "Update password", exact: true }).click();
+  await reset.page.getByText("Your password has been updated.", { exact: true }).waitFor();
+  const replay = await dispatch({ token: tokenIn(reset.link), purpose: "RESET", password: newPassword }, origin, origin + "/api/client-access/complete");
+  assert(!replay.ok, "Reset link is single-use");
   await reset.page.close();
 
   await stop();
