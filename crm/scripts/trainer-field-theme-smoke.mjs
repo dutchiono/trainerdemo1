@@ -91,14 +91,14 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     await save(coach, "coach-phone");
     await coach.goto(origin + "/onboarding?step=review");
     await coach.getByRole("heading", { name: "Client onboarding", exact: true }).waitFor();
-    const help = coach.getByRole("button", { name: "Restart coach guide" });
+    const help = coach.getByRole("button", { name: "Help: restart coach guide" });
     assert.equal(await help.innerText(), "Help");
     assert.equal(await style(help, "position"), "static");
     assert((await help.boundingBox()).height >= 44);
     await help.click();
     await coach.getByRole("dialog", { name: "Build a workout template" }).waitFor();
     await coach.getByRole("button", { name: "Skip guide" }).click();
-    await coach.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Restart coach guide");
+    await coach.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Help: restart coach guide");
     await noOverflow(coach);
     await save(coach, "coach-onboarding");
   } finally { await coach.close(); }
@@ -133,7 +133,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await style(field, "color"), mist);
     await checkContrast(field, "rgb(32, 40, 35)");
     assert.equal(await style(field, "border-top-color"), stone);
-    const athleteHelp = athlete.getByRole("button", { name: "Restart athlete guide" });
+    const athleteHelp = athlete.getByRole("button", { name: "Help: restart athlete guide" });
     assert.equal(await style(athleteHelp, "position"), "static");
     assert.equal(await athleteHelp.innerText(), "Help");
     await noOverflow(athlete);

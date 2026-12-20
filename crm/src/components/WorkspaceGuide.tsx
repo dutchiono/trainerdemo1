@@ -60,7 +60,7 @@ export function WorkspaceGuide({ mode, accountId, autoStart = true, inline = fal
       <button
         type="button"
         ref={trigger}
-        aria-label={`Restart ${mode} guide`}
+        aria-label={inline ? `Help: restart ${mode} guide` : `Restart ${mode} guide`}
         aria-haspopup="dialog"
         title={`Restart ${mode} guide`}
         onClick={start}
