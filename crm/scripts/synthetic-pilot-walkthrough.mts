@@ -372,7 +372,10 @@ try {
     data: {},
   });
   assert.equal(blockedOrigin.status(), 403, await blockedOrigin.text());
-  const closedRunner = await ac.request.post(origin + "/api/internal/reminder-push", {
+  const runnerPath = origin + "/api/internal/reminder-push";
+  const blockedAthleteRunner = await ac.request.post(runnerPath);
+  assert.equal(blockedAthleteRunner.status(), 403, await blockedAthleteRunner.text());
+  const closedRunner = await cp.request.post(runnerPath, {
     headers: { Authorization: "Bearer unused-disposable-fixture-token" },
   });
   assert.deepEqual(await checked(closedRunner, 404), { code: "unavailable" });
