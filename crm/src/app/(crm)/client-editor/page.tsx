@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { markedTestAthleteIds } from "@/lib/test-athlete-roster";
 import { availableTestAthletes, mayManageTestAthletes } from "@/lib/test-athlete-access";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
@@ -29,13 +30,14 @@ export default async function ClientEditorPage({
     [fixture] = await availableTestAthletes(prisma, organizationId, testAccount);
     if (!fixture) notFound();
   }
+  const testIds = fixture ? [] : await markedTestAthleteIds(organizationId);
   const [organization, clients, programs, assignments] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
       where: { id: organizationId },
       select: { timezone: true },
     }),
     fixture ? Promise.resolve([{ id: fixture.id, firstName: fixture.firstName, lastName: "" }]) : prisma.client.findMany({
-      where: { organizationId, status: { in: ["LEAD", "ACTIVE", "PAUSED"] } },
+      where: { organizationId, status: { in: ["LEAD", "ACTIVE", "PAUSED"] }, ...(testIds.length ? { id: { notIn: testIds } } : {}) },
       select: { id: true, firstName: true, lastName: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
@@ -55,7 +57,7 @@ export default async function ClientEditorPage({
       orderBy: { name: "asc" },
     }),
     prisma.programAssignment.findMany({
-      where: { program: { organizationId }, ...(fixture ? { clientId: fixture.id } : {}) },
+      where: { program: { organizationId }, ...(fixture ? { clientId: fixture.id } : testIds.length ? { clientId: { notIn: testIds } } : {}) },
       include: {
         client: { select: { id: true, firstName: true, lastName: true } },
         program: {
