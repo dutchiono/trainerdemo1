@@ -34,9 +34,10 @@ export default async function AssignmentPage({
       id: assignmentId,
       clientId,
       program: { organizationId: session.user.organizationId },
+      ...(session.user.role === "TRAINER" ? { client: { assignedTrainerId: session.user.id } } : {}),
     },
     include: {
-      client: { select: { firstName: true, lastName: true, nutritionPlan: true, organization: { select: { timezone: true } } } },
+      client: { select: { firstName: true, lastName: true, nutritionPlan: { select: { coachOverride: true, caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, waterOunces: true } }, organization: { select: { timezone: true } } } },
       overrides: { orderBy: { createdAt: "desc" } },
       program: {
         include: {
