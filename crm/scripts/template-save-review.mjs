@@ -224,8 +224,16 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
 
   const snapshot = () => prisma.programAssignment.findUniqueOrThrow({ where: { id: na.id }, select: { templateSnapshot: true } });
   const macroBefore = await snapshot();
-  await page.getByLabel("Protein (g)", { exact: true }).fill("189");
+  const persistedNutritionCard = await editTemplate("/nutrition", nutrition, nutritionRoutine);
+  await persistedNutritionCard.getByText("1 serving", { exact: true }).waitFor();
+  const protein = page.getByLabel("Protein (g)", { exact: true });
+  await protein.fill("189");
+  assert.equal(await protein.inputValue(), "189");
+  const inspectedMacros = page.waitForResponse(response => response.url() === origin + "/api/template-change-review" && response.request().postDataJSON()?.action === "inspect");
   await page.getByRole("button", { name: "Save template targets", exact: true }).click();
+  const macroReview = await responseJSON(await inspectedMacros, 200);
+  assert.equal(macroReview.assignments.length, 1);
+  assert(macroReview.changes.some(change => change.label.includes("189")), "The inspected draft includes the typed target");
   await expectDialog("/nutrition");
   await expectUnavailable(/nutrition|macro|targets/i);
   await dismiss("Save template only");
