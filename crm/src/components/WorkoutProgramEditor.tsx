@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTemplateChangeReview } from "@/components/TemplateChangeReview";
 
 type Reference = { type: "SESSION_FOCUS" | "INTENSITY"; name: string; intent: string; purpose: string };
 type LibraryExercise = { name: string; focus: string; role: string; subcategory: string; notes?: string; cues?: string; intent?: string; defaultRest?: string; defaultIntensity?: string; defaultTarget?: string; videoUrl?: string };
@@ -54,8 +55,9 @@ function moved<T>(items: T[], from: number, to: number) {
 export function WorkoutProgramEditor({ programId, initial, references, exerciseLibrary, sessionLibrary }: { programId: string; initial: WorkoutProgramDraft; references: Reference[]; exerciseLibrary: LibraryExercise[]; sessionLibrary: { id: string; label: string; workout: Workout }[] }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
-  const [saving, setSaving] = useState(false);
+  const [savedDraft, setSavedDraft] = useState(initial);
   const [message, setMessage] = useState("");
+  const { review, busy: saving, dialog } = useTemplateChangeReview(setMessage);
   const [sessionToCopy, setSessionToCopy] = useState("");
   const [activeWorkout, setActiveWorkout] = useState(0);
   const focusOptions = useMemo(() => references.filter((entry) => entry.type === "SESSION_FOCUS").map((entry) => entry.name), [references]);
@@ -100,7 +102,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     }) }));
   }
 
-  async function save() {
+  function save() {
     const issue = !draft.name.trim() ? "Enter a program name."
       : !draft.phaseName.trim() ? "Enter a phase name."
         : !draft.workouts.length ? "Add at least one session."
@@ -108,13 +110,17 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
             : draft.workouts.some((workout) => !workout.exercises.length || workout.exercises.some((exercise) => !exercise.movement.trim())) ? "Every session needs at least one selected exercise."
               : "";
     if (issue) { setMessage(issue); return; }
-    setSaving(true);
-    setMessage("");
-    const response = await fetch(`/api/workouts/programs/${programId}/revision`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(draft) });
-    const result = await response.json() as { error?: string };
-    setMessage(response.ok ? "Phase published. Athlete calendars now use it." : result.error || "Could not save program");
-    setSaving(false);
-    if (response.ok) router.refresh();
+    void review({ kind: "WORKOUT", programId, mutation: draft }, (result) => {
+      const next = result.revisionId ? { ...draft, revisionId: result.revisionId } : draft;
+      setDraft(next);
+      setSavedDraft(next);
+      if (result.revisionId && !draft.revisionId) router.replace(`/workouts/programs/${programId}?phase=${result.revisionId}`);
+      else router.refresh();
+    }, () => {
+      setDraft(savedDraft);
+      setActiveWorkout(0);
+      setSessionToCopy("");
+    });
   }
 
   function copySession() {
@@ -126,7 +132,8 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     setSessionToCopy("");
   }
 
-  return <div className="space-y-6">
+  return <>
+  <div inert={saving} className="space-y-6">
     <details className="border-y border-[#D9D5CC] bg-white">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3"><span><strong>Program and phase setup</strong><small className="ml-2 text-[#6B665E]">{draft.durationWeeks} weeks · {draft.phaseName} · W{draft.startWeek}–{draft.endWeek} · {draft.trackKey}</small></span><span className="text-sm font-bold">Edit</span></summary>
     <section className="grid gap-4 border-t border-[#D9D5CC] p-4 lg:grid-cols-4">
@@ -184,6 +191,8 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
       </article>)}</div>
     </section>
 
-    <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-[#BDB2A1] bg-[#EAE6DD] p-4 shadow-lg">{message && <p role="status" className="mr-auto text-sm font-bold">{message}</p>}<span className="text-sm text-[#524E48]">Publishing creates a revision. Past workout logs stay unchanged.</span><button type="button" disabled={saving} onClick={save} className="rounded-lg bg-[#2A2926] px-5 py-3 font-black text-white disabled:opacity-60">{saving ? "Publishing…" : "Publish phase"}</button></div>
-  </div>;
+    <div className="mb-24 grid min-w-0 gap-3 rounded-xl border border-[#BDB2A1] bg-[#EAE6DD] p-4 shadow-lg md:sticky md:bottom-4 md:z-10 md:mb-0 md:flex md:flex-wrap md:items-center md:justify-end">{message && <p role="status" className="text-sm font-bold md:mr-auto">{message}</p>}<span className="text-sm text-[#524E48]">Review changes before saving. Past workout logs stay unchanged.</span><button type="button" disabled={saving} onClick={save} className="w-full rounded-lg bg-[#2A2926] px-5 py-3 font-black text-white disabled:opacity-60 md:w-auto">{saving ? "Reviewing…" : "Save changes"}</button></div>
+  </div>
+  {dialog}
+  </>;
 }

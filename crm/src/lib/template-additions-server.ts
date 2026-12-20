@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { addDays, mondayOfWeek, zonedDateKey } from "@/lib/client-experience";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
@@ -5,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { routineRepeat } from "@/lib/routine-schedule";
 import { planTemplateAdditions, summarizeTemplateAdditions, type AdditionKind } from "@/lib/template-additions";
 
-type Input = { assignmentId: string; actorId: string; organizationId: string; fromDate?: string; previewToken?: string; originSecret: string };
+export type TemplateAdditionInput = { assignmentId: string; actorId: string; organizationId: string; fromDate?: string; previewToken?: string; originSecret: string };
 const eventType = "TEMPLATE_ADDITIONS";
 const maxTokenAge = 15 * 60_000;
 
@@ -21,7 +22,7 @@ const limit = (n: number | null | undefined) => Number.isInteger(n) && Number(n)
 const minDate = (left: string, right: string) => left < right ? left : right;
 const maxDate = (left: string, right: string) => left > right ? left : right;
 
-function token(input: Input, fromDate: string, issued: number, fingerprint: string) {
+function token(input: TemplateAdditionInput, fromDate: string, issued: number, fingerprint: string) {
   const payload = JSON.stringify(["trainer-template-additions-v1", input.organizationId, input.actorId, input.assignmentId, fromDate, issued, fingerprint]);
   return `${issued}.${createHmac("sha256", input.originSecret).update(payload).digest("hex")}`;
 }
@@ -30,8 +31,14 @@ function equalToken(left: string, right: string) {
   return left.length === right.length && timingSafeEqual(Buffer.from(left), Buffer.from(right));
 }
 
-export async function syncTemplateAdditions(input: Input) {
-  return prisma.$transaction(async (tx) => {
+type CandidateTemplate = { id: string; kind: AdditionKind; durationWeeks: number | null; routines: Parameters<typeof planTemplateAdditions>[0]["templates"][number]["rules"] };
+type ReviewOptions = { candidate: CandidateTemplate; newItemId: string; applyReviewed?: boolean };
+
+export async function syncTemplateAdditions(input: TemplateAdditionInput) {
+  return prisma.$transaction((tx) => syncTemplateAdditionsInTransaction(tx, input), { isolationLevel: "Serializable", timeout: 15000 });
+}
+
+export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionClient, input: TemplateAdditionInput, review?: ReviewOptions) {
     const assignment = await tx.programAssignment.findFirst({
       where: { id: input.assignmentId, client: { organizationId: input.organizationId }, program: { organizationId: input.organizationId } },
       select: {
@@ -58,6 +65,7 @@ export async function syncTemplateAdditions(input: Input) {
         object(event.metadata).requestId === requestId && object(event.metadata).fromDate === fromDate);
       if (completed) return { applied: Number(object(completed.metadata).applied), fromDate };
     }
+    if (review && fromDate < earliestDate) return { previewToken: "", fromDate, earliestDate, additions: [], skips: [{ reason: "outsideProgram", count: 1 }] };
     if (fromDate < earliestDate) throw new TemplateAdditionError(`Choose ${earliestDate} or later. Today and past days are protected.`, 400);
 
     const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
@@ -137,16 +145,17 @@ export async function syncTemplateAdditions(input: Input) {
       .map((move) => [(move.weekNumber - 1) * 7 + move.sourceDayNumber - 1, key(move.scheduledFor)]));
     const plan = planTemplateAdditions({
       templates: sources.flatMap((source) => {
-        const program = programs.find((candidate) => candidate.id === source.id && candidate.kind === source.type);
+        if (review && (review.candidate.id !== source.id || review.candidate.kind !== source.type)) return [];
+        const program = review?.candidate ?? programs.find((candidate) => candidate.id === source.id && candidate.kind === source.type);
         const durationWeeks = Math.min(assignmentWeeks, limit(source.frozen?.durationWeeks), limit(program?.durationWeeks));
         return program && durationWeeks ? [{ type: source.type, rules: program.routines, durationWeeks }] : [];
       }),
-      fromDate, monday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves, sourceDayVetoes,
+      onlyItemId: review?.newItemId, fromDate, monday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves, sourceDayVetoes,
     });
     const fingerprint = digest(JSON.stringify(plan));
-    if (!input.previewToken) return { previewToken: token(input, fromDate, now, fingerprint), fromDate, earliestDate, additions: summarizeTemplateAdditions(plan.additions), skips: plan.skips };
-    const issued = Number(input.previewToken.split(".")[0]);
-    if (!Number.isSafeInteger(issued) || issued > now || now - issued > maxTokenAge || !equalToken(input.previewToken, token(input, fromDate, issued, fingerprint))) {
+    if (!input.previewToken && !review?.applyReviewed) return { previewToken: token(input, fromDate, now, fingerprint), fromDate, earliestDate, additions: summarizeTemplateAdditions(plan.additions), skips: plan.skips, ...(review ? { planFingerprint: fingerprint } : {}) };
+    const issued = Number(input.previewToken?.split(".")[0]);
+    if (!review?.applyReviewed && (!input.previewToken || !Number.isSafeInteger(issued) || issued > now || now - issued > maxTokenAge || !equalToken(input.previewToken, token(input, fromDate, issued, fingerprint)))) {
       throw new TemplateAdditionError("The preview expired or the program changed. Preview the additions again.", 409);
     }
     if (!plan.additions.length) throw new TemplateAdditionError("There are no new additions to apply", 409);
@@ -171,5 +180,4 @@ export async function syncTemplateAdditions(input: Input) {
       metadata: { fromDate, applied, requestId, sourceItemIds: [...new Set(plan.additions.map((item) => item.id))] },
     } });
     return { applied, fromDate };
-  }, { isolationLevel: "Serializable", timeout: 15000 });
 }
