@@ -216,7 +216,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.deepEqual(await assignedItems(na.id), []);
   await confirm();
   const nutritionRows = await assignedItems(na.id);
-  assert.equal(nutritionRows.length, 28 - offset);
+  // Reconciliation preserves any day this athlete has already logged, even on another linked schedule.
+  assert.deepEqual(nutritionRows.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
+    Array.from({ length: 28 - offset }, (_, i) => offset + i).filter(day => day !== offset + 2));
   assert(nutritionRows.every(item => item.title === "After training snack" && item.assignedRoutine.dayOffset >= offset));
   report("nutrition uses the same in-place review and effective date without exposing unrelated plans");
 
