@@ -8,7 +8,7 @@ type Plan = Assignment & {
   changes: Array<Change & { count: number; dates?: string[] }>;
   skips: Array<{ reason: string; count: number }>;
 };
-type Inspection = { changes: Change[]; assignments: Assignment[]; earliestDate: string; baselineToken: string };
+type Inspection = { changes: Change[]; assignments: Assignment[]; earliestDate: string; baselineToken: string; applyUnavailableReason?: string };
 type Preview = { previewToken: string; assignments: Plan[] };
 type Mutation = { kind: "WORKOUT" | "HABIT" | "NUTRITION"; programId: string; mutation: object };
 type Saved = { saved: boolean; applied: number; revisionId?: string };
@@ -129,6 +129,7 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
         <ul className="divide-y divide-[#D9D5CC] rounded-xl border border-[#D9D5CC] bg-white px-3 text-sm">
           {inspection.changes.map((change, index) => <li key={index} className="break-words py-2"><strong>{verb[change.type]}:</strong> {change.label}</li>)}
         </ul>
+        {inspection.applyUnavailableReason && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.applyUnavailableReason}</p>}
         {choosing && <section aria-label="Apply to existing plans" className="space-y-3">
           <fieldset disabled={busy} className="grid gap-3">
             <legend className="mb-2 font-black">Choose client plans</legend>
@@ -172,9 +173,9 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
           <button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancel</button>
           <button type="button" className={secondary} disabled={busy} onClick={() => { onClose(); pending.onDiscard(); }}>Discard edits</button>
           <button type="button" className={secondary} disabled={busy} onClick={() => save(false)}>Save template only</button>
-          {!choosing
+          {!inspection.applyUnavailableReason && (!choosing
             ? <button type="button" className={primary} disabled={busy} onClick={() => setChoosing(true)}>Save and apply…</button>
-            : <button type="button" className={primary} disabled={busy || !applicable} onClick={() => save(true)}>Save and apply changes</button>}
+            : <button type="button" className={primary} disabled={busy || !applicable} onClick={() => save(true)}>Save and apply changes</button>)}
         </footer>
       </div>
     </dialog>

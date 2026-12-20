@@ -132,7 +132,8 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     setSessionToCopy("");
   }
 
-  return <div className="space-y-6">
+  return <>
+  <div inert={saving} className="space-y-6">
     <details className="border-y border-[#D9D5CC] bg-white">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3"><span><strong>Program and phase setup</strong><small className="ml-2 text-[#6B665E]">{draft.durationWeeks} weeks · {draft.phaseName} · W{draft.startWeek}–{draft.endWeek} · {draft.trackKey}</small></span><span className="text-sm font-bold">Edit</span></summary>
     <section className="grid gap-4 border-t border-[#D9D5CC] p-4 lg:grid-cols-4">
@@ -190,7 +191,8 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
       </article>)}</div>
     </section>
 
-    {dialog}
     <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-[#BDB2A1] bg-[#EAE6DD] p-4 shadow-lg">{message && <p role="status" className="mr-auto text-sm font-bold">{message}</p>}<span className="text-sm text-[#524E48]">Review changes before saving. Past workout logs stay unchanged.</span><button type="button" disabled={saving} onClick={save} className="rounded-lg bg-[#2A2926] px-5 py-3 font-black text-white disabled:opacity-60">{saving ? "Reviewing…" : "Save changes"}</button></div>
-  </div>;
+  </div>
+  {dialog}
+  </>;
 }

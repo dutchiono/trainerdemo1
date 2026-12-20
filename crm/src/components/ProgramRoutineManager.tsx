@@ -63,7 +63,8 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
 
   if (!programs.length) return <p className="border-y border-[#D9D5CC] py-8 text-sm text-[#6B665E]">Create a template above first.</p>;
 
-  return <div className="space-y-5">
+  return <>
+  <div inert={busy} className="space-y-5">
     <div className="border-y border-[#D9D5CC] py-4">
       <label className="grid max-w-xl gap-1 text-xs font-black uppercase tracking-wide text-[#6B665E]">Template<select aria-label="Template" value={active?.id} disabled={busy} onChange={(event) => { setProgramId(event.target.value); setAddingDay(false); setEditingItem(null); }} className={field}>{programs.map((program) => <option key={program.id} value={program.id}>{program.name} · {program.durationWeeks} weeks</option>)}</select></label>
     </div>
@@ -124,7 +125,8 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
       })}
       {!active?.routines.length && <p className="py-8 text-sm text-[#6B665E]">{type === "NUTRITION" ? "No extra items scheduled. You can assign this template with just daily targets." : "No program days yet. Add the first one above."}</p>}
     </div>
-    {dialog}
     {message && <p role="status" className="text-sm font-bold">{message}</p>}
-  </div>;
+  </div>
+  {dialog}
+  </>;
 }
