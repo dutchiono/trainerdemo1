@@ -71,7 +71,7 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
   const { inspection, request, trigger } = pending;
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [choosing, setChoosing] = useState(false);
+  const [scope, setScope] = useState<"new" | "existing">("new");
   const [selected, setSelected] = useState<string[]>([]);
   const [fromDate, setFromDate] = useState(inspection.earliestDate);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -105,19 +105,28 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
     })));
   }
 
-  function save(alsoApply: boolean) {
-    if (inspection.saveUnavailableReason || (alsoApply && !preview)) return;
+  const canApply = !inspection.saveUnavailableReason && !inspection.applyUnavailableReason;
+  const includeExisting = canApply && scope === "existing";
+  const applicable = preview?.assignments.some((plan) => plan.changes.some((change) => change.count > 0));
+
+  function selectScope(next: "new" | "existing") {
+    setScope(next);
+    setPreview(null);
+    setError("");
+  }
+
+  function save() {
+    if (inspection.saveUnavailableReason || (includeExisting && !applicable)) return;
     void run(async () => {
       const result = await requestReview<Saved>({
         ...request, action: "commit", baselineToken: inspection.baselineToken,
-        ...(alsoApply ? { assignmentIds: selected, fromDate, previewToken: preview?.previewToken } : {}),
+        ...(includeExisting ? { assignmentIds: selected, fromDate, previewToken: preview?.previewToken } : {}),
       });
       if (!result.saved) throw new Error("The template was not saved.");
-      onSaved(result, !alsoApply);
+      onSaved(result, !includeExisting);
     });
   }
 
-  const applicable = preview?.assignments.some((plan) => plan.changes.some((change) => change.count > 0));
   return (
     <dialog ref={dialog} aria-labelledby={title} data-testid="template-change-review" aria-busy={busy}
       onCancel={(event) => { event.preventDefault(); if (!lock.current) onClose(); }}
@@ -131,7 +140,18 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
           {inspection.changes.map((change, index) => <li key={index} className="break-words py-2"><strong>{verb[change.type]}:</strong> {change.label}</li>)}
         </ul>
         {(inspection.saveUnavailableReason || inspection.applyUnavailableReason) && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.saveUnavailableReason || inspection.applyUnavailableReason}</p>}
-        {choosing && <section aria-label="Apply to existing plans" className="space-y-3">
+        {!inspection.saveUnavailableReason && <fieldset disabled={busy} className="grid gap-2">
+          <legend className="mb-2 font-black">Who should get these changes?</legend>
+          <label className="flex items-center gap-2 rounded-lg border border-[#D9D5CC] bg-white p-3 text-sm">
+            <input type="radio" name={title + "-scope"} checked={scope === "new"} onChange={() => selectScope("new")} />
+            New assignments only
+          </label>
+          <label className="flex items-center gap-2 rounded-lg border border-[#D9D5CC] bg-white p-3 text-sm has-[:disabled]:opacity-60">
+            <input type="radio" name={title + "-scope"} checked={includeExisting} disabled={!canApply} onChange={() => selectScope("existing")} />
+            New assignments and selected existing plans
+          </label>
+        </fieldset>}
+        {includeExisting && <section aria-label="Apply to existing plans" className="space-y-3">
           <fieldset disabled={busy} className="grid gap-3">
             <legend className="mb-2 font-black">Choose client plans</legend>
             <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-[#D9D5CC] bg-white p-3">
@@ -155,7 +175,7 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
           <p className="text-sm text-[#6B665E]">Only eligible changes on or after this date will be applied. Past logs and client-specific edits stay intact.</p>
           <button type="button" className={secondary} disabled={busy || !selected.length || !fromDate || fromDate < inspection.earliestDate} onClick={loadPreview}>Preview changes</button>
         </section>}
-        {preview && <section aria-label="Change preview" aria-live="polite" className="space-y-2">
+        {includeExisting && preview && <section aria-label="Change preview" aria-live="polite" className="space-y-2">
           <h3 className="font-black">Change preview</h3>
           {preview.assignments.map((plan) => <div key={plan.id} className="rounded-lg border border-[#D9D5CC] bg-white p-3 text-sm">
             <strong>{plan.label}</strong>
@@ -168,16 +188,13 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
               {plan.skips.map((skip, index) => <li key={`skip-${index}`} className="mt-1 text-[#6B665E]">Skipped: {skip.reason} ({skip.count})</li>)}
             </ul>
           </div>)}
-          {!applicable && <p className="text-sm">You can still save the template for future assignments.</p>}
+          {!applicable && <p className="text-sm">Choose New assignments only to save without changing existing plans.</p>}
         </section>}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-bold text-red-800">{error}</p>}
         <footer className="flex flex-wrap justify-end gap-2 border-t border-[#D9D5CC] pt-4">
           <button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancel</button>
           <button type="button" className={secondary} disabled={busy} onClick={() => { onClose(); pending.onDiscard(); }}>Discard edits</button>
-          <button type="button" className={secondary} disabled={busy || Boolean(inspection.saveUnavailableReason)} onClick={() => save(false)}>Save template only</button>
-          {!inspection.saveUnavailableReason && !inspection.applyUnavailableReason && (!choosing
-            ? <button type="button" className={primary} disabled={busy} onClick={() => setChoosing(true)}>Save and apply…</button>
-            : <button type="button" className={primary} disabled={busy || !applicable} onClick={() => save(true)}>Save and apply changes</button>)}
+          <button type="button" className={primary} disabled={busy || Boolean(inspection.saveUnavailableReason) || (includeExisting && !applicable)} onClick={save}>Save changes</button>
         </footer>
       </div>
     </dialog>

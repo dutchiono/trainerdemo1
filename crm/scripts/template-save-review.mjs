@@ -37,6 +37,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     await dialog.waitFor();
     assert.equal(new URL(page.url()).pathname, where, "Review must stay in the original editor");
     assert.equal(await dialog.getByRole("button", { name: "Discard edits", exact: true }).count(), 1);
+    assert.equal(await dialog.getByRole("button", { name: "Save changes", exact: true }).count(), 1);
+    const newOnly = dialog.getByRole("radio", { name: "New assignments only", exact: true });
+    if (await newOnly.count()) assert.equal(await newOnly.isChecked(), true, "Never preselect changes to existing plans");
     const fits = await dialog.evaluate(el => {
       const rect = el.getBoundingClientRect();
       return rect.left >= -1 && rect.right <= innerWidth + 1 && rect.width > 0;
@@ -48,7 +51,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     await dialog.waitFor({ state: "hidden" });
   };
   const reviewApply = async (name, expectedTitle) => {
-    await dialog.getByRole("button", { name: /^Save and apply(?:…|\.\.\.)?$/ }).click();
+    await dialog.getByRole("radio", { name: "New assignments and selected existing plans", exact: true }).check();
+    assert.equal(await dialog.getByRole("button", { name: "Save changes", exact: true }).isEnabled(), false, "Require a preview to change existing plans");
     const checkbox = dialog.getByRole("checkbox", { name: new RegExp(name) });
     await checkbox.waitFor();
     assert((await checkbox.locator("..").textContent())?.includes(start), "Assignment label distinguishes its start date");
@@ -59,9 +63,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     const preview = dialog.getByRole("region", { name: "Change preview", exact: true });
     await preview.getByText(expectedTitle, { exact: false }).first().waitFor();
     assert.equal(await preview.getByText(/Unselected Reviewfixture/).count(), 0);
-    assert.equal(await dialog.getByRole("button", { name: "Save and apply changes", exact: true }).isEnabled(), true);
+    assert.equal(await dialog.getByRole("button", { name: "Save changes", exact: true }).isEnabled(), true);
   };
-  const confirm = async () => dismiss("Save and apply changes");
+  const confirm = async () => dismiss("Save changes");
   const assignedItems = (id) => prisma.assignedRoutineItem.findMany({
     where: { assignedRoutine: { programAssignmentId: id } },
     include: { assignedRoutine: true }, orderBy: { id: "asc" },
@@ -116,7 +120,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
 
   await addViaUI(currentHabit, "HABIT", "Stretch break new assignments only", "5 minutes");
   await expectDialog("/habits");
-  await dismiss("Save template only");
+  await dismiss("Save changes");
   assert((await sourceItems(habitRoutine.id)).some(item => item.title === "Stretch break new assignments only"));
   assert.deepEqual(await assignedItems(a.id), oldA, "Save-only must not modify the first active plan");
   assert.deepEqual(await assignedItems(b.id), oldB, "Save-only must not modify the second active plan");
@@ -124,6 +128,11 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await addViaUI(currentHabit, "HABIT", "Evening reflection", "3 minutes");
   await expectDialog("/habits");
   await reviewApply("^Selected", "Evening reflection");
+  // An existing-plan preview must be discarded if the coach changes the scope.
+  await dialog.getByRole("radio", { name: "New assignments only", exact: true }).check();
+  await dialog.getByRole("radio", { name: "New assignments and selected existing plans", exact: true }).check();
+  assert.equal(await dialog.getByRole("button", { name: "Save changes", exact: true }).isEnabled(), false);
+  await dialog.getByRole("button", { name: "Preview changes", exact: true }).click();
   const dates = dialog.getByRole("region", { name: "Change preview" }).getByText("Show dates", { exact: true });
   await dates.click();
   await dialog.getByText(new RegExp("^" + effective + "(,|$)")).waitFor();
@@ -204,7 +213,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const expectUnavailable = async (reason) => {
     const explanation = dialog.getByRole("note").filter({ hasText: reason });
     await explanation.waitFor();
-    assert.equal(await dialog.getByRole("button", { name: /^Save and apply/ }).count(), 0);
+    assert.equal(await dialog.getByRole("radio", { name: "New assignments and selected existing plans", exact: true }).isEnabled(), false);
   };
 
   const { program: nutrition, routine: nutritionRoutine } = await makeRoutineTemplate("NUTRITION", "QA review nutrition");
@@ -236,7 +245,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert(macroReview.changes.some(change => change.label.includes("189")), "The inspected draft includes the typed target");
   await expectDialog("/nutrition");
   await expectUnavailable(/nutrition|macro|targets/i);
-  await dismiss("Save template only");
+  await dismiss("Save changes");
   assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: nutrition.id } })).nutritionDefaults.proteinGrams, 189);
   assert.deepEqual(await snapshot(), macroBefore, "Saving macro defaults must not pretend to update the active plan");
   assert.deepEqual(await assignedItems(na.id), nutritionRows);
@@ -268,9 +277,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await addViaUI(legacyCard, "HABIT", "Legacy review blocked", "1 minute");
   await expectDialog("/habits");
   await dialog.getByRole("note").filter({ hasText: /older active assignment/i }).waitFor();
-  const unavailableSave = dialog.getByRole("button", { name: "Save template only", exact: true });
+  const unavailableSave = dialog.getByRole("button", { name: "Save changes", exact: true });
   assert.equal(await unavailableSave.count() === 0 || !(await unavailableSave.isEnabled()), true);
-  assert.equal(await dialog.getByRole("button", { name: /^Save and apply/ }).count(), 0);
+  assert.equal(await dialog.getByRole("radio", { name: "New assignments and selected existing plans", exact: true }).count(), 0);
   await dismiss("Discard edits");
   assert.deepEqual(await sourceItems(habitRoutine.id), savedBeforeLegacy);
   report("legacy live-linked plans show why saving is blocked before a coach can commit");
@@ -296,7 +305,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await expectDialog(workoutPath);
   assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: workout.id } })).name, "QA review workouts");
   await expectUnavailable(/workout|phase|session|revision/i);
-  await dismiss("Save template only");
+  await dismiss("Save changes");
   assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: workout.id } })).name, "QA review workouts changed");
   assert.deepEqual(await workouts(), workoutBefore, "Workout template saves must never replace assigned workouts");
   report("workout phase saves use the same in-place review; save-only preserves assigned sessions");
