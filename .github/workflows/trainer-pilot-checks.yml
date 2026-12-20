@@ -34,6 +34,7 @@ jobs:
         run: |
           npx tsx --test src/lib/reminder-push-policy.test.ts
           node --test tests/program-reminder-worker.test.mjs
+          python3 -B ../deploy/trainer-native/trainer-program-reminder-tick-test.py
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

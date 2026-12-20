@@ -30,12 +30,17 @@ workspace's existing calendar date, as it already does in the dashboard.
   Verify externally denied and inspect the existing service's true loopback
   binding; do not expose or assume a port. Only local service traffic with the
   independent `Authorization: Bearer …` credential may dispatch.
-- Use a scoped systemd oneshot/timer every 10 minutes with a <60s limit,
-  no proxy and no redirects, and restrict the request to that exact HTTPS-edge
-  denied loopback path. Read the runner token from a private environment or
-  credentials file; never emit it, a request trace, push endpoint, or keys to
-  logs. Record aggregate count fields only. Keep the service and timer
-  out of the standard app rollout until explicitly reviewed and approved.
+- The reviewed `trainer-program-reminders.service` and `.timer` templates
+  run every 10 minutes as the existing site user. Install the accompanying
+  `trainer-program-reminder-tick.py` as root-owned
+  `/usr/local/libexec/trainer-program-reminder-tick.py`. Set only
+  `TRAINER_PUSH_LOOPBACK_PORT` in root-owned
+  `/etc/trainer-program-reminders/loopback.env` after validating the binding.
+  Provision the same runner token as the app in the separate root-only
+  `runner-token` file in that directory; systemd loads it as a credential.
+  The helper talks directly to loopback, never follows redirects, and prints
+  validated aggregate counts only. Verify the unit/timer before installing
+  and keep them out of standard app rollout until explicitly approved.
 - In a disposable database, run '`node --import tsx scripts/reminder-push-db-fixture.mts`'
   with the canonical trainer_walk URL and an empty generated schema;
   every transport call is in-memory. Do not point it at production or staging.
