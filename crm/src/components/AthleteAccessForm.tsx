@@ -10,7 +10,7 @@ import { accessUrlToken, pilotInviteUrlToken } from "@/lib/access-url-token";
 
 type Mode = "login" | "register" | "forgot" | "verify" | "reset";
 const input = "mt-1 w-full rounded-xl border border-field-line bg-white px-4 py-3 text-field-forest";
-const primary = "w-full rounded-full bg-field-forest px-5 py-3 font-bold text-white disabled:opacity-50";
+const primary = "w-full rounded-full bg-field-forest px-5 py-3 font-bold text-field-mist disabled:opacity-50";
 const headings: Record<Mode,string> = { login: "Welcome back", register: "Create your account", forgot: "Reset your password", verify: "Finish creating your account", reset: "Choose a new password" };
 
 export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode; inviteRequired?: boolean }) {
@@ -121,9 +121,9 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
                 <span>I agree to the <Link href={athleteTermsPath} target="_blank" rel="noopener noreferrer" className="font-bold underline">Terms of Service<span className="sr-only"> (opens in a new tab)</span></Link>. This does not opt me in to optional data collection.</span>
               </label>
             )}
-            {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+            {error && <p role="alert" className="trainer-access-error rounded-xl p-3 text-sm">{error}</p>}
             <button disabled={busy || (needsToken && !token)} className={primary}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send secure email link" : mode === "register" || mode === "verify" ? "Create account" : "Update password"}</button>
-            {needsToken && link && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
+            {needsToken && link && !token && <p role="alert" className="trainer-access-error rounded-xl p-3 text-sm">This link is missing or invalid. Request a new one.</p>}
           </form>
         )}
         <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-field-forest">

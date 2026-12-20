@@ -12,7 +12,12 @@ import { publicSignupUrlToken } from "@/lib/access-url-token";
 const input = "mt-1 w-full rounded-xl border border-field-line bg-white px-4 py-3 text-field-forest";
 const button = "w-full rounded-full bg-field-forest px-5 py-3 font-bold text-white disabled:opacity-50";
 
-export function PublicSignupForm({ mode }: { mode: "request" | "complete" }) {
+export function PublicSignupForm({ mode, embedded = false, emailValue, onEmailChange }: {
+  mode: "request" | "complete";
+  embedded?: boolean;
+  emailValue?: string;
+  onEmailChange?: (email: string) => void;
+}) {
   const [verification, setVerification] = useState<{ token: string }>();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,28 +64,30 @@ export function PublicSignupForm({ mode }: { mode: "request" | "complete" }) {
     }
   }
 
-  return <main className="grid min-h-screen place-items-center bg-field-mist px-5 py-10 text-field-forest">
-    <section className="w-full max-w-md">
-      <Link href="/client"><BrandWordmark variant="on-light" subtitle="Athlete app" /></Link>
-      <h1 className="mt-9 text-3xl font-black">{mode === "request" ? "Create your account" : "Finish creating your account"}</h1>
-      {sent ? <div className="mt-5 space-y-2 rounded-2xl border border-field-line bg-white p-5" role="status">
+  const fields = sent ? <div className={embedded ? "mt-5 space-y-2 rounded-2xl border border-field-stone/60 bg-field-forest-inset p-5" : "mt-5 space-y-2 rounded-2xl border border-field-line bg-white p-5"} role="status">
         <strong>Check your email.</strong>
         <p>If this address can be used for a new account, you’ll get a link. It expires in 30 minutes.</p>
-        <button type="button" className="font-semibold underline" onClick={() => setSent(false)}>Use a different email</button>
+        <button type="button" className="font-semibold underline" onClick={() => { onEmailChange?.(""); setSent(false); }}>Use a different email</button>
       </div> : mode === "complete" && !verification?.token ? <p className="mt-4" role="status">{verification ? "This signup link is missing or invalid." : "Checking signup link…"}</p> :
         <form className="mt-6 space-y-4" onSubmit={submit}>
-          {mode === "request" ? <label className="block text-sm font-semibold">Email<input className={input} name="email" type="email" autoComplete="email" maxLength={254} required /></label> : <>
+          {mode === "request" ? <label className="block text-sm font-semibold">Email<input className={embedded ? "mt-1 w-full rounded-xl border border-field-stone bg-field-forest-inset px-4 py-3 text-field-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-field-moss" : input} name="email" type="email" autoComplete="email" value={emailValue} onChange={onEmailChange && (event => onEmailChange(event.target.value))} maxLength={254} required /></label> : <>
             <label className="block text-sm font-semibold">First name<input name="firstName" autoComplete="given-name" maxLength={80} required className={input} /></label>
             <label className="block text-sm font-semibold">Last name<input name="lastName" autoComplete="family-name" maxLength={80} required className={input} /></label>
             <label className="block text-sm font-semibold">Choose a password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required className={input} /></label>
             <label className="flex items-start gap-3 text-sm">
-              <input name="acceptTerms" type="checkbox" value="yes" required className="mt-0.5 size-5" />
+              <input name="acceptTerms" type="checkbox" value="yes" required className="mt-0.5 size-5 accent-field-forest" />
               <span>I agree to the <Link href={athleteTermsPath} target="_blank" rel="noopener noreferrer" className="font-bold underline">Terms of Service</Link>. This does not opt me in to optional data collection.</span>
             </label>
           </>}
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-          <button type="submit" disabled={busy} className={button}>{busy ? "Please wait…" : mode === "request" ? "Send verification link" : "Create account"}</button>
-        </form>}
+          {error && <p role="alert" className={embedded ? "text-sm text-[#f1b2ac]" : "text-sm text-red-800"}>{error}</p>}
+          <button type="submit" disabled={busy} className={embedded ? "w-full rounded-full bg-field-moss px-5 py-3 font-bold text-field-forest hover:bg-field-mist disabled:opacity-60" : button}>{busy ? "Please wait…" : mode === "request" ? "Send verification link" : "Create account"}</button>
+        </form>;
+  if (embedded) return fields;
+  return <main className="grid min-h-screen place-items-center bg-field-mist px-5 py-10 text-field-forest">
+    <section className="w-full max-w-md">
+      <Link href="/client"><BrandWordmark variant="on-light" subtitle="Athlete app" /></Link>
+      <h1 className="mt-9 text-3xl font-black">{mode === "request" ? "Create your account" : "Finish creating your account"}</h1>
+      {fields}
       <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-field-forest">
         {mode === "complete" && <Link href="/client/register">Request a new link</Link>}
         <Link href="/login">Sign in</Link>
