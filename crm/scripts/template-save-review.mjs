@@ -281,6 +281,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert(workoutBefore.length > 0);
   const workoutPath = "/workouts/programs/" + workout.id;
   await page.goto(origin + workoutPath);
+  await page.locator("summary").filter({ hasText: "Program and phase setup" }).click();
   const name = page.getByLabel("Program name", { exact: true });
   await name.fill("QA review workouts changed");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
