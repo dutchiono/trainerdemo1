@@ -81,6 +81,16 @@ try {
     assert.equal((session.user as { email: string })?.email, email);
   }
   await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
+  const { verifySyntheticTestAthlete } = await import("./synthetic-test-athlete-api.mjs");
+  await verifySyntheticTestAthlete({origin, prisma, coach: cp, trainer: tc, outsider: oc, athlete: bc, ordinaryClientId: uninvited.id});
+  pass("restricted coach test athletes: positive provenance, signed read-only preview, no login or payment, soft archive");
+
+  const testAccountsPage = await cp.newPage();
+  try {
+    const { verifyTestAccountsBrowser } = await import("./test-accounts-browser.mjs");
+    await verifyTestAccountsBrowser({ page: testAccountsPage, prisma, origin, expectedCoachEmail: owner.email });
+    pass("authorized phone menu creates, previews, exits and archives a synthetic test athlete without replacing the coach session");
+  } finally { await testAccountsPage.close(); }
 
   const { verifyFieldTheme } = await import("./trainer-field-theme-smoke.mjs");
   await verifyFieldTheme({ browser, phone, origin, engine, coachContext: tc, athleteContext: bc });

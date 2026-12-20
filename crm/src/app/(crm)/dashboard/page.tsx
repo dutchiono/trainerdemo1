@@ -45,9 +45,10 @@ export default async function DashboardPage() {
 
     const currentWeekSlots = programData?.currentWeekSlots || [];
     const todaySlot = currentWeekSlots.find((slot) => slot.isToday) || null;
-    const missedSlots = currentWeekSlots.filter((slot) => slot.status === "MISSED");
-    const scheduledThisWeek = currentWeekSlots.filter((slot) => slot.template).length;
-    const completedThisWeek = currentWeekSlots.filter((slot) => slot.status === "COMPLETED").length;
+    const plannedWorkouts = currentWeekSlots.flatMap((slot) => slot.workouts);
+    const missedWorkouts = plannedWorkouts.filter((workout) => workout.status === "MISSED");
+    const scheduledThisWeek = plannedWorkouts.length;
+    const completedThisWeek = plannedWorkouts.filter((workout) => workout.status === "COMPLETED").length;
 
     const latestCheckIn = client.checkIns[0] || null;
     const latestCheckInWeek = latestCheckIn?.weekOf?.toISOString().slice(0, 10) || null;
@@ -144,7 +145,7 @@ export default async function DashboardPage() {
         phaseName={programData?.phaseName || null}
         phaseGoal={programData?.phaseGoal || null}
         todaySlot={todaySlot}
-        missedSlots={missedSlots}
+        missedWorkouts={missedWorkouts}
         tasks={tasks}
         latestCoachReply={latestCoachReply}
         upcomingEvents={upcomingEvents}
