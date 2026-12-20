@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   let body:unknown;
   try {body=JSON.parse(raw);} catch {return NextResponse.json({error:"Check the template changes"},{status:400});}
   const requestData=templateReviewSchema.safeParse(body);
-  if(!requestData.success) return NextResponse.json({error:"Check the template changes and selected start date"},{status:400});
+  if(!requestData.success) return NextResponse.json({error:"Check the template changes"},{status:400});
   try {
     const actor={id:session.user.id,organizationId:session.user.organizationId,role:session.user.role};
     return NextResponse.json(await reviewTemplate(requestData.data,actor,secret),{headers:{"Cache-Control":"no-store"}});

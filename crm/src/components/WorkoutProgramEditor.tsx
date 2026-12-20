@@ -8,11 +8,14 @@ type Reference = { type: "SESSION_FOCUS" | "INTENSITY"; name: string; intent: st
 type LibraryExercise = { name: string; focus: string; role: string; subcategory: string; notes?: string; cues?: string; intent?: string; defaultRest?: string; defaultIntensity?: string; defaultTarget?: string; videoUrl?: string };
 type ExerciseFields = { movement: string; sets: string; reps: string; target: string; intensity: string; intensityDescription: string; rest: string; cues: string; intent: string; videoUrl: string };
 type WeekOverride = Partial<ExerciseFields>;
-type Exercise = ExerciseFields & { libraryFocus: string; libraryRole: string; weekOverrides: Record<string, WeekOverride> };
-type Workout = { name: string; dayLabel: string; scheduledDays: number[]; sessionFocus: string; bodyFocus: string; purpose: string; exercises: Exercise[] };
+type Exercise = ExerciseFields & { sourceId?: string; libraryFocus: string; libraryRole: string; weekOverrides: Record<string, WeekOverride> };
+type Workout = { sourceId?: string; name: string; dayLabel: string; scheduledDays: number[]; sessionFocus: string; bodyFocus: string; purpose: string; exercises: Exercise[] };
 export type WorkoutProgramDraft = { revisionId?: string; name: string; description: string; durationWeeks: number; phaseName: string; phaseOverview: string; phaseGoal: string; phaseStage: "START" | "MIDDLE" | "END" | "CUSTOM"; startWeek: number; endWeek: number; trackKey: string; workouts: Workout[] };
 
 const input = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2";
+function copyWorkout(workout: Workout): Workout {
+  return { ...structuredClone(workout), sourceId: undefined, name: `${workout.name} copy`, exercises: workout.exercises.map((exercise) => ({ ...structuredClone(exercise), sourceId: undefined })) };
+}
 const emptyExercise: Exercise = { movement: "", libraryFocus: "", libraryRole: "", sets: "", reps: "", target: "", intensity: "", intensityDescription: "", rest: "", cues: "", intent: "", videoUrl: "", weekOverrides: {} };
 
 function ExerciseLookup({ value, entries, onSelect, label = "Exercise" }: { value: string; entries: LibraryExercise[]; onSelect: (name: string) => void; label?: string }) {
@@ -114,7 +117,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
       const next = result.revisionId ? { ...draft, revisionId: result.revisionId } : draft;
       setDraft(next);
       setSavedDraft(next);
-      if (result.revisionId && !draft.revisionId) router.replace(`/workouts/programs/${programId}?phase=${result.revisionId}`);
+      if (result.revisionId) router.replace(`/workouts/programs/${programId}?phase=${result.revisionId}`);
       else router.refresh();
     }, () => {
       setDraft(savedDraft);
@@ -127,7 +130,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
     const source = sessionLibrary.find((item) => item.id === sessionToCopy);
     if (!source) return;
     const workout = structuredClone(source.workout);
-    setDraft((current) => ({ ...current, workouts: [...current.workouts, { ...workout, name: `${workout.name} copy` }] }));
+    setDraft((current) => ({ ...current, workouts: [...current.workouts, copyWorkout(workout)] }));
     setActiveWorkout(draft.workouts.length);
     setSessionToCopy("");
   }
@@ -158,7 +161,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
           <input value={workout.name} onChange={(event) => setWorkout(workoutIndex, { name: event.target.value })} placeholder="Session name" className={input} />
           <input value={workout.dayLabel} onChange={(event) => setWorkout(workoutIndex, { dayLabel: event.target.value })} placeholder="Day label" className={input} />
           <select value={workout.sessionFocus} onChange={(event) => setWorkout(workoutIndex, { sessionFocus: event.target.value })} className={input}>{focusOptions.map((option) => <option key={option}>{option}</option>)}</select>
-          <div className="flex gap-1"><button type="button" disabled={workoutIndex === 0} onClick={() => { setActiveWorkout(workoutIndex - 1); setDraft((current) => ({ ...current, workouts: moved(current.workouts, workoutIndex, workoutIndex - 1) })); }} aria-label="Move session left" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 disabled:opacity-30">←</button><button type="button" disabled={workoutIndex === draft.workouts.length - 1} onClick={() => { setActiveWorkout(workoutIndex + 1); setDraft((current) => ({ ...current, workouts: moved(current.workouts, workoutIndex, workoutIndex + 1) })); }} aria-label="Move session right" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 disabled:opacity-30">→</button><button type="button" onClick={() => { setActiveWorkout(workoutIndex + 1); setDraft((current) => ({ ...current, workouts: [...current.workouts.slice(0, workoutIndex + 1), { ...structuredClone(workout), name: `${workout.name} copy` }, ...current.workouts.slice(workoutIndex + 1)] })); }} className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-bold">Copy</button><button type="button" onClick={() => { setActiveWorkout(Math.max(0, workoutIndex - 1)); setDraft((current) => ({ ...current, workouts: current.workouts.filter((_, index) => index !== workoutIndex) })); }} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove</button></div>
+          <div className="flex gap-1"><button type="button" disabled={workoutIndex === 0} onClick={() => { setActiveWorkout(workoutIndex - 1); setDraft((current) => ({ ...current, workouts: moved(current.workouts, workoutIndex, workoutIndex - 1) })); }} aria-label="Move session left" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 disabled:opacity-30">←</button><button type="button" disabled={workoutIndex === draft.workouts.length - 1} onClick={() => { setActiveWorkout(workoutIndex + 1); setDraft((current) => ({ ...current, workouts: moved(current.workouts, workoutIndex, workoutIndex + 1) })); }} aria-label="Move session right" className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 disabled:opacity-30">→</button><button type="button" onClick={() => { setActiveWorkout(workoutIndex + 1); setDraft((current) => ({ ...current, workouts: [...current.workouts.slice(0, workoutIndex + 1), copyWorkout(workout), ...current.workouts.slice(workoutIndex + 1)] })); }} className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-bold">Copy</button><button type="button" onClick={() => { setActiveWorkout(Math.max(0, workoutIndex - 1)); setDraft((current) => ({ ...current, workouts: current.workouts.filter((_, index) => index !== workoutIndex) })); }} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700">Remove</button></div>
           <div className="lg:col-span-4"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-[#6B665E]">Program days</span><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7].map((day) => { const active = workout.scheduledDays.includes(day); return <button key={day} type="button" aria-pressed={active} onClick={() => setWorkout(workoutIndex, { scheduledDays: active ? (workout.scheduledDays.length > 1 ? workout.scheduledDays.filter((item) => item !== day) : workout.scheduledDays) : [...workout.scheduledDays, day].sort() })} className={`rounded-full px-3 py-1.5 text-xs font-bold ${active ? "bg-[#2A2926] text-white" : "border border-[#BDB2A1] bg-white text-[#6B665E]"}`}>Day {day}</button>; })}</div></div>
           <input value={workout.bodyFocus} onChange={(event) => setWorkout(workoutIndex, { bodyFocus: event.target.value })} placeholder="Body focus" className={`${input} lg:col-span-2`} />
           <input value={workout.purpose} onChange={(event) => setWorkout(workoutIndex, { purpose: event.target.value })} placeholder="Session purpose" className={`${input} lg:col-span-3`} />

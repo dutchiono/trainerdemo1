@@ -37,6 +37,7 @@ export default async function EditWorkoutProgramPage({ params, searchParams }: {
     endWeek: creatingPhase ? nextEnd : revision.endWeek,
     trackKey: revision.trackKey,
     workouts: revision.templates.map((workout) => ({
+      sourceId: creatingPhase ? undefined : workout.logicalId || workout.id,
       name: workout.name,
       dayLabel: workout.dayLabel,
       scheduledDays: workout.scheduledDays,
@@ -45,7 +46,7 @@ export default async function EditWorkoutProgramPage({ params, searchParams }: {
       purpose: text(workout.purpose),
       exercises: workout.exercises.map((exercise) => {
         const libraryEntry = exerciseLibrary.find((entry) => entry.name === exercise.movement);
-        return { movement: exercise.movement, libraryFocus: libraryEntry?.focus || "", libraryRole: libraryEntry?.role || "", sets: text(exercise.sets), reps: text(exercise.reps), target: text(exercise.target), intensity: text(exercise.intensity), intensityDescription: text(exercise.intensityDescription), rest: text(exercise.rest), cues: text(exercise.cues), intent: text(exercise.intent), videoUrl: text(exercise.videoUrl) || text(libraryEntry?.videoUrl), weekOverrides: (exercise.weekOverrides && typeof exercise.weekOverrides === "object" && !Array.isArray(exercise.weekOverrides) ? exercise.weekOverrides : {}) as Record<string, Record<string, string>> };
+        return { sourceId: creatingPhase ? undefined : exercise.logicalId || exercise.id, movement: exercise.movement, libraryFocus: libraryEntry?.focus || "", libraryRole: libraryEntry?.role || "", sets: text(exercise.sets), reps: text(exercise.reps), target: text(exercise.target), intensity: text(exercise.intensity), intensityDescription: text(exercise.intensityDescription), rest: text(exercise.rest), cues: text(exercise.cues), intent: text(exercise.intent), videoUrl: text(exercise.videoUrl) || text(libraryEntry?.videoUrl), weekOverrides: (exercise.weekOverrides && typeof exercise.weekOverrides === "object" && !Array.isArray(exercise.weekOverrides) ? exercise.weekOverrides : {}) as Record<string, Record<string, string>> };
       }),
     })),
   };
