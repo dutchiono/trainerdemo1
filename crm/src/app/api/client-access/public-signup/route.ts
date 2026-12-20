@@ -65,35 +65,38 @@ export async function POST(request: Request) {
     const token = accessToken();
     const tokenHash = publicSignupDigest(organizationId, token);
     const quota = { purpose: "SIGNUP" as const, email: { startsWith: quotaPrefix } };
-    try {
-      const queued = await prisma.$transaction(async tx => {
-        if (await ineligible(tx, email)) return false;
-        // Serializable count/reservation; incorrect concurrent callers cannot
-        // all pass the shared limit simultaneously. Preserve reservations when
-        // transport fails and after completion until the cooldown passes.
-        const [minuteCount, dayCount, recipientCount] = await Promise.all([
-          tx.clientAccessToken.count({ where: { ...quota, requestedAt: { gte: minute } } }),
-          tx.clientAccessToken.count({ where: { ...quota, requestedAt: { gte: day } } }),
-          tx.clientAccessToken.count({ where: { ...quota, email: { startsWith: recipientPrefix }, requestedAt: { gte: day } } }),
-        ]);
-        if (minuteCount >= 6 || dayCount >= 100 || recipientCount >= 3) return false;
-        const current = await tx.clientAccessToken.findUnique({ where: { email_purpose: { email: scopedKey, purpose: "SIGNUP" } } });
-        if (current && current.requestedAt >= tenMinutes) return false;
-        if (current) await tx.clientAccessToken.update({ where: { id: current.id }, data: { tokenHash, expiresAt, requestedAt: now } });
-        else await tx.clientAccessToken.create({ data: { email: scopedKey, purpose: "SIGNUP", tokenHash, expiresAt, requestedAt: now } });
-        const pruneBefore = new Date(now.getTime() - 2 * 86_400_000);
-        await tx.clientAccessToken.deleteMany({ where: {
-          purpose: "SIGNUP", expiresAt: { lt: pruneBefore },
-          OR: [{ email: { startsWith: quotaPrefix } }, { email: { startsWith: prefix } }],
-        } });
-        const quotaNonce = accessToken();
-        await tx.clientAccessToken.create({ data: {
-          email: recipientPrefix + quotaNonce, purpose: "SIGNUP",
-          tokenHash: publicSignupDigest(organizationId, "quota:" + quotaNonce), requestedAt: now, expiresAt: expiresQuotas,
-        } });
-        return true;
-      }, { isolationLevel: "Serializable" });
-      if (queued) after(async () => {
+    // Do not make the response timing depend on whether an address is
+    // registered, throttled, or sent a message by the configured transport.
+    after(async () => {
+      try {
+        const queued = await prisma.$transaction(async tx => {
+          if (await ineligible(tx, email)) return false;
+          // Serializable count/reservation; incorrect concurrent callers cannot
+          // all pass the shared limit simultaneously. Preserve reservations when
+          // transport fails and after completion until the cooldown passes.
+          const [minuteCount, dayCount, recipientCount] = await Promise.all([
+            tx.clientAccessToken.count({ where: { ...quota, requestedAt: { gte: minute } } }),
+            tx.clientAccessToken.count({ where: { ...quota, requestedAt: { gte: day } } }),
+            tx.clientAccessToken.count({ where: { ...quota, email: { startsWith: recipientPrefix }, requestedAt: { gte: day } } }),
+          ]);
+          if (minuteCount >= 6 || dayCount >= 100 || recipientCount >= 3) return false;
+          const current = await tx.clientAccessToken.findUnique({ where: { email_purpose: { email: scopedKey, purpose: "SIGNUP" } } });
+          if (current && current.requestedAt >= tenMinutes) return false;
+          if (current) await tx.clientAccessToken.update({ where: { id: current.id }, data: { tokenHash, expiresAt, requestedAt: now } });
+          else await tx.clientAccessToken.create({ data: { email: scopedKey, purpose: "SIGNUP", tokenHash, expiresAt, requestedAt: now } });
+          const pruneBefore = new Date(now.getTime() - 2 * 86_400_000);
+          await tx.clientAccessToken.deleteMany({ where: {
+            purpose: "SIGNUP", expiresAt: { lt: pruneBefore },
+            OR: [{ email: { startsWith: quotaPrefix } }, { email: { startsWith: prefix } }],
+          } });
+          const quotaNonce = accessToken();
+          await tx.clientAccessToken.create({ data: {
+            email: recipientPrefix + quotaNonce, purpose: "SIGNUP",
+            tokenHash: publicSignupDigest(organizationId, "quota:" + quotaNonce), requestedAt: now, expiresAt: expiresQuotas,
+          } });
+          return true;
+        }, { isolationLevel: "Serializable" });
+        if (!queued) return;
         const sent = await sendMail({
           to: email,
           subject: "Verify your email for DeLoCo Training",
@@ -102,12 +105,12 @@ export async function POST(request: Request) {
             "\n\nThis link works once and expires in 30 minutes. Ignore it if you didn’t request it.",
         });
         if (!sent) console.error("[public-athlete-signup] email delivery failed");
-      });
-    } catch (error) {
-      if (!(error && typeof error === "object" && "code" in error && ["P2002", "P2034"].includes(String(error.code)))) {
-        console.error("[public-athlete-signup] request failed");
+      } catch (error) {
+        if (!(error && typeof error === "object" && "code" in error && ["P2002", "P2034"].includes(String(error.code)))) {
+          console.error("[public-athlete-signup] request failed");
+        }
       }
-    }
+    });
     // Do not reveal existence, throttling, or delivery to the submitter.
     return accepted();
   }
