@@ -28,7 +28,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   };
   const start = shift(today, -3);
   const effective = shift(today, 2);
-  const offset = 5;
+  const startDayOfWeek = new Date(start + "T12:00:00Z").getUTCDay();
+  const startOffset = (startDayOfWeek + 6) % 7;
+  const offset = startOffset + 5; // Trainer projects program day offsets from the Monday containing start.
   const assign = (client, ids) => post("/api/workouts/assign", { ...ids, clientId: client.id, startsOn: start }, 201);
   const dialog = page.getByRole("dialog", { name: "Review template changes", exact: true });
   const expectDialog = async (where) => {
@@ -122,6 +124,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await addViaUI(currentHabit, "HABIT", "Evening reflection", "3 minutes");
   await expectDialog("/habits");
   await reviewApply("^Selected", "Evening reflection");
+  const dates = dialog.getByRole("region", { name: "Change preview" }).getByText("Show dates", { exact: true });
+  await dates.click();
+  await dialog.getByText(new RegExp("^" + effective + "(,|$)")).waitFor();
   assert.deepEqual(await assignedItems(a.id), oldA, "Preview must not mutate assigned data");
   assert.deepEqual(await assignedItems(b.id), oldB);
   await confirm();
@@ -139,7 +144,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     where: { sourceItemId: original.id, assignedRoutine: { programAssignmentId: a.id, dayOffset } },
     include: { assignedRoutine: true },
   });
-  const originalPast = await originalActive(0);
+  const originalPast = await originalActive(startOffset);
   const log = await prisma.dailyCoachingLog.create({ data: {
     clientId: selected.id, dayKey: start, itemKey: "fixture-history", assignmentId: a.id,
     kind: "HABIT", title: "Mindful breathing", target: "4 minutes", actual: "4 minutes", status: "COMPLETED",
@@ -157,7 +162,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await confirm();
   assert.equal((await originalActive(offset + 1)).target, "7 minutes");
   assert.equal((await originalActive(offset)).target, "Coach override", "Specific coach edits take precedence");
-  assert.deepEqual(await originalActive(0), originalPast, "Past rows must remain byte-identical");
+  assert.deepEqual(await originalActive(startOffset), originalPast, "Past rows must remain byte-identical");
 
   await sourceArticle().getByRole("button", { name: "Remove", exact: true }).click();
   await expectDialog("/habits");
@@ -168,7 +173,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert(!remainingOriginalRows.some(item => item.assignedRoutine.dayOffset === offset + 1 && item.active));
   assert.equal((await originalActive(offset)).target, "Coach override");
   assert.equal((await originalActive(offset)).active, true);
-  assert.deepEqual(await originalActive(0), originalPast);
+  assert.deepEqual(await originalActive(startOffset), originalPast);
   assert.deepEqual(await assignedItems(b.id), oldB);
   assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: log.id } }), log);
   report("template target edits and removals affect only eligible future rows and preserve coach overrides and past history");
