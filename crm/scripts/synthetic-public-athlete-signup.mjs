@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
+import http from "node:http";
+import { fileURLToPath } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { createHash } from "node:crypto";
@@ -30,7 +32,7 @@ const smtp = net.createServer(socket => {
       remaining = remaining.slice(at + 2);
       if (body !== null) {
         if (line !== ".") { body += line + "\r\n"; continue; }
-        deliveries.push({ to, text: body.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, x) => String.fromCharCode(parseInt(x, 16))) });
+        deliveries.push({ to, raw: body });
         body = null;
         socket.write("250 delivery recorded locally\r\n");
       } else if (/^EHLO /i.test(line)) socket.write("250-disposable.example.test\r\n250 AUTH PLAIN\r\n");
@@ -47,6 +49,19 @@ const smtp = net.createServer(socket => {
 });
 smtp.listen(0, "127.0.0.1");
 await once(smtp, "listening");
+const resendDeliveries = [];
+const resend = http.createServer(async (request, response) => {
+  if (request.method !== "POST" || request.url !== "/emails" || request.headers.authorization !== "Bearer fixture-only") {
+    response.writeHead(400).end();
+    return;
+  }
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  resendDeliveries.push(JSON.parse(body));
+  response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: "synthetic" }));
+});
+resend.listen(0, "127.0.0.1");
+await once(resend, "listening");
 const engine = process.env.TRAINER_TEST_BROWSER === "webkit" ? webkit : chromium;
 let app, browser;
 const endpoint = origin + "/api/client-access/public-signup";
@@ -55,9 +70,17 @@ const dispatch = (data, at = origin, via = endpoint) => fetch(via, {
 });
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 async function start(withMailer) {
-  const mail = withMailer ? { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port),
-    SMTP_USER: "ci@example.test", SMTP_PASS: "fixture-only", RESEND_FROM_EMAIL: "ci@example.test" } : {};
-  app = spawn(process.execPath, ["./node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3122"], {
+  const args = [];
+  let mail = {};
+  if (withMailer === "smtp") {
+    mail = { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port),
+      SMTP_USER: "ci@example.test", SMTP_PASS: "fixture-only", RESEND_FROM_EMAIL: "ci@example.test" };
+  } else if (withMailer === "resend") {
+    args.push("--require", fileURLToPath(new URL("./synthetic-resend-only.cjs", import.meta.url)));
+    mail = { RESEND_API_KEY: "fixture-only", TRAINER_FIXTURE_RESEND_PORT: String(resend.address().port),
+      MAIL_FROM: "DeLoCo Training <alerts@example.test>" };
+  }
+  app = spawn(process.execPath, [...args, "./node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3122"], {
     env: { ...process.env, ...mail, APP_URL: origin, NEXTAUTH_URL: origin, TRAINER_SIGNUP_MODE: "open" }, stdio: "ignore",
   });
   for (let i = 0; i < 80; i++) {
@@ -74,18 +97,66 @@ async function stop() {
   await closed;
 }
 function tokenIn(link) { return new URLSearchParams(new URL(link).hash.slice(1)).get("token"); }
-async function signupLink(address) {
-  for (let i = 0; i < 100; i++) {
-    const delivered = deliveries.find(m => m.to === address);
-    if (delivered) {
-      const link = delivered.text.match(/http:\/\/127\.0\.0\.1:3122\/client\/verify-signup#[a-zA-Z0-9_=-]+/)?.[0];
-      assert(link, "fixture mail includes a browser-only verification link");
-      assert.equal(new URL(link).search, "");
-      return link;
+function mimeParts(raw) {
+  const split = (value) => {
+    const i = value.indexOf("\r\n\r\n");
+    assert(i >= 0, "Expected MIME header and body");
+    return [value.slice(0, i), value.slice(i + 4)];
+  };
+  const [headers, body] = split(raw);
+  assert.match(headers, /multipart\/alternative/i);
+  const boundary = headers.match(/boundary="?([^"\r\n;]+)"?/i)?.[1];
+  assert(boundary, "Expected MIME alternative boundary");
+  return Object.fromEntries(body.split("--" + boundary).slice(1, -1).map(part => {
+    const [head, data] = split(part.trimStart());
+    const type = head.match(/^Content-Type:\s*text\/(plain|html)/im)?.[1];
+    assert(type, "Unexpected MIME part");
+    const encoding = head.match(/^Content-Transfer-Encoding:\s*(\S+)/im)?.[1]?.toLowerCase();
+    if (encoding === "base64") return [type, Buffer.from(data, "base64").toString("utf8")];
+    if (encoding === "quoted-printable") {
+      const bytes = data.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/ig, (_, x) => String.fromCharCode(parseInt(x, 16)));
+      return [type, Buffer.from(bytes, "latin1").toString("utf8")];
     }
+    return [type, data];
+  }));
+}
+async function waitForMessage(messages, predicate) {
+  for (let i = 0; i < 100; i++) {
+    const message = messages.find(predicate);
+    if (message) return message;
     await wait(100);
   }
-  throw new Error("No synthetic verification message arrived");
+  throw new Error("No synthetic account message arrived");
+}
+async function checkAccountMessage(parts, route, action, openLink = false) {
+  const { plain, html } = parts;
+  assert(plain && html, "Deliver both plain and HTML parts");
+  assert.match(plain, /^DeLoCo Training\s/);
+  assert.match(plain, /once and expires in 30 minutes/);
+  const link = plain.split(/\r?\n/).find(line => line.startsWith(origin + route + "#token="));
+  assert(link, "Plain text has the original browser-only token link");
+  assert.equal(new URL(link).search, "");
+  assert.match(tokenIn(link), /^[a-zA-Z0-9_-]{43}$/);
+  assert.doesNotMatch(html, /<img\b|<script\b|<link\b/i);
+  assert.match(html, /bgcolor="#A5C45E"/);
+  const emailPage = await browser.newPage({ viewport: { width: 320, height: 720 } });
+  await emailPage.setContent(html);
+  await emailPage.getByText("DeLoCo Training", { exact: true }).first().waitFor();
+  const cta = emailPage.getByRole("link", { name: action, exact: true });
+  assert.equal(await cta.getAttribute("href"), link);
+  assert.equal(await emailPage.getByRole("link", { name: link, exact: true }).getAttribute("href"), link);
+  const box = await cta.boundingBox();
+  assert(box && box.height >= 44, "CTA offers a mobile-size tap target");
+  assert.equal(await emailPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (openLink) {
+    await cta.click();
+    await emailPage.waitForURL(url => url.origin === origin && url.pathname === route);
+  } else await emailPage.close();
+  return { link, page: emailPage };
+}
+async function signupLink(address, openLink = false) {
+  const mail = await waitForMessage(deliveries, m => m.to === address);
+  return checkAccountMessage(mimeParts(mail.raw), "/client/verify-signup", "Verify email", openLink);
 }
 try {
   await start(false);
@@ -93,7 +164,7 @@ try {
   const noToken = await prisma.clientAccessToken.count({ where: { email: { endsWith: ":blocked-mail@example.test" } } });
   assert.equal(noToken, 0);
   await stop();
-  await start(true);
+  await start("smtp");
   const email = "open-verification@example.test";
   const payload = { firstName: "Open", lastName: "Fixture", password: "synthetic-fixture-use-only", acceptedTermsVersion: "2026-12-12" };
   assert.equal((await dispatch({ action: "request", email }, "https://untrusted.example.test")).status, 403);
@@ -141,7 +212,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/login");
   await page.getByRole("button", { name: "Send verification link", exact: true }).click();
   await page.getByText("Check your email.", { exact: true }).waitFor();
-  const link = await signupLink(email);
+  const { link, page: signupPage } = await signupLink(email, true);
   assert.equal((await dispatch({ action: "request", email })).status, 202);
   assert.equal(await prisma.user.count({ where: { email } }), 0, "No user until proved email possession");
   assert.equal(await prisma.client.count({ where: { email } }), 0, "No lead until proved email possession");
@@ -154,16 +225,17 @@ try {
   assert.equal(await prisma.user.count({ where: { email: "wrong-tenant@example.test" } }), 0);
   assert.equal((await dispatch({ action: "complete", token, email: existingAddress, ...payload })).status, 400, "Caller cannot supply a different address");
 
-  await page.goto(link);
-  await page.getByLabel("First name", { exact: true }).waitFor();
-  assert.equal(new URL(page.url()).hash, "");
-  assert.equal(await page.getByLabel("Invitation code").count(), 0);
-  await page.getByLabel("First name", { exact: true }).fill(payload.firstName);
-  await page.getByLabel("Last name", { exact: true }).fill(payload.lastName);
-  await page.getByLabel("Choose a password", { exact: true }).fill(payload.password);
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await page.waitForURL("**/onboarding");
+  await page.close();
+  const verifiedPage = signupPage;
+  await verifiedPage.getByLabel("First name", { exact: true }).waitFor();
+  assert.equal(new URL(verifiedPage.url()).hash, "");
+  assert.equal(await verifiedPage.getByLabel("Invitation code").count(), 0);
+  await verifiedPage.getByLabel("First name", { exact: true }).fill(payload.firstName);
+  await verifiedPage.getByLabel("Last name", { exact: true }).fill(payload.lastName);
+  await verifiedPage.getByLabel("Choose a password", { exact: true }).fill(payload.password);
+  await verifiedPage.getByRole("checkbox").check();
+  await verifiedPage.getByRole("button", { name: "Create account", exact: true }).click();
+  await verifiedPage.waitForURL("**/onboarding");
   const user = await prisma.user.findUniqueOrThrow({ where: { email } });
   const lead = await prisma.client.findUniqueOrThrow({ where: { userId: user.id } });
   assert.equal(user.role, "CLIENT");
@@ -171,8 +243,8 @@ try {
   assert.equal(lead.status, "LEAD");
   assert.equal(lead.assignedTrainerId, null);
   assert.equal(lead.optionalCoachingDataOptInAt, null);
-  assert.equal((await page.request.post(origin + "/api/clients/" + lead.id + "/activate-pilot", { data: {} })).status(), 403);
-  const simResponse = await page.request.post(origin + "/api/onboarding/billing/simulate-payment", {
+  assert.equal((await verifiedPage.request.post(origin + "/api/clients/" + lead.id + "/activate-pilot", { data: {} })).status(), 403);
+  const simResponse = await verifiedPage.request.post(origin + "/api/onboarding/billing/simulate-payment", {
     data: { clientId: lead.id, kind: "invoice", targetId: "does-not-exist" },
   });
   assert.equal(simResponse.status(), 409, "Public enrollment disables testing-only simulations");
@@ -182,18 +254,39 @@ try {
 
   const race = "profile-created-after-email@example.test";
   assert.equal((await dispatch({ action: "request", email: race })).status, 202);
-  const raceToken = tokenIn(await signupLink(race));
+  const raceToken = tokenIn((await signupLink(race)).link);
   const raced = await prisma.client.create({ data: { organizationId: organization.id, email: race, firstName: "New", lastName: "Pre-existing", status: "LEAD" } });
   assert.equal((await dispatch({ action: "complete", token: raceToken, ...payload })).status, 409);
   assert.deepEqual(await prisma.client.findUnique({ where: { id: raced.id } }), raced);
   assert.equal(await prisma.user.count({ where: { email: race } }), 0);
   assert.equal(deliveries.filter(m => m.to === email).length, 1);
   assert(!deliveries.some(m => [existingAddress, "coach@example.test"].includes(m.to)), "Never email a new signup link to an existing address");
+  const resetResponse = await dispatch({ email, purpose: "RESET" }, origin, origin + "/api/client-access/request");
+  assert.equal(resetResponse.status, 200);
+  const resetMail = await waitForMessage(deliveries, m => m.to === email && m.raw.includes("Reset your DeLoCo Training password"));
+  const reset = await checkAccountMessage(mimeParts(resetMail.raw), "/client/reset", "Reset password", true);
+  await reset.page.getByRole("heading", { name: /reset.*password/i }).waitFor();
+  const newPassword = "new-fixture-password-valid";
+  const completeReset = () => dispatch({ token: tokenIn(reset.link), purpose: "RESET", password: newPassword }, origin, origin + "/api/client-access/complete");
+  assert((await completeReset()).ok);
+  assert(!(await completeReset()).ok, "Reset link is single-use");
+  await reset.page.close();
+
+  await stop();
+  await start("resend");
+  const resendAddress = "resend-fixture@example.test";
+  assert.equal((await dispatch({ action: "request", email: resendAddress })).status, 202);
+  const envelope = await waitForMessage(resendDeliveries, m => m.to?.[0] === resendAddress);
+  assert.equal(envelope.from, "DeLoCo Training <alerts@example.test>");
+  assert.equal(envelope.subject, "Verify your email for DeLoCo Training");
+  await checkAccountMessage({ plain: envelope.text, html: envelope.html }, "/client/verify-signup", "Verify email");
+  console.log("PASS branded verification and reset over SMTP, accessible mobile CTA and same-token text fallback; Resend payload exercised with local mock");
   console.log("PASS verified public registration, same-origin, no sender fail-closed, no CRM claim, other tenant, resend cooldown, single-use, role preservation");
 } finally {
   await browser?.close();
   await stop();
   for (const socket of sockets) socket.destroy();
   smtp.close();
+  resend.close();
   await prisma.$disconnect();
 }

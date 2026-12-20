@@ -14,6 +14,33 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
   const save = (page, slug) => screenshots ? page.screenshot({ path: join(screenshots, engine + "-" + slug + ".png"), animations: "disabled" }) : undefined;
   const style = (locator, property) => locator.evaluate((el, key) => getComputedStyle(el).getPropertyValue(key), property);
   const noOverflow = async (page) => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "page must fit viewport");
+  // A route must load the actual hashed stylesheet for this build, not
+  // just happen to paint a similar background with fallback HTML.
+  const sharedAssets = new Set();
+  async function sharedField(page, ground = mist, ink = forest) {
+    const current = await page.evaluate(() => {
+      const css = getComputedStyle(document.body);
+      return {
+        ground: css.backgroundColor,
+        ink: css.color,
+        font: css.fontFamily,
+        assets: Array.from(document.styleSheets, sheet => sheet.href)
+          .filter(Boolean)
+          .map(href => new URL(href))
+          .filter(url => url.origin === location.origin && /^\/_next\/static\/.+\.css$/.test(url.pathname))
+          .map(url => url.pathname),
+      };
+    });
+    assert.equal(current.ground, ground, page.url());
+    assert.equal(current.ink, ink, page.url());
+    assert.match(current.font, /^Arial,/i, page.url());
+    assert(current.assets.length, "Missing deployed CSS for " + page.url());
+    if (sharedAssets.size === 0) current.assets.forEach(css => sharedAssets.add(css));
+    else {
+      for (const css of sharedAssets) if (!current.assets.includes(css)) sharedAssets.delete(css);
+      assert(sharedAssets.size, "No common deployed stylesheet on " + page.url());
+    }
+  }
   const channels = (color) => color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number);
   const luminance = (color) => channels(color).map(ch => ch / 255).map(ch => ch <= 0.04045 ? ch / 12.92 : ((ch + 0.055) / 1.055) ** 2.4)
     .reduce((sum, ch, i) => sum + ch * [0.2126, 0.7152, 0.0722][i], 0);
@@ -23,12 +50,13 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert((L[0] + 0.05) / (L[1] + 0.05) >= 4.5, "Small text must be readable: " + ink + " / " + ground);
   };
 
-  for (const [name, options] of [["phone", phone], ["desktop", { viewport: { width: 1440, height: 960 } }]]) {
+  for (const [name, options] of [["phone", phone], ["tablet", { viewport: { width: 768, height: 1024 }, hasTouch: true }], ["desktop", { viewport: { width: 1440, height: 960 } }]]) {
     const guest = await browser.newContext(options);
     try {
       const page = await guest.newPage();
       await page.goto(origin + "/");
       await page.getByText("New athletes need the invitation code supplied by their coach.", { exact: false }).waitFor();
+      await sharedField(page);
       const main = page.locator("main");
       const headline = page.getByRole("heading", { level: 1 });
       assert.equal(await style(main, "background-color"), mist);
@@ -40,6 +68,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
 
       await page.getByRole("link", { name: "Sign in", exact: true }).click();
       await page.waitForURL("**/login");
+      await sharedField(page);
       assert.equal(await style(main, "background-color"), forest);
       const login = page.getByRole("button", { name: "Sign in", exact: true });
       assert.equal(await style(login, "background-color"), moss);
@@ -53,6 +82,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
 
       await page.goto(origin + "/client/forgot");
       await page.getByRole("heading", { name: "Reset your password" }).waitFor();
+      await sharedField(page);
       assert.equal(await style(page.locator("main"), "background-color"), mist);
       const send = page.getByRole("button", { name: "Send secure email link" });
       assert.equal(await style(send, "background-color"), forest);
@@ -65,7 +95,45 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
         await invalid.waitFor();
         assert.equal(await style(invalid, "background-color"), "rgb(248, 236, 234)");
         await checkContrast(invalid, "rgb(248, 236, 234)");
+        await sharedField(page);
         await noOverflow(page);
+      }
+      const guestRoutes = [
+        ["/client", forest],
+        ["/client/register", mist],
+        ["/client/verify-signup", mist, "Public signup is not enabled."],
+        ["/legal/privacy", mist, "Privacy Notice"],
+        ["/legal/terms", mist, "Terms of Service"],
+        ["/open", forest, "Open your workspace"],
+        ["/project-costs", forest, "Trainer CRM"],
+        ["/trainer-theme-qa-missing", mist, "We couldn’t find that page", 404],
+      ];
+      for (const [route, background, title, status = 200] of guestRoutes) {
+        const response = await page.goto(origin + route);
+        assert.equal(response?.status(), status, route);
+        const heading = page.locator("main").getByRole("heading", { level: 1 });
+        if (title) assert.equal(await heading.innerText(), title, route);
+        else await heading.waitFor();
+        await sharedField(page);
+        assert.equal(await style(page.locator("main"), "background-color"), background, route);
+        await noOverflow(page);
+        if (route === "/project-costs") {
+          const rates = page.getByRole("region", { name: "Work and rates" });
+          assert.equal(await style(rates, "overflow-x"), "auto");
+          if (name === "phone") assert(await rates.evaluate(el => el.scrollWidth > el.clientWidth), "phone can scroll the wide table without clipping the entire page");
+        }
+        if (route === "/trainer-theme-qa-missing") {
+          const recover = page.getByRole("link", { name: "Sign in", exact: true });
+          assert.equal(await recover.getAttribute("referrerpolicy"), "no-referrer");
+          await recover.click();
+          await page.waitForURL("**/login");
+          assert.equal(await page.evaluate(() => document.referrer), "", "status navigation never forwards the failed URL");
+        }
+      }
+      for (const route of ["/client/login", "/admin", "/onboarding", "/test-accounts"]) {
+        await page.goto(origin + route);
+        await page.waitForURL("**/login");
+        await sharedField(page);
       }
     } finally { await guest.close(); }
   }
@@ -100,7 +168,16 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     await coach.getByRole("button", { name: "Skip guide" }).click();
     await coach.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Help: restart coach guide");
     await noOverflow(coach);
+    await sharedField(coach);
     await save(coach, "coach-onboarding");
+    await coach.setViewportSize({ width: 768, height: 1024 });
+    for (const route of ["/dashboard", "/clients", "/workouts", "/nutrition", "/habits", "/onboarding"]) {
+      const response = await coach.goto(origin + route);
+      assert.equal(response?.status(), 200, route);
+      assert.equal(new URL(coach.url()).pathname, route);
+      await sharedField(coach);
+      assert.equal(await style(workspace, "background-color"), mist);
+    }
   } finally { await coach.close(); }
 
   const athlete = await athleteContext.newPage();
@@ -137,7 +214,16 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await style(athleteHelp, "position"), "static");
     assert.equal(await athleteHelp.innerText(), "Help");
     await noOverflow(athlete);
+    await sharedField(athlete);
     await save(athlete, "athlete-onboarding-dark");
+    for (const route of ["/dashboard", "/workouts", "/coaching", "/profile"]) {
+      const response = await athlete.goto(origin + route);
+      assert.equal(response?.status(), 200, route);
+      assert.equal(new URL(athlete.url()).pathname, route);
+      await athlete.locator('.client-shell[data-client-theme="dark"]').waitFor();
+      await sharedField(athlete);
+      assert.equal(await style(shell, "background-color"), forest);
+    }
     await athlete.evaluate(() => localStorage.removeItem("trainer-client-theme"));
   } finally { await athlete.close(); }
 }

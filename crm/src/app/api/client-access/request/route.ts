@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { mailerStatus, sendMail } from "@/lib/mailer";
+import { accountEmail } from "@/lib/account-email";
 import { accessToken, tokenHash, accessLifetimeMs, accessCooldownMs, organizationSlug, accessLink, clientAccessOrigin } from "@/lib/client-access";
 
 const schema = z.object({ email: z.string().trim().toLowerCase().email().max(254), purpose: z.literal("RESET") });
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     if (!claimed.count) return generic();
   }
   const link = accessLink(origin, purpose, token);
-  const sent = await sendMail({ to: email, subject: "Reset your DeLoCo Training password", text: "Open this secure link to " + "reset your password" + ":\n\n" + link + "\n\nThis link expires in 30 minutes and can only be used once. If you did not request this, ignore this email." });
+  const sent = await sendMail({ to: email, ...accountEmail("password-reset", link) });
   if (!sent) {
     await prisma.clientAccessToken.deleteMany({ where: { tokenHash: data.tokenHash } });
     return NextResponse.json({ error: "Email could not be sent. Please try again or contact your coach." }, { status: 503 });
