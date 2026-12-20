@@ -8,7 +8,6 @@ import { CreateWorkoutProgram } from "@/components/CreateWorkoutProgram";
 import { ClientTrainingWeek } from "@/components/client/ClientTrainingWeek";
 import { getViewMode } from "@/lib/view-mode";
 import {
-  buildWeekSlots,
   getClientWorkspaceData,
 } from "@/lib/client-experience";
 
@@ -26,7 +25,7 @@ export default async function WorkoutsPage({
 
   if (view.clientView) {
     const requestedWeek = query.week ? Number(query.week) : NaN;
-    const { todayKey, programData } = await getClientWorkspaceData({
+    const { programData } = await getClientWorkspaceData({
       organizationId,
       userId: session.user.id,
       role: session.user.role,
@@ -65,13 +64,7 @@ export default async function WorkoutsPage({
       requestedWeek <= programData.durationWeeks
         ? requestedWeek
         : programData.currentWeek;
-    const slots = initialWeek === programData.currentWeek ? programData.currentWeekSlots : buildWeekSlots({
-      startsOn: programData.startsOn,
-      weekNumber: initialWeek,
-      todayKey,
-      templates: programData.templates,
-      sessions: programData.sessions,
-    });
+    const slots = initialWeek===programData.currentWeek ? programData.currentWeekSlots : programData.requestedWeekSlots;
 
     return (
       <ClientTrainingWeek

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { markedTestAthleteIds } from "@/lib/test-athlete-roster";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientForm } from "@/components/ClientForm";
 
@@ -15,8 +16,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const query = await searchParams;
   const status = query.status?.toUpperCase();
   const selectedStatus = status && clientStatuses.has(status) ? status as "LEAD" | "ACTIVE" | "PAUSED" | "INACTIVE" : null;
+  const testIds = await markedTestAthleteIds(session.user.organizationId);
   const clients = await prisma.client.findMany({
-    where: { organizationId: session.user.organizationId, ...(selectedStatus ? { status: selectedStatus } : {}) },
+    where: { organizationId: session.user.organizationId, ...(selectedStatus ? { status: selectedStatus } : {}), ...(testIds.length ? { id: { notIn: testIds } } : {}) },
     include: {
       assignedTrainer: { select: { name: true } },
       programAssignments: {

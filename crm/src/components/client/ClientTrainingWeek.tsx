@@ -83,10 +83,7 @@ export function ClientTrainingWeek({
       <section className="divide-y divide-[var(--c-border)]">
         {slots.map((slot) => {
           const isHighlighted = selectedDay === slot.dayNumber;
-          const completedExercises = slot.session?.results.filter((r) => r.completed).length || 0;
-          const totalExercises = slot.template?.exercises.length || 0;
-          const directAction = totalExercises > 0 && slot.status === "IN_PROGRESS" ? "Resume workout"
-            : totalExercises > 0 && slot.status === "TODAY" ? "Start workout" : null;
+
 
           return (
             <div
@@ -115,52 +112,59 @@ export function ClientTrainingWeek({
               </div>
 
               {/* Right Workout Card or Rest Day */}
-              {slot.template ? (
-                <Link
-                  href={`/workouts/${slot.template.id}?week=${weekNumber}${directAction ? "&mode=log" : ""}`}
+              {slot.workouts.length ? (
+                <div className="min-w-0 space-y-2">
+                {slot.workouts.map((workout) => {
+                  const completedExercises = workout.session?.results.filter((r) => r.completed).length || 0;
+                  const totalExercises = workout.template.exercises.length;
+                  const directAction = totalExercises > 0 && workout.status === "IN_PROGRESS" ? "Resume workout"
+                    : totalExercises > 0 && workout.status === "TODAY" ? "Start workout" : null;
+                  return (
+                <Link key={workout.template.id}
+                  href={`/workouts/${workout.template.id}?week=${weekNumber}${directAction ? "&mode=log" : ""}`}
                   className={`group flex items-center justify-between gap-3 rounded-2xl p-4 transition ${
-                    slot.status === "COMPLETED"
+                    workout.status === "COMPLETED"
                       ? "bg-[var(--c-accent)] text-[var(--c-accent-on)] shadow-sm"
-                      : slot.status === "IN_PROGRESS"
+                      : workout.status === "IN_PROGRESS"
                         ? "border-2 border-[var(--c-accent)] bg-[var(--c-surface)] text-[var(--c-ink)] shadow-[var(--c-shadow)]"
                         : "border border-[var(--c-border)] bg-[var(--c-surface)] text-[var(--c-ink)] shadow-[var(--c-shadow)] hover:border-[var(--c-accent)]"
                   }`}
                 >
                   <div className="min-w-0">
                     <strong className="block truncate text-base font-black">
-                      {slot.template.name}
+                      {workout.template.name}
                     </strong>
                     <div
                       className={`mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold ${
-                        slot.status === "COMPLETED" ? "opacity-90" : "text-[var(--c-muted)]"
+                        workout.status === "COMPLETED" ? "opacity-90" : "text-[var(--c-muted)]"
                       }`}
                     >
-                      {slot.status === "COMPLETED" && (
+                      {workout.status === "COMPLETED" && (
                         <span>
                           Completed · {completedExercises || totalExercises}/{totalExercises} exercises
                         </span>
                       )}
-                      {slot.status === "IN_PROGRESS" && (
+                      {workout.status === "IN_PROGRESS" && (
                         <span className="text-[var(--c-accent)]">
                           In progress · {completedExercises}/{totalExercises} exercises
                         </span>
                       )}
-                      {slot.status === "SKIPPED" && <span>Skipped · {totalExercises} exercises</span>}
-                      {slot.status === "MISSED" && (
+                      {workout.status === "SKIPPED" && <span>Skipped · {totalExercises} exercises</span>}
+                      {workout.status === "MISSED" && (
                         <>
                           <span className="text-[var(--c-miss-ink)]">Missed</span>
                           <span>· {totalExercises} exercises</span>
                         </>
                       )}
-                      {slot.status === "TODAY" && (
+                      {workout.status === "TODAY" && (
                         <>
                           <span className="text-[var(--c-accent)]">Today</span>
                           <span>· {totalExercises} exercises</span>
                         </>
                       )}
-                      {slot.status === "UPCOMING" && (
+                      {workout.status === "UPCOMING" && (
                         <span>
-                          {slot.template.sessionFocus} · {totalExercises} exercises
+                          {workout.template.sessionFocus} · {totalExercises} exercises
                         </span>
                       )}
                     </div>
@@ -168,7 +172,7 @@ export function ClientTrainingWeek({
 
                   {directAction ? (
                     <span className="max-w-20 shrink-0 text-right text-xs font-bold text-[var(--c-accent-text)]">{directAction}</span>
-                  ) : slot.status === "COMPLETED" ? (
+                  ) : workout.status === "COMPLETED" ? (
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/20">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="size-4">
                         <path d="M5 13l4 4L19 7" />
@@ -182,6 +186,9 @@ export function ClientTrainingWeek({
                     </span>
                   )}
                 </Link>
+                  );
+                })}
+                </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-[var(--c-border)] px-4 py-3 text-xs font-semibold text-[var(--c-muted)]">
                   Rest &amp; recovery

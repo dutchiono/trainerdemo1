@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - name: Test access, calendar, reminders and workout history
-        run: npx tsx --test src/lib/client-access.test.ts src/lib/program-phases.test.ts src/lib/routine-schedule.test.ts src/lib/workout-history.test.ts src/lib/template-additions.test.ts src/lib/template-nutrition-targets.test.ts src/lib/template-nutrition-sync.test.ts src/lib/workout-sync-lineage.test.ts src/lib/workout-sync-server.test.ts tests/appointment-time.test.mjs tests/calendar-week.test.mjs tests/schedule-reminders.test.mjs
+        run: npx tsx --test src/lib/client-access.test.ts src/lib/program-phases.test.ts src/lib/routine-schedule.test.ts src/lib/workout-history.test.ts src/lib/template-additions.test.ts src/lib/template-nutrition-targets.test.ts src/lib/template-nutrition-sync.test.ts src/lib/workout-sync-lineage.test.ts src/lib/workout-sync-server.test.ts src/lib/assigned-routine-resolution.test.ts tests/appointment-time.test.mjs tests/calendar-week.test.mjs tests/schedule-reminders.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

@@ -21,6 +21,7 @@ const trainerOnlyPrefixes = [
   "/onboarding/setup",
   "/programs",
   "/team",
+  "/test-accounts",
   "/training-library",
   "/workouts/programs",
 ];
@@ -40,6 +41,8 @@ export function PreviewAwareCrmShell({
   role,
   alertCount,
   guideAccountId,
+  canManageTestAccounts,
+  testPreview,
 }: {
   children: ReactNode;
   isClient: boolean;
@@ -49,13 +52,15 @@ export function PreviewAwareCrmShell({
   role: string;
   alertCount: number;
   guideAccountId: string;
+  canManageTestAccounts: boolean;
+  testPreview: boolean;
 }) {
   const pathname = usePathname();
   const showClientShell = isClient || (clientView && !isTrainerOnlyRoute(pathname));
 
   if (showClientShell) {
     return (
-      <ClientAppShell isPreview={!isClient} athleteName={athleteName}>
+      <ClientAppShell isPreview={!isClient} athleteName={athleteName} testPreview={testPreview}>
         {children}
         <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} />
       </ClientAppShell>
@@ -69,6 +74,7 @@ export function PreviewAwareCrmShell({
         userName={userName}
         role={role}
         alertCount={alertCount}
+        canManageTestAccounts={canManageTestAccounts}
       />
       <main className="min-w-0 px-4 py-6 md:ml-64 md:px-8 md:py-8 xl:px-10">
         <ViewModeSwitch clientView={false} />

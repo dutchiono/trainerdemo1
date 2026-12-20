@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { PreviewAwareCrmShell } from "@/components/PreviewAwareCrmShell";
 import { getViewMode } from "@/lib/view-mode";
+import { mayManageTestAthletes } from "@/lib/test-athlete-access";
 import { prisma } from "@/lib/prisma";
 
 export default async function CrmLayout({ children }: { children: React.ReactNode }) {
@@ -38,6 +39,8 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
       userName={session.user.name || "Coach"}
       role={session.user.role}
       guideAccountId={session.user.id}
+      canManageTestAccounts={await mayManageTestAthletes(session.user)}
+      testPreview={view.testPreview === true}
       alertCount={alertCount}
     >
       {children}

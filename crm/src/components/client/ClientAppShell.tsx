@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -139,13 +139,35 @@ export function ClientAppShell({
   children,
   isPreview,
   athleteName,
+  testPreview = false,
 }: {
   children: ReactNode;
   isPreview: boolean;
   athleteName: string;
+  testPreview?: boolean;
 }) {
   const pathname = usePathname();
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
+
+  const [closingTest, setClosingTest] = useState(false);
+  const [closeError, setCloseError] = useState("");
+
+  async function exitTestView() {
+    if (closingTest) return;
+    setCloseError("");
+    setClosingTest(true);
+    try {
+      const response = await fetch("/api/test-athletes", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "close" }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.href !== "/test-accounts") throw new Error("Could not exit the test view.");
+      window.location.assign("/test-accounts");
+    } catch {
+      setCloseError("Could not exit the test view. Try again.");
+      setClosingTest(false);
+    }
+  }
 
   function toggleTheme() {
     setStoredTheme(theme === "dark" ? "light" : "dark");
@@ -160,21 +182,22 @@ export function ClientAppShell({
         data-client-theme={theme}
         className="client-shell min-h-screen transition-colors duration-200"
       >
-        {isPreview && (
+        {(isPreview || testPreview) && (
           <div className="sticky top-0 z-40 border-b border-[var(--c-border)] bg-[var(--c-surface)]/95 px-4 py-2 text-xs backdrop-blur">
             <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="size-2 shrink-0 rounded-full bg-[var(--c-accent)]" />
                 <span className="truncate font-semibold text-[var(--c-muted)]">
-                  Client preview · <strong className="text-[var(--c-ink)]">{athleteName}</strong>
+                  {testPreview ? "Test view (read-only)" : "Client preview"} · <strong className="text-[var(--c-ink)]">{athleteName}</strong>
                 </span>
               </div>
-              <form action="/api/view-mode/trainer">
-                <button className="shrink-0 rounded-full bg-[var(--c-accent-soft)] px-3 py-1 font-bold text-[var(--c-accent-text)] transition hover:opacity-85">
-                  Trainer view
-                </button>
-              </form>
+              {testPreview
+                ? <button type="button" onClick={() => void exitTestView()} disabled={closingTest} className="min-h-10 shrink-0 rounded-full bg-[var(--c-accent-soft)] px-3 py-1 font-bold text-[var(--c-accent-text)] transition hover:opacity-85 disabled:opacity-50">{closingTest ? "Exiting…" : "Exit test view"}</button>
+                : <form action="/api/view-mode/trainer">
+                    <button className="shrink-0 rounded-full bg-[var(--c-accent-soft)] px-3 py-1 font-bold text-[var(--c-accent-text)] transition hover:opacity-85">Trainer view</button>
+                  </form>}
             </div>
+            {closeError && <p role="alert" className="mx-auto mt-2 max-w-lg text-[var(--c-miss-ink)]">{closeError}</p>}
           </div>
         )}
 
