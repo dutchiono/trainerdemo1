@@ -494,6 +494,9 @@ try {
     const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
     await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
     pass("coach assigned habits collapse by name and preserve independent day edits");
+    const { verifyCoachTemplateAdditions } = await import("./coach-template-additions.mjs");
+    await verifyCoachTemplateAdditions({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
+    pass("coach preview and explicit apply stay on the selected assignment and date");
   } finally {
     await editor.close();
     await recurringContext.close();
