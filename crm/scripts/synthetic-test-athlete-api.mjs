@@ -20,7 +20,9 @@ export async function verifySyntheticTestAthlete({origin, prisma, coach, trainer
   for(const key of ["userId","email","phone","stripeCustomerId","assignedTrainerId"]) assert.equal(client[key],null);
   assert.equal(await prisma.user.count(),beforeUsers);
   assert.equal(await prisma.auditEvent.count({where:{organizationId:client.organizationId,entityId:client.id,action:"athlete.test_fixture.created.v1"}}),1);
-  const program=await prisma.program.create({data:{organizationId:client.organizationId,kind:"HABIT",name:"Synthetic test plan",status:"ACTIVE",durationWeeks:2}});
+  const made=await coach.request.post(origin+"/api/programs",{data:{kind:"HABIT",name:"Synthetic test plan",durationWeeks:2}});
+  assert.equal(made.status(),201,await made.text());
+  const program=await made.json();
   const attach=(context,extra={})=>context.request.post(origin+"/api/workouts/assign",{headers:{origin},data:{
     clientId:item.id,testAccountId:item.id,habitProgramId:program.id,startsOn:new Date().toISOString().slice(0,10),...extra,
   }});
