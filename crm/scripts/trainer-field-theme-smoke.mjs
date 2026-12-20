@@ -220,7 +220,12 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
       const response = await athlete.goto(origin + route);
       assert.equal(response?.status(), 200, route);
       assert.equal(new URL(athlete.url()).pathname, route);
-      await athlete.locator('.client-shell[data-client-theme="dark"]').waitFor();
+      await athlete.waitForFunction(({ forest, mist }) => {
+        const el = document.querySelector('.client-shell[data-client-theme="dark"]');
+        if (!el) return false;
+        const computed = getComputedStyle(el);
+        return computed.backgroundColor === forest && computed.color === mist;
+      }, { forest, mist });
       await sharedField(athlete);
       assert.equal(await style(shell, "background-color"), forest);
     }
