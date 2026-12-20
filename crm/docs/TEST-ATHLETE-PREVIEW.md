@@ -1,0 +1,7 @@
+# Coach-only test athletes
+
+Test athletes are synthetic fixtures created inside Trainer, not login accounts. Only the two explicitly approved, current active owner/admin identities in the Trainer workspace can create, open or archive them. Existing coaches remain signed in as themselves. Opening a test athlete uses a ten-minute, signed, same-origin read-only preview of the existing athlete routes. It does not create a session or password for the athlete. Leaving preview removes the browser’s test view. No external mail, payment, booking, or other data-writing operations are allowed while preview is open.
+
+Each fixture is born inactive, visibly named as a test, unassigned, and has no email, login, contact or billing identity. A durable audit creation record and clean current record are both required. The ordinary preview route does not accept that test ID. Archiving appends a dedicated audit record; there is no delete, and archived profiles cannot reopen. Older ordinary profiles are not identified by names, missing emails or guesses; normal authorized staff preview remains available under its existing rules for those profiles, but they're not covered by this feature and cannot be archived here.
+
+The feature uses existing audit/client tables and existing session secret. No migration, external provider, live signup settings, or credential changes are needed. Synthetic CI runs with disposable data and cannot authorize arbitrary production sign-ins.

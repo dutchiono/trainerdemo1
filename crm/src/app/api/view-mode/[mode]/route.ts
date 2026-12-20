@@ -2,6 +2,8 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isMarkedTestAthlete } from "@/lib/test-athlete-access";
+import { testAthleteCookie } from "@/lib/test-athlete-cookie";
 import { previewClientCookie, viewModeCookie } from "@/lib/view-mode";
 
 function publicUrl(request: Request, pathname: string) {
@@ -20,6 +22,7 @@ export async function GET(request: Request, context: { params: Promise<{ mode: s
   if (mode !== "client" || session.user.role === "CLIENT") {
     response.cookies.delete(viewModeCookie);
     response.cookies.delete(previewClientCookie);
+    response.cookies.delete(testAthleteCookie);
     return response;
   }
   const requestedId = new URL(request.url).searchParams.get("clientId");
@@ -27,7 +30,7 @@ export async function GET(request: Request, context: { params: Promise<{ mode: s
   const client = requestedId
     ? await prisma.client.findFirst({ where: { id: requestedId, organizationId }, select: { id: true } })
     : await prisma.client.findFirst({ where: { organizationId, status: "ACTIVE" }, select: { id: true }, orderBy: [{ email: "asc" }, { createdAt: "asc" }] });
-  if (!client) return NextResponse.redirect(publicUrl(request, "/clients"));
+  if (!client || await isMarkedTestAthlete(client.id)) return NextResponse.redirect(publicUrl(request, "/clients"));
   response.cookies.set(viewModeCookie, "client", { httpOnly: true, sameSite: "lax", path: "/" });
   response.cookies.set(previewClientCookie, client.id, { httpOnly: true, sameSite: "lax", path: "/" });
   return response;
