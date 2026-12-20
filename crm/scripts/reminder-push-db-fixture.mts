@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
-import { createRequire, registerHooks } from "node:module";
+import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
 if (!["postgresql://qa:qa@127.0.0.1:55461/trainer_walk", "postgresql://qa:qa@127.0.0.1:55463/trainer_walk"]
   .includes(process.env.DATABASE_URL ?? "")) throw new Error("Requires disposable trainer_walk fixture");
 // Next replaces its server-only marker with this empty implementation when
 // bundling server modules. Reuse that same resolution only inside this fixture.
-const require = createRequire(import.meta.url);
+const load = createRequire(import.meta.url);
+// The CI fixture runs on Node 22+, while the app intentionally uses Node 20 types.
+type ResolveHook = (specifier: string, context: unknown,
+  nextResolve: (specifier: string, context: unknown) => unknown) => unknown;
+const { registerHooks } = load("node:module") as {
+  registerHooks: (hooks: { resolve: ResolveHook }) => { deregister: () => void };
+};
 const marker = registerHooks({ resolve(specifier, context, nextResolve) {
   return specifier === "server-only"
-    ? { url: pathToFileURL(require.resolve("next/dist/compiled/server-only/empty.js")).href, shortCircuit: true }
+    ? { url: pathToFileURL(load.resolve("next/dist/compiled/server-only/empty.js")).href, shortCircuit: true }
     : nextResolve(specifier, context);
 } });
 const { prisma } = await import("../src/lib/prisma");
