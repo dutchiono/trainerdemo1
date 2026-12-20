@@ -284,7 +284,7 @@ try {
     update: { content: { billing: { enabled: false } } },
     create: { organizationId: org.id, content: { billing: { enabled: false } } },
   });
-  await verifyOnboardingConfirmation({ origin, coachContext: cp, athleteContext: ac, clientId: lead.id, prisma });
+  await verifyOnboardingConfirmation({ origin, coachContext: cp, athleteContext: ac, clientId: lead.id, otherClientId: uninvited.id, prisma });
   pass("coach and athlete onboarding: failed save retains draft; pending submission is single; completion and deliberate edit are distinct");
 
   await prisma.onboardingTemplate.upsert({
