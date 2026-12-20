@@ -32,6 +32,34 @@ export async function verifyTestAccountsBrowser({ page, prisma, origin, expected
     select: { userId: true, email: true, phone: true, stripeCustomerId: true, status: true } });
   assert.deepEqual(isolated, { userId: null, email: null, phone: null, stripeCustomerId: null, status: "INACTIVE" });
   assert.equal(await prisma.user.count(), usersBefore, "No email-login User created");
+
+  const fixtureProgramName = "Sample Browser Test Habits";
+  const template = await page.request.post(origin + "/api/programs", {
+    headers: { origin }, data: { kind: "HABIT", name: fixtureProgramName, durationWeeks: 4 },
+  });
+  assert.equal(template.status(), 201);
+  const { id: habitProgramId } = await template.json();
+  await page.getByRole("link", { name: "Assign program to " + testName, exact: true }).click();
+  await page.waitForURL("**/client-editor?testAccount=*");
+  await page.getByRole("heading", { name: "Assign test program", exact: true }).waitFor();
+  await page.getByRole("button", { name: "New client program", exact: true }).click();
+  const picker = page.locator('select[name="clientId"]');
+  assert.equal(await picker.inputValue(), athlete.id, "The editor defaults to the selected test athlete");
+  assert.deepEqual(await picker.locator("option").evaluateAll(options => options.map(option => option.value)), ["", athlete.id],
+    "Real clients are not selectable from the test assignment editor");
+  await page.locator('select[name="habitProgramId"]').selectOption(habitProgramId);
+  const assignment = page.waitForResponse(response => response.url() === origin + "/api/workouts/assign" &&
+    response.request().method() === "POST");
+  await page.getByRole("button", { name: "Create client program", exact: true }).click();
+  const assigned = await assignment;
+  assert.equal(assigned.status(), 201, await assigned.text());
+  const { id: assignmentId } = await assigned.json();
+  const savedAssignment = await prisma.programAssignment.findUniqueOrThrow({
+    where: { id: assignmentId }, select: { clientId: true, habitProgramId: true },
+  });
+  assert.deepEqual(savedAssignment, { clientId: athlete.id, habitProgramId });
+  await page.getByRole("link", { name: "Back to test accounts", exact: true }).click();
+  await page.waitForURL("**/test-accounts");
   const open = page.getByRole("button", { name: "Open test view for " + testName, exact: true });
   await open.click();
   await page.waitForURL("**/dashboard");

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { availableTestAthletes, mayManageTestAthletes } from "@/lib/test-athlete-access";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
 import { ClientProgramStatusButton } from "@/components/ClientProgramStatusButton";
@@ -12,17 +13,28 @@ import {
   zonedDateKey,
 } from "@/lib/client-experience";
 
-export default async function ClientEditorPage() {
+export default async function ClientEditorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ testAccount?: string | string[] }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
   const organizationId = session.user.organizationId;
+  const { testAccount } = await searchParams;
+  let fixture: Awaited<ReturnType<typeof availableTestAthletes>>[number] | null = null;
+  if (testAccount !== undefined) {
+    if (typeof testAccount !== "string" || !testAccount || !(await mayManageTestAthletes(session.user))) notFound();
+    [fixture] = await availableTestAthletes(prisma, organizationId, testAccount);
+    if (!fixture) notFound();
+  }
   const [organization, clients, programs, assignments] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
       where: { id: organizationId },
       select: { timezone: true },
     }),
-    prisma.client.findMany({
+    fixture ? Promise.resolve([{ id: fixture.id, firstName: fixture.firstName, lastName: "" }]) : prisma.client.findMany({
       where: { organizationId, status: { in: ["LEAD", "ACTIVE", "PAUSED"] } },
       select: { id: true, firstName: true, lastName: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -43,7 +55,7 @@ export default async function ClientEditorPage() {
       orderBy: { name: "asc" },
     }),
     prisma.programAssignment.findMany({
-      where: { program: { organizationId } },
+      where: { program: { organizationId }, ...(fixture ? { clientId: fixture.id } : {}) },
       include: {
         client: { select: { id: true, firstName: true, lastName: true } },
         program: {
@@ -97,13 +109,23 @@ export default async function ClientEditorPage() {
     <>
       <PageHeader
         eyebrow="PROGRAMMING"
-        title="Client programs"
-        description="Assign workout, nutrition, and habit templates, then manage each client’s live version."
+        title={fixture ? "Assign test program" : "Client programs"}
+        description={fixture
+          ? "Choose existing workout, nutrition, or habit templates for this test athlete. No real client receives this assignment."
+          : "Assign workout, nutrition, and habit templates, then manage each client’s live version."}
       />
+      {fixture && <div className="mb-5 flex flex-wrap items-center gap-3">
+        <span className="break-words rounded border border-field-line bg-white px-3 py-2 text-sm font-bold text-field-forest">
+          Test athlete · {fixture.firstName}
+        </span>
+        <Link href="/test-accounts" className="font-semibold text-field-forest underline">Back to test accounts</Link>
+      </div>}
       <ClientProgramForm
+        defaultClientId={fixture?.id}
+        testAccountId={fixture?.id}
         clients={clients.map((client) => ({
           id: client.id,
-          name: `${client.firstName} ${client.lastName}`,
+          name: `${client.firstName} ${client.lastName}`.trim(),
         }))}
         workoutPrograms={programs
           .filter((program) =>
@@ -164,12 +186,12 @@ export default async function ClientEditorPage() {
                   className="border-t border-field-line align-top"
                 >
                   <td className="py-3 pr-4">
-                    <Link
+                    {fixture ? <strong>{fixture.firstName}</strong> : <Link
                       href={`/clients/${assignment.client.id}`}
                       className="font-black underline"
                     >
                       {assignment.client.firstName} {assignment.client.lastName}
-                    </Link>
+                    </Link>}
                   </td>
                   <td className="py-3 pr-4">
                     <strong>{assignment.status}</strong>

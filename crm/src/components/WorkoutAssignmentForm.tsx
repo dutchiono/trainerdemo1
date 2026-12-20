@@ -10,6 +10,7 @@ export function ClientProgramForm({
   habitPrograms,
   today,
   defaultClientId,
+  testAccountId,
 }: {
   clients: { id: string; name: string }[];
   workoutPrograms: { id: string; name: string }[];
@@ -17,6 +18,7 @@ export function ClientProgramForm({
   habitPrograms: { id: string; name: string }[];
   today: string;
   defaultClientId?: string;
+  testAccountId?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -61,6 +63,7 @@ export function ClientProgramForm({
       onSubmit={submit}
       className="mb-6 grid gap-2 border-y border-field-line py-4 md:grid-cols-2 xl:grid-cols-4"
     >
+      {testAccountId && <input type="hidden" name="testAccountId" value={testAccountId} />}
       <div className="flex items-center justify-between gap-3 md:col-span-2 xl:col-span-4">
         <h2 className="text-lg font-black">New client program</h2>
         <button type="button" onClick={() => { setOpen(false); setMessage(""); }} className="text-sm font-bold underline">Cancel</button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 type TestAthlete = { id: string; name: string; status: string; createdAt: string };
 type Action = "create" | "open" | "archive" | "list";
@@ -144,6 +145,8 @@ export function TestAccountsPanel() {
                       aria-label={"Open test view for " + athlete.name} disabled={Boolean(pending) || Boolean(remove)}>
                       {pending?.action === "open" && pending.id === athlete.id ? "Opening…" : "Open test view"}
                     </button>
+                    <Link className={outlined + " inline-flex items-center"} href={"/client-editor?testAccount=" + encodeURIComponent(athlete.id)}
+                      aria-label={"Assign program to " + athlete.name}>Assign program</Link>
                     <button type="button" className={secondary} onClick={() => setRemove(athlete)}
                       aria-label={"Remove " + athlete.name} disabled={Boolean(pending) || Boolean(remove)}>Remove</button>
                   </div>
