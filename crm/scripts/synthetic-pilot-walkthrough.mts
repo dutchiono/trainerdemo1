@@ -500,7 +500,8 @@ try {
     const proteinUpdate = await prisma.programAssignmentOverride.findFirstOrThrow({ where: {
       programAssignmentId: String(targetAssignment.id), category: "NUTRITION_TEMPLATE", field: "proteinGrams",
     } });
-    const tomorrow = new Date(starts.getTime() + 86400000).toISOString().slice(0, 10);
+    const actualToday = new Date(wall(new Date()).slice(0, 10) + "T12:00:00Z");
+    const tomorrow = new Date(actualToday.getTime() + 86400000).toISOString().slice(0, 10);
     assert.equal(proteinUpdate.effectiveOn?.toISOString().slice(0, 10), tomorrow);
     assert.equal((proteinUpdate.value as { target?: number }).target, 200);
 
@@ -519,7 +520,7 @@ try {
         await weeklyTargets.getByText(target, { exact: true }).waitFor();
         assert.equal(await weeklyTargets.getByText(target, { exact: true }).count(), 1);
       }
-      if (starts.getUTCDay() !== 0) {
+      if (actualToday.getUTCDay() !== 0) {
         await weeklyTargets.getByTestId("weekly-nutrition-proteinGrams").getByText("200 g", { exact: true }).waitFor();
       }
       assert.equal(await today.getByText("Target: 140 g", { exact: true }).count(), 0);
