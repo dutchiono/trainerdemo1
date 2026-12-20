@@ -364,7 +364,7 @@ try {
   pass("athlete checks the simulated Stripe success control; invoice, payment and audit records agree");
 
   const { verifyProgramReminderBrowser } = await import("./program-reminders-browser.mjs");
-  await verifyProgramReminderBrowser({ browser, phone, athleteContext: ac, origin });
+  await verifyProgramReminderBrowser({ browser, phone, athleteContext: ac, athleteId: user.id, origin });
   pass("Today program reminders honor Home Screen guidance, opt-in, denial, reload, account-owned status and opt-out");
 
 

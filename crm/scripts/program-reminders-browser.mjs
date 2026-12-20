@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 // Drive the actual signed-in Today view on both browser engines. The OS permission dialog,
 // service worker subscription transport, and server responses are fixture-only here; the
 // backend tests cover account ownership separately, and neither suite sends real push messages.
-export async function verifyProgramReminderBrowser({ browser, phone, athleteContext, origin }) {
+export async function verifyProgramReminderBrowser({ browser, phone, athleteContext, athleteId, origin }) {
   const context = await browser.newContext({ ...phone, timezoneId: "Asia/Tokyo", storageState: await athleteContext.storageState() });
   try {
-    await context.addInitScript(() => {
+    await context.addInitScript((accountId) => {
+      // Other walkthrough cases exercise the first-run guide. Don't let the modal
+      // cover the Today reminder controls in this independent context.
+      localStorage.setItem(`trainer-workspace-guide-v2:${accountId}:athlete`, "yes");
       const fixtureEndpoint = "https://push.example.test/deploy-fixture";
       const manager = {
         async getSubscription() {
@@ -37,7 +40,7 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
       Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
         register: async () => ({ active: true, pushManager: manager }),
       } });
-    });
+    }, athleteId);
 
     let configured = true;
     let bound = false;
