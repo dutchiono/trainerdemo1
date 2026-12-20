@@ -149,6 +149,11 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     clientId: selected.id, dayKey: start, itemKey: "fixture-history", assignmentId: a.id,
     kind: "HABIT", title: "Mindful breathing", target: "4 minutes", actual: "4 minutes", status: "COMPLETED",
   } });
+  const loggedFuture = await originalActive(offset + 2);
+  const laterLog = await prisma.dailyCoachingLog.create({ data: {
+    clientId: selected.id, dayKey: shift(effective, 2), itemKey: 'assigned:' + loggedFuture.id,
+    assignmentId: a.id, kind: 'HABIT', title: loggedFuture.title, target: '4 minutes', actual: '4 minutes', status: 'COMPLETED',
+  } });
   const custom = await originalActive(offset);
   await prisma.assignedRoutineItem.update({ where: { id: custom.id }, data: { target: "Coach override" } });
   const sourceArticle = () => currentHabit.locator("article").filter({ hasText: "Mindful breathing" });
@@ -161,6 +166,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.equal((await originalActive(offset + 1)).target, "4 minutes");
   await confirm();
   assert.equal((await originalActive(offset + 1)).target, "7 minutes");
+  await sourceArticle().getByText("7 minutes", { exact: true }).waitFor();
+  assert.deepEqual(await originalActive(offset + 2), loggedFuture, "A date already logged is protected even if later than the effective date");
   assert.equal((await originalActive(offset)).target, "Coach override", "Specific coach edits take precedence");
   assert.deepEqual(await originalActive(startOffset), originalPast, "Past rows must remain byte-identical");
 
@@ -176,6 +183,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.deepEqual(await originalActive(startOffset), originalPast);
   assert.deepEqual(await assignedItems(b.id), oldB);
   assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: log.id } }), log);
+  assert.deepEqual(await originalActive(offset + 2), loggedFuture);
+  assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: laterLog.id } }), laterLog);
   report("template target edits and removals affect only eligible future rows and preserve coach overrides and past history");
 
   const editorPath = "/clients/" + selected.id + "/programs/" + a.id;
