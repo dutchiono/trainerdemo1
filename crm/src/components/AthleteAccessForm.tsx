@@ -24,12 +24,16 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
   const [link, setLink] = useState<{ token: string }>();
   useEffect(() => {
     if (!needsToken && !isInviteSignup) return;
-    const parsed = (isInviteSignup ? pilotInviteUrlToken : accessUrlToken)(window.location.href);
-    if (parsed.replacementUrl) window.history.replaceState(window.history.state, "", parsed.replacementUrl);
-    // Read browser-only URL information after hydration. In development's
-    // second Strict Mode setup, keep the token we already removed from the URL.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLink((previous) => previous ?? { token: parsed.token });
+    function readLink() {
+      const parsed = (isInviteSignup ? pilotInviteUrlToken : accessUrlToken)(window.location.href);
+      if (parsed.replacementUrl) window.history.replaceState(window.history.state, "", parsed.replacementUrl);
+      // Keep the secret after scrubbing in Strict Mode. If a new invitation
+      // is opened on the same page, replace it with the new link's result.
+      setLink(previous => parsed.replacementUrl ? { token: parsed.token } : previous ?? { token: parsed.token });
+    }
+    readLink();
+    if (isInviteSignup) window.addEventListener("hashchange", readLink);
+    return () => window.removeEventListener("hashchange", readLink);
   }, [needsToken, isInviteSignup]);
   const token = link?.token ?? "";
 
