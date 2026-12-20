@@ -8,6 +8,8 @@ import { AssignmentCustomizer } from "@/components/AssignmentCustomizer";
 import { ClientProgramStructureEditor } from "@/components/ClientProgramStructureEditor";
 import { CoachTemplateAdditions, type TemplateAdditionKind } from "@/components/CoachTemplateAdditions";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
+import { zonedDateKey } from "@/lib/client-experience";
+import { nutritionDay, nutritionFields, nutritionLabels, nutritionTemplateCategory, nutritionWeek, resolvedNutritionTargets } from "@/lib/template-nutrition-targets";
 
 function nutritionDefaults(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -34,8 +36,8 @@ export default async function AssignmentPage({
       program: { organizationId: session.user.organizationId },
     },
     include: {
-      client: { select: { firstName: true, lastName: true } },
-      overrides: { orderBy: { createdAt: "desc" }, take: 100 },
+      client: { select: { firstName: true, lastName: true, nutritionPlan: true, organization: { select: { timezone: true } } } },
+      overrides: { orderBy: { createdAt: "desc" } },
       program: {
         include: {
           routines: {
@@ -125,6 +127,8 @@ export default async function AssignmentPage({
   if (assignment.nutritionProgramId) additionKinds.push("NUTRITION");
   const habitSource = snapshot?.habits || assignment.habitProgram;
   const nutritionSource = snapshot?.nutrition || assignment.nutritionProgram;
+  const today = zonedDateKey(new Date(), assignment.client.organization.timezone);
+  const effectiveNutrition = nutritionSource ? resolvedNutritionTargets(nutritionSource.nutritionDefaults, assignment.client.nutritionPlan, assignment.overrides, today, nutritionWeek(nutritionDay(assignment.startsOn), today, assignment.weekOffset)) : null;
   const habits = (assignment.assignedRoutines.length
     ? assignment.assignedRoutines.filter((routine) => routine.type === "HABIT")
     : habitSource?.routines || []
@@ -186,6 +190,10 @@ export default async function AssignmentPage({
       />
       <div className="mt-10 border-t border-[#BDB2A1]/50 pt-8">
         <h2 className="mb-6 text-xl font-black">Athlete-specific values</h2>
+      {effectiveNutrition && <section aria-label="Current nutrition targets" className="mb-5">
+        <h3 className="font-semibold">Current nutrition targets</h3>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{nutritionFields.map(field => effectiveNutrition[field] != null && <li key={field}>{nutritionLabels[field]}: {effectiveNutrition[field]}</li>)}</ul>
+      </section>}
       <AssignmentCustomizer
         assignmentId={assignment.id}
         durationWeeks={
@@ -200,7 +208,7 @@ export default async function AssignmentPage({
         }
         habits={habits}
         exercises={[...exercises].map(([id, label]) => ({ id, label }))}
-        overrides={assignment.overrides.map((item) => ({
+        overrides={assignment.overrides.filter(item => item.category !== nutritionTemplateCategory).slice(0, 100).map((item) => ({
           ...item,
           createdAt: item.createdAt.toISOString(),
         }))}

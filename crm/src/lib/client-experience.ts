@@ -1,4 +1,5 @@
 import "server-only";
+import { resolvedNutritionTargets, type NutritionTargets } from "@/lib/template-nutrition-targets";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { routineRepeat } from "@/lib/routine-schedule";
 import { prisma } from "@/lib/prisma";
@@ -48,10 +49,6 @@ function resolvedOverrides(items: AssignmentOverride[], category: string, weekNu
   return values;
 }
 
-function jsonNumbers(value: unknown) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {} as Record<string, number | null>;
-  return Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === "number" || item === null)) as Record<string, number | null>;
-}
 
 export type ClientWorkoutTemplate = {
   id: string;
@@ -349,7 +346,8 @@ export async function getClientWorkspaceData(args: {
     sessions: ClientSavedSession[];
     currentWeekSlots: WeekDaySlot[];
     routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
-    nutritionTargets: Record<string, number | null>;
+    nutritionTargets: NutritionTargets;
+    nutritionTargetsByDate: Record<string, NutritionTargets>;
     habitSchedule?: HabitScheduleGroup[];
   } | null = null;
 
@@ -491,7 +489,8 @@ export async function getClientWorkspaceData(args: {
         const overrides = routine.items[0]?.type === "NUTRITION" ? nutritionOverrides : habitOverrides;
         return { ...routine, items: routine.items.map((item) => ({ ...item, title: String(overrides.get(`${item.id}:title`) ?? item.title), target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) };
       }),
-      nutritionTargets: Object.fromEntries(["caloriesTarget", "proteinGrams", "carbsGrams", "fatGrams", "waterOunces"].flatMap((key) => { const defaults = jsonNumbers(nutritionSource?.nutritionDefaults); const hasOverride = nutritionOverrides.has(`:${key}`); return hasOverride || defaults[key] != null ? [[key, hasOverride ? nutritionOverrides.get(`:${key}`) as number : defaults[key]]] : []; })),
+      nutritionTargets: resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, todayKey, currentWeek),
+      nutritionTargetsByDate: Object.fromEntries(currentWeekSlots.map(slot => [slot.dateKey, resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, slot.dateKey, currentWeek)])),
     };
   }
 

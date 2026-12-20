@@ -76,14 +76,6 @@ export default async function CoachingPage({
     select: { itemKey: true, status: true, actual: true },
   }) : [];
   const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
-  const nutritionTargets = {
-    caloriesTarget: client.nutritionPlan?.caloriesTarget ?? null,
-    proteinGrams: client.nutritionPlan?.proteinGrams ?? null,
-    carbsGrams: client.nutritionPlan?.carbsGrams ?? null,
-    fatGrams: client.nutritionPlan?.fatGrams ?? null,
-    waterOunces: client.nutritionPlan?.waterOunces ?? null,
-    ...programData?.nutritionTargets,
-  };
   const itemsForSlot = (
     slot: (typeof currentWeekSlots)[number],
     type: "NUTRITION" | "HABIT",
@@ -180,7 +172,7 @@ export default async function CoachingPage({
               assignmentId={programData.assignmentId}
               weekNumber={programData.currentWeek}
               slots={programData.currentWeekSlots}
-              nutritionLabel={nutritionTargets.caloriesTarget ? `${nutritionTargets.caloriesTarget} kcal` : null}
+              nutritionByDate={programData.nutritionTargetsByDate}
               routines={programData.routines.map((routine) => ({
                 dayOffset: routine.dayOffset,
                 items: routine.items,
