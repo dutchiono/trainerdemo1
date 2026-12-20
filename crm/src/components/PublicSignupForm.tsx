@@ -9,8 +9,8 @@ import { LegalLinks } from "@/components/LegalLinks";
 import { athleteTermsPath, athleteTermsVersion } from "@/lib/athlete-terms";
 import { publicSignupUrlToken } from "@/lib/access-url-token";
 
-const input = "mt-1 w-full rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-[#17231F]";
-const button = "w-full rounded-full bg-[#185B47] px-5 py-3 font-bold text-white disabled:opacity-50";
+const input = "mt-1 w-full rounded-xl border border-field-line bg-white px-4 py-3 text-field-forest";
+const button = "w-full rounded-full bg-field-forest px-5 py-3 font-bold text-white disabled:opacity-50";
 
 export function PublicSignupForm({ mode }: { mode: "request" | "complete" }) {
   const [verification, setVerification] = useState<{ token: string }>();
@@ -59,11 +59,11 @@ export function PublicSignupForm({ mode }: { mode: "request" | "complete" }) {
     }
   }
 
-  return <main className="grid min-h-screen place-items-center bg-[#F3F6EE] px-5 py-10 text-[#17231F]">
+  return <main className="grid min-h-screen place-items-center bg-field-mist px-5 py-10 text-field-forest">
     <section className="w-full max-w-md">
       <Link href="/client"><BrandWordmark variant="on-light" subtitle="Athlete app" /></Link>
       <h1 className="mt-9 text-3xl font-black">{mode === "request" ? "Create your account" : "Finish creating your account"}</h1>
-      {sent ? <div className="mt-5 space-y-2 rounded-2xl border border-[#C9D0C5] bg-white p-5" role="status">
+      {sent ? <div className="mt-5 space-y-2 rounded-2xl border border-field-line bg-white p-5" role="status">
         <strong>Check your email.</strong>
         <p>If this address can be used for a new account, you’ll get a link. It expires in 30 minutes.</p>
         <button type="button" className="font-semibold underline" onClick={() => setSent(false)}>Use a different email</button>
@@ -81,12 +81,12 @@ export function PublicSignupForm({ mode }: { mode: "request" | "complete" }) {
           {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
           <button type="submit" disabled={busy} className={button}>{busy ? "Please wait…" : mode === "request" ? "Send verification link" : "Create account"}</button>
         </form>}
-      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#185B47]">
+      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-field-forest">
         {mode === "complete" && <Link href="/client/register">Request a new link</Link>}
         <Link href="/login">Sign in</Link>
         <Link href="/client/forgot">Forgot password?</Link>
       </div>
-      <LegalLinks className="mt-6 border-t border-[#C9D0C5] pt-4 text-sm text-[#185B47]" />
+      <LegalLinks className="mt-6 border-t border-field-line pt-4 text-sm text-field-forest" />
     </section>
   </main>;
 }

@@ -64,7 +64,7 @@ export function WorkspaceGuide({ mode, accountId, autoStart = true }: { mode: ke
         aria-haspopup="dialog"
         title={`Restart ${mode} guide`}
         onClick={start}
-        className={`fixed right-4 z-40 grid size-12 place-items-center rounded-full border border-white/40 bg-[#123B30] text-xl font-black text-white shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185B47] ${mode === "athlete" ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}
+        className={`fixed right-4 z-40 grid size-12 place-items-center rounded-full border border-white/40 bg-field-forest text-xl font-black text-white shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-field-forest ${mode === "athlete" ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}
       >
         ?
       </button>
@@ -73,22 +73,22 @@ export function WorkspaceGuide({ mode, accountId, autoStart = true }: { mode: ke
         aria-labelledby="workspace-guide-title"
         aria-describedby="workspace-guide-description"
         onClose={rememberAndRestore}
-        className="fixed inset-0 m-auto max-h-[85svh] w-[calc(100%_-_2rem)] max-w-md overflow-auto rounded-2xl border border-[#C9D0C5] bg-white p-5 text-[#17231F] shadow-xl backdrop:bg-black/65 sm:p-7"
+        className="fixed inset-0 m-auto max-h-[85svh] w-[calc(100%_-_2rem)] max-w-md overflow-auto rounded-2xl border border-field-line bg-white p-5 text-field-forest shadow-xl backdrop:bg-black/65 sm:p-7"
       >
         <div aria-live="polite">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#185B47]">
+          <p className="text-xs font-bold uppercase tracking-widest text-field-forest">
             {mode === "athlete" ? "Athlete" : "Coach"} guide · {index + 1} of {steps.length}
           </p>
           <h2 id="workspace-guide-title" className="mt-2 text-2xl font-black">{step.title}</h2>
           <p id="workspace-guide-description" className="mt-2 text-sm leading-relaxed">{step.text}</p>
         </div>
-        <Link href={step.href} onClick={() => dialog.current?.close()} className="mt-3 inline-block font-bold text-[#185B47] underline underline-offset-4">{step.label}</Link>
+        <Link href={step.href} onClick={() => dialog.current?.close()} className="mt-3 inline-block font-bold text-field-forest underline underline-offset-4">{step.label}</Link>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="button" className="rounded-full border border-[#C9D0C5] px-4 py-2 text-sm font-bold" onClick={() => dialog.current?.close()}>Skip guide</button>
-          {index > 0 && <button type="button" className="rounded-full border border-[#C9D0C5] px-4 py-2 text-sm font-bold" onClick={() => setIndex(index - 1)}>Back</button>}
+          <button type="button" className="rounded-full border border-field-line px-4 py-2 text-sm font-bold" onClick={() => dialog.current?.close()}>Skip guide</button>
+          {index > 0 && <button type="button" className="rounded-full border border-field-line px-4 py-2 text-sm font-bold" onClick={() => setIndex(index - 1)}>Back</button>}
           <button
             type="button"
-            className="ml-auto rounded-full bg-[#123B30] px-4 py-2 text-sm font-bold text-white"
+            className="ml-auto rounded-full bg-field-forest px-4 py-2 text-sm font-bold text-white"
             onClick={() => index + 1 === steps.length ? dialog.current?.close() : setIndex(index + 1)}
           >
             {index + 1 === steps.length ? "Done" : "Next"}

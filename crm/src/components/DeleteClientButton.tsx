@@ -52,12 +52,12 @@ export function DeleteClientButton({
             <p className="text-xs font-black uppercase tracking-[.16em] text-red-700">Permanent action</p>
             <h2 id="delete-client-title" className="mt-1 text-2xl font-black">Delete {clientName}?</h2>
             {hasBillingHistory ? (
-              <p className="mt-3 text-sm text-[#524E48]">
+              <p className="mt-3 text-sm text-field-support-ink">
                 This client has invoices or subscriptions and cannot be deleted. Billing history must remain intact.
               </p>
             ) : (
               <>
-                <p className="mt-3 text-sm text-[#524E48]">
+                <p className="mt-3 text-sm text-field-support-ink">
                   This permanently removes their programs, workout logs, check-ins, goals, alerts, nutrition records, and login access.
                 </p>
                 <label className="mt-5 grid gap-1 text-sm font-bold">
@@ -65,7 +65,7 @@ export function DeleteClientButton({
                   <input
                     value={confirmation}
                     onChange={(event) => setConfirmation(event.target.value)}
-                    className="rounded-lg border border-[#C7C0B3] px-3 py-2 font-normal"
+                    className="rounded-lg border border-field-stone px-3 py-2 font-normal"
                     autoFocus
                   />
                 </label>
@@ -76,7 +76,7 @@ export function DeleteClientButton({
               <button
                 type="button"
                 onClick={() => { setOpen(false); setConfirmation(""); setError(""); }}
-                className="rounded-lg border border-[#C7C0B3] px-4 py-2 font-bold"
+                className="rounded-lg border border-field-stone px-4 py-2 font-bold"
               >
                 Cancel
               </button>

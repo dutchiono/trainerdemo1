@@ -21,8 +21,8 @@ const skipLabels: Record<string, string> = {
 };
 
 const dateKey = /^\d{4}-\d{2}-\d{2}$/;
-const outlined = "min-h-11 rounded-lg border border-[#123B30] px-4 py-2 font-bold text-[#123B30] disabled:opacity-50";
-const filled = "min-h-11 rounded-lg bg-[#123B30] px-4 py-2 font-bold text-white disabled:opacity-50";
+const outlined = "min-h-11 rounded-lg border border-field-forest px-4 py-2 font-bold text-field-forest disabled:opacity-50";
+const filled = "min-h-11 rounded-lg bg-field-forest px-4 py-2 font-bold text-white disabled:opacity-50";
 
 function dateLabel(value: string) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
@@ -121,11 +121,11 @@ export function CoachTemplateAdditions({ assignmentId, athleteName, kinds }: {
   }
 
   return (
-    <details className="mt-5 rounded-xl border border-[#D9D5CC] bg-white px-4">
-      <summary className="min-h-11 cursor-pointer py-3 font-bold text-[#123B30]">Apply template additions</summary>
+    <details className="mt-5 rounded-xl border border-field-line bg-white px-4">
+      <summary className="min-h-11 cursor-pointer py-3 font-bold text-field-forest">Apply template additions</summary>
       <div className="space-y-3 pb-4">
         <p className="text-sm">Bring new {scope} into <strong>{athleteName}&apos;s assignment only</strong>.</p>
-        <p className="text-sm text-[#6B665E]">This adds new scheduled items only. It does not replace manual edits, restore removed items, or change existing history, workouts, or daily macro targets.</p>
+        <p className="text-sm text-field-muted">This adds new scheduled items only. It does not replace manual edits, restore removed items, or change existing history, workouts, or daily macro targets.</p>
         <form onSubmit={prepare} className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm font-semibold">
             Start date
@@ -140,23 +140,23 @@ export function CoachTemplateAdditions({ assignmentId, athleteName, kinds }: {
                 setError("");
               }}
               disabled={pending !== null}
-              className="min-h-11 rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm"
+              className="min-h-11 rounded-lg border border-field-stone bg-white px-3 py-2 text-sm"
             />
           </label>
           <button type="submit" className={outlined} disabled={pending !== null}>
             {pending === "preview" ? "Preparing preview…" : "Preview additions"}
           </button>
         </form>
-        <p className="text-xs text-[#6B665E]">
+        <p className="text-xs text-field-muted">
           {earliestDate ? `Earliest start: ${dateLabel(earliestDate)} (program calendar).` : "Leave blank to start tomorrow or when this program starts, whichever is later."}
           {" "}Previewing does not change this assignment.
         </p>
         {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
-        {receipt && <p role="status" className="text-sm font-semibold text-[#123B30]">Added {itemCount(receipt.applied)} to this assignment from {dateLabel(receipt.fromDate)}.</p>}
+        {receipt && <p role="status" className="text-sm font-semibold text-field-forest">Added {itemCount(receipt.applied)} to this assignment from {dateLabel(receipt.fromDate)}.</p>}
         {preview && (
-          <section aria-label="Template additions preview" className="rounded-xl border border-[#D9D5CC] p-3">
+          <section aria-label="Template additions preview" className="rounded-xl border border-field-line p-3">
             <h3 className="font-bold">{count > 0 ? itemCount(count) + " to add" : "No new items to add"}</h3>
-            <p className="mt-1 text-sm text-[#6B665E]">From {dateLabel(preview.fromDate)} · {athleteName}&apos;s assignment</p>
+            <p className="mt-1 text-sm text-field-muted">From {dateLabel(preview.fromDate)} · {athleteName}&apos;s assignment</p>
             {preview.additions.length > 0 && (
               <ul className="mt-2 divide-y divide-[#E7E4DC]">
                 {preview.additions.map((row, index) => {
@@ -164,15 +164,15 @@ export function CoachTemplateAdditions({ assignmentId, athleteName, kinds }: {
                   return (
                     <li key={index} className="py-2 text-sm">
                       <strong>{row.title}</strong>{row.target ? ` · ${row.target}` : ""}
-                      <p className="text-[#6B665E]">{kindLabels[row.type]} · {dates.length} {dates.length === 1 ? "date" : "dates"} · {dateLabel(dates[0])}{dates.length > 1 ? ` to ${dateLabel(dates[dates.length - 1])}` : ""}</p>
-                      {dates.length > 1 && <details className="mt-1"><summary className="cursor-pointer font-semibold text-[#123B30]">Show dates for {row.title}</summary><ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#6B665E]">{dates.map((date) => <li key={date}>{dateLabel(date)}</li>)}</ul></details>}
+                      <p className="text-field-muted">{kindLabels[row.type]} · {dates.length} {dates.length === 1 ? "date" : "dates"} · {dateLabel(dates[0])}{dates.length > 1 ? ` to ${dateLabel(dates[dates.length - 1])}` : ""}</p>
+                      {dates.length > 1 && <details className="mt-1"><summary className="cursor-pointer font-semibold text-field-forest">Show dates for {row.title}</summary><ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-field-muted">{dates.map((date) => <li key={date}>{dateLabel(date)}</li>)}</ul></details>}
                     </li>
                   );
                 })}
               </ul>
             )}
             {preview.skips.some((row) => row.count > 0) && (
-              <details className="mt-2 text-sm text-[#6B665E]">
+              <details className="mt-2 text-sm text-field-muted">
                 <summary className="min-h-11 cursor-pointer py-2 font-semibold">Skipped items</summary>
                 <ul className="space-y-1">
                   {preview.skips.filter((row) => row.count > 0).map((row) => <li key={row.reason}>{skipLabels[row.reason] ?? "Not eligible for automatic addition"}: {row.count}</li>)}

@@ -123,10 +123,10 @@ export default async function ClientEditorPage() {
           .map(({ id, name }) => ({ id, name }))}
         today={todayKey}
       />
-      <div className="overflow-x-auto border-y border-[#D9D5CC]">
+      <div className="overflow-x-auto border-y border-field-line">
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead>
-            <tr className="text-xs uppercase text-[#6B665E]">
+            <tr className="text-xs uppercase text-field-muted">
               <th className="py-3">Client</th>
               <th>Status</th>
               <th>Assigned program</th>
@@ -161,7 +161,7 @@ export default async function ClientEditorPage() {
               return (
                 <tr
                   key={assignment.id}
-                  className="border-t border-[#E7E4DC] align-top"
+                  className="border-t border-field-line align-top"
                 >
                   <td className="py-3 pr-4">
                     <Link
@@ -173,7 +173,7 @@ export default async function ClientEditorPage() {
                   </td>
                   <td className="py-3 pr-4">
                     <strong>{assignment.status}</strong>
-                    <small className="block text-[#6B665E]">
+                    <small className="block text-field-muted">
                       {assignment.endsOn
                         ? `Ended ${assignment.endsOn.toLocaleDateString()}`
                         : "Current"}
@@ -185,7 +185,7 @@ export default async function ClientEditorPage() {
                   </td>
                   <td className="py-3 pr-4">
                     <strong>{sources.join(" + ")}</strong>
-                    <small className="block text-[#6B665E]">
+                    <small className="block text-field-muted">
                       {assignment.trackKey}
                     </small>
                   </td>
@@ -196,7 +196,7 @@ export default async function ClientEditorPage() {
                       assignment.program.durationWeeks || 1,
                     )}{" "}
                     of {assignment.program.durationWeeks || 1}
-                    <small className="block text-[#6B665E]">
+                    <small className="block text-field-muted">
                       Started {assignment.startsOn.toLocaleDateString()}
                     </small>
                   </td>
@@ -217,7 +217,7 @@ export default async function ClientEditorPage() {
                   <td className="py-3 text-right">
                     <Link
                       href={`/clients/${assignment.client.id}/programs/${assignment.id}`}
-                      className="rounded-lg bg-[#2A2926] px-3 py-2 font-bold text-white"
+                      className="rounded-lg bg-field-forest px-3 py-2 font-bold text-white"
                     >
                       Edit client program
                     </Link>
@@ -228,7 +228,7 @@ export default async function ClientEditorPage() {
           </tbody>
         </table>
         {assignments.length === 0 && (
-          <p className="py-6 text-sm text-[#6B665E]">
+          <p className="py-6 text-sm text-field-muted">
             No client programs assigned yet.
           </p>
         )}

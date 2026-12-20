@@ -89,9 +89,9 @@ export default async function NutritionPage() {
       />
       <section className="mt-10">
         <h2 className="text-2xl font-black">Athlete targets</h2>
-        <div className="mt-3 overflow-x-auto border-y border-[#D9D5CC]">
+        <div className="mt-3 overflow-x-auto border-y border-field-line">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-xs uppercase text-[#6B665E]">
+            <thead className="text-xs uppercase text-field-muted">
               <tr>
                 <th className="py-3">Athlete</th>
                 <th>Calories</th>
@@ -103,7 +103,7 @@ export default async function NutritionPage() {
             </thead>
             <tbody>
               {clients.map((client) => (
-                <tr key={client.id} className="border-t border-[#E7E4DC]">
+                <tr key={client.id} className="border-t border-field-line">
                   <td className="py-3 font-black">
                     {client.firstName} {client.lastName}
                   </td>
@@ -126,7 +126,7 @@ export default async function NutritionPage() {
                   <td className="text-right">
                     <Link
                       href={`/clients/${client.id}#nutrition`}
-                      className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2 text-sm font-black"
+                      className="rounded-lg border border-field-stone bg-white px-3 py-2 text-sm font-black"
                     >
                       Edit targets
                     </Link>

@@ -465,7 +465,7 @@ export function ClientWorkoutExperience({
         {/* Single-Exercise Focused Card (Image 3) */}
         <article className="overflow-hidden rounded-3xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
           {/* Large 16:9 Video Preview Stage */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#2A2926] via-[#2A2926] to-[#2A2926]">
+          <div className="relative overflow-hidden rounded-2xl bg-field-forest">
             <button
               type="button"
               onClick={() => setVideoExercise(resolvedCurrent)}
@@ -481,7 +481,7 @@ export function ClientWorkoutExperience({
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center p-5 text-center">
-                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#EEF0EA]/70">
+                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-field-mist/70">
                     {currentExercise.intensity || template.sessionFocus}
                   </span>
                   <span className="mt-14 text-xs font-semibold text-white/60">
@@ -1086,7 +1086,7 @@ export function ClientWorkoutExperience({
   return (
     <div className="space-y-5">
       {/* Bold Workout Banner Header */}
-      <section className="relative -mx-4 -mt-5 overflow-hidden bg-gradient-to-br from-[#33312D] via-[#2A2926] to-[#2A2926] px-5 pb-6 pt-5 text-white">
+      <section className="relative -mx-4 -mt-5 overflow-hidden bg-field-forest px-5 pb-6 pt-5 text-white">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-1 select-none text-center text-6xl font-black uppercase tracking-[0.14em] text-white/[0.06]"
@@ -1105,13 +1105,13 @@ export function ClientWorkoutExperience({
             </svg>
           </Link>
 
-          <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-[#EEF0EA]">
+          <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-field-mist">
             Week {weekNumber} of {durationWeeks} · {template.dayLabel}
           </span>
         </div>
 
         <div className="relative mt-5">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#EEF0EA]">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-field-mist">
             {phaseName} · {template.sessionFocus}
           </p>
           <h1 className="mt-1 text-2xl font-black tracking-tight">{template.name}</h1>
@@ -1121,7 +1121,7 @@ export function ClientWorkoutExperience({
               {template.exercises.length} exercises
             </span>
             {savedSession?.status === "COMPLETED" && (
-              <span className="rounded-full bg-[#EEF0EA] px-3 py-1 text-[#2A2926]">
+              <span className="rounded-full bg-field-mist px-3 py-1 text-field-forest">
                 Completed ✓
               </span>
             )}

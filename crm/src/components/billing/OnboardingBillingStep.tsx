@@ -178,12 +178,12 @@ export function OnboardingBillingStep({
     return (
       <div className="space-y-4">
         <header>
-          <p className="text-sm font-black uppercase tracking-[0.18em] text-[#6B665E]">
+          <p className="text-sm font-black uppercase tracking-[0.18em] text-field-muted">
             Plan &amp; Billing
           </p>
           <h1 className="mt-2 text-3xl font-black md:text-4xl">Your plan is active.</h1>
         </header>
-        <section className="rounded-2xl border border-[#BDB2A1] bg-[#EAE6DD] p-6 text-[#2A2926]">
+        <section className="rounded-2xl border border-field-stone bg-field-surface-muted p-6 text-field-forest">
           <p className="text-lg font-black">{activeSub.planName}</p>
           <p className="mt-1 text-sm">
             {formatCurrency(activeSub.amountCents)}/{activeSub.interval === "year" ? "year" : "month"}
@@ -195,7 +195,7 @@ export function OnboardingBillingStep({
                 })}`
               : ""}
           </p>
-          <p className="mt-2 text-xs text-[#2A2926]">
+          <p className="mt-2 text-xs text-field-forest">
             You&apos;re all set — you can manage your payment method anytime from your Profile page.
           </p>
         </section>
@@ -233,23 +233,23 @@ export function OnboardingBillingStep({
   return (
     <div className="space-y-5">
       <header>
-        <p className="text-sm font-black uppercase tracking-[0.18em] text-[#6B665E]">
+        <p className="text-sm font-black uppercase tracking-[0.18em] text-field-muted">
           Plan &amp; Payment
         </p>
         <h1 className="mt-2 text-3xl font-black md:text-4xl">{config.heading}</h1>
         <p className="mt-2 max-w-3xl opacity-75">{config.description}</p>
         {billingContext?.assignedProgram && (
-          <p className="mt-2 inline-block rounded-full bg-[#EAE6DD] px-3 py-1 text-xs font-bold text-[#2A2926]">
+          <p className="mt-2 inline-block rounded-full bg-field-surface-muted px-3 py-1 text-xs font-bold text-field-forest">
             Program: {billingContext.assignedProgram.name}
           </p>
         )}
       </header>
 
       {checkoutToShow ? (
-        <section className="rounded-3xl border border-white/10 bg-[#2A2926] p-6 text-white shadow-xl">
+        <section className="rounded-3xl border border-white/10 bg-field-forest p-6 text-white shadow-xl">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#EEF0EA]">
+              <p className="text-xs font-bold uppercase tracking-wider text-field-mist">
                 {checkoutToShow.kind === "subscription" ? "Recurring Coaching Plan" : "Invoice"}
               </p>
               <h2 className="mt-1 text-2xl font-black">{checkoutToShow.planName}</h2>
@@ -268,7 +268,7 @@ export function OnboardingBillingStep({
                 <button
                   type="button"
                   onClick={() => setActiveTarget(null)}
-                  className="mt-1 block text-xs text-[#EEF0EA] underline"
+                  className="mt-1 block text-xs text-field-mist underline"
                 >
                   Change plan
                 </button>
@@ -325,17 +325,17 @@ export function OnboardingBillingStep({
           )}
         </section>
       ) : config.mode === "assigned_only" ? (
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-6 text-[#2A2926]">
+        <section className="rounded-2xl border border-field-line bg-white p-6 text-field-forest">
           <h2 className="text-lg font-black">No invoice or plan assigned yet</h2>
-          <p className="mt-1 text-sm text-[#6B665E]">
+          <p className="mt-1 text-sm text-field-muted">
             Your coach will send your customized billing plan once onboarding is reviewed. You can
             finish submitting your onboarding now.
           </p>
         </section>
       ) : offeredServices.length === 0 ? (
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-6 text-[#2A2926]">
+        <section className="rounded-2xl border border-field-line bg-white p-6 text-field-forest">
           <h2 className="text-lg font-black">No plans configured for this program</h2>
-          <p className="mt-1 text-sm text-[#6B665E]">
+          <p className="mt-1 text-sm text-field-muted">
             Your coach hasn&apos;t attached selectable plans yet. You can complete onboarding now and
             handle billing directly with your coach.
           </p>
@@ -343,16 +343,16 @@ export function OnboardingBillingStep({
       ) : (
         <div className="space-y-4">
           {hasRecurringOption && config.allowYearlyToggle && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9D5CC] bg-white p-4">
-              <span className="text-sm font-bold text-[#2A2926]">Billing cycle</span>
-              <div className="flex gap-1 rounded-xl bg-[#ECECE6] p-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-field-line bg-white p-4">
+              <span className="text-sm font-bold text-field-forest">Billing cycle</span>
+              <div className="flex gap-1 rounded-xl bg-field-surface-muted p-1">
                 <button
                   type="button"
                   onClick={() => setInterval("month")}
                   className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
                     interval === "month"
-                      ? "bg-[#2A2926] text-white"
-                      : "text-[#524E48] hover:text-[#2A2926]"
+                      ? "bg-field-forest text-white"
+                      : "text-field-support-ink hover:text-field-forest"
                   }`}
                 >
                   Monthly
@@ -362,8 +362,8 @@ export function OnboardingBillingStep({
                   onClick={() => setInterval("year")}
                   className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition ${
                     interval === "year"
-                      ? "bg-[#2A2926] text-white"
-                      : "text-[#524E48] hover:text-[#2A2926]"
+                      ? "bg-field-forest text-white"
+                      : "text-field-support-ink hover:text-field-forest"
                   }`}
                 >
                   <span>Yearly</span>
@@ -371,8 +371,8 @@ export function OnboardingBillingStep({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
                         interval === "year"
-                          ? "bg-[#EEF0EA] text-[#2A2926]"
-                          : "bg-[#E6E2D8] text-[#2A2926]"
+                          ? "bg-field-mist text-field-forest"
+                          : "bg-field-surface-muted text-field-forest"
                       }`}
                     >
                       Save up to {maxYearlyDiscountPct}%
@@ -403,38 +403,38 @@ export function OnboardingBillingStep({
                   onClick={() => setSelectedServiceId(svc.id)}
                   className={`flex flex-col justify-between rounded-2xl border p-5 text-left transition ${
                     selected
-                      ? "border-[#2A2926] bg-[#F4F3EF] ring-2 ring-[#2A2926]/30"
-                      : "border-[#D9D5CC] bg-white hover:border-[#BDB2A1]"
+                      ? "border-field-forest bg-field-mist ring-2 ring-field-forest/30"
+                      : "border-field-line bg-white hover:border-field-stone"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#EAE6DD] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#2A2926]">
+                      <span className="rounded-full bg-field-surface-muted px-2.5 py-0.5 text-[11px] font-bold uppercase text-field-forest">
                         {svc.recurring ? (showYearly ? "Yearly Plan" : "Monthly Plan") : "One-time"}
                       </span>
                       {showYearly && yearly.discountPercent > 0 && (
-                        <span className="rounded-full bg-[#2A2926] px-2.5 py-0.5 text-[11px] font-black text-[#EEF0EA]">
+                        <span className="rounded-full bg-field-forest px-2.5 py-0.5 text-[11px] font-black text-field-mist">
                           Save {yearly.discountPercent}%
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-3 text-lg font-black text-[#2A2926]">{svc.name}</h3>
+                    <h3 className="mt-3 text-lg font-black text-field-forest">{svc.name}</h3>
                     {svc.description && (
-                      <p className="mt-1 text-sm text-[#6B665E]">{svc.description}</p>
+                      <p className="mt-1 text-sm text-field-muted">{svc.description}</p>
                     )}
                   </div>
 
-                  <div className="mt-4 border-t border-[#DFDCD4] pt-3">
-                    <strong className="text-2xl font-black text-[#2A2926]">
+                  <div className="mt-4 border-t border-field-line pt-3">
+                    <strong className="text-2xl font-black text-field-forest">
                       {formatCurrency(displayCents)}
                     </strong>
                     {svc.recurring && (
-                      <span className="ml-1 text-sm text-[#6B665E]">
+                      <span className="ml-1 text-sm text-field-muted">
                         /{showYearly ? "year" : "month"}
                       </span>
                     )}
                     {showYearly && (
-                      <p className="mt-0.5 text-xs text-[#2A2926]">
+                      <p className="mt-0.5 text-xs text-field-forest">
                         {formatCurrency(yearly.effectiveMonthlyCents)}/mo billed annually
                         {yearly.savingsCents > 0
                           ? ` · Save ${formatCurrency(yearly.savingsCents)}`
@@ -456,7 +456,7 @@ export function OnboardingBillingStep({
               type="button"
               disabled={!effectiveSelectedId || starting}
               onClick={() => void startSelectedPlan()}
-              className="rounded-xl bg-[#2A2926] px-6 py-3 text-sm font-black text-white transition hover:bg-[#3B3935] disabled:opacity-50"
+              className="rounded-xl bg-field-forest px-6 py-3 text-sm font-black text-white transition hover:bg-field-forest-raised disabled:opacity-50"
             >
               {starting ? "Preparing secure checkout…" : "Continue to payment"}
             </button>

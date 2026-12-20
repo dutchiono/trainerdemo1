@@ -155,9 +155,9 @@ export function EmbeddedStripeCheckout({
 
   if (stage === "confirming") {
     return (
-      <div className="rounded-2xl border border-[#BDB2A1]/30 bg-[#2A2926]/80 p-5 text-sm text-[#EEF0EA]">
+      <div className="rounded-2xl border border-field-stone/30 bg-field-forest/80 p-5 text-sm text-field-mist">
         <p className="font-bold">Confirming payment…</p>
-        <p className="mt-1 text-[#BDB2A1]">
+        <p className="mt-1 text-field-stone">
           Keep this tab open briefly while Stripe verifies the transaction.
         </p>
       </div>
@@ -166,13 +166,13 @@ export function EmbeddedStripeCheckout({
 
   if (stage === "confirmed") {
     return (
-      <div className="rounded-2xl border border-[#BDB2A1]/40 bg-[#2A2926] p-5 text-sm text-[#EEF0EA]">
+      <div className="rounded-2xl border border-field-stone/40 bg-field-forest p-5 text-sm text-field-mist">
         <p className="text-base font-bold">Payment recorded</p>
-        <p className="mt-1 text-[#BDB2A1]">{statusMessage}</p>
+        <p className="mt-1 text-field-stone">{statusMessage}</p>
         <button
           type="button"
           onClick={() => window.location.replace(window.location.pathname)}
-          className="mt-4 rounded-full border border-[#BDB2A1]/40 px-4 py-2 text-xs font-bold text-[#EEF0EA] hover:bg-[#EEF0EA]/10"
+          className="mt-4 rounded-full border border-field-stone/40 px-4 py-2 text-xs font-bold text-field-mist hover:bg-field-mist/10"
         >
           Refresh receipt
         </button>
@@ -182,9 +182,9 @@ export function EmbeddedStripeCheckout({
 
   if (!stripeConfigured) {
     return (
-      <div className="rounded-2xl border border-[#BDB2A1]/25 bg-[#2A2926]/70 p-5 text-sm text-[#EEF0EA]/80">
-        <p className="font-bold text-[#EEF0EA]">Online card checkout pending setup</p>
-        <p className="mt-1 text-[#BDB2A1]">
+      <div className="rounded-2xl border border-field-stone/25 bg-field-forest/70 p-5 text-sm text-field-mist/80">
+        <p className="font-bold text-field-mist">Online card checkout pending setup</p>
+        <p className="mt-1 text-field-stone">
           Stripe is not connected yet. Contact your coach directly for payment instructions or check
           back once online checkout is active.
         </p>
@@ -195,14 +195,14 @@ export function EmbeddedStripeCheckout({
   return (
     <div className="space-y-4">
       {stage === "cancelled" && (
-        <div className="rounded-xl border border-[#BDB2A1]/35 bg-[#BDB2A1]/10 p-3.5 text-sm text-[#EEF0EA]">
+        <div className="rounded-xl border border-field-stone/35 bg-field-stone/10 p-3.5 text-sm text-field-mist">
           Checkout was cancelled. No charge was made.
         </div>
       )}
 
       {stage === "embedded" ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-[#BDB2A1]">
+          <div className="flex items-center justify-between text-xs text-field-stone">
             <span>Embedded checkout · Stripe</span>
             <button
               type="button"
@@ -211,7 +211,7 @@ export function EmbeddedStripeCheckout({
                 checkoutInstanceRef.current = null;
                 setStage("idle");
               }}
-              className="underline hover:text-[#EEF0EA]"
+              className="underline hover:text-field-mist"
             >
               Close form
             </button>
@@ -226,7 +226,7 @@ export function EmbeddedStripeCheckout({
           type="button"
           onClick={() => void startCheckout()}
           disabled={stage === "loading"}
-          className="w-full rounded-full bg-[#EEF0EA] px-5 py-4 text-base font-bold text-[#2A2926] transition hover:bg-[#e1e4dc] disabled:opacity-60"
+          className="w-full rounded-full bg-field-mist px-5 py-4 text-base font-bold text-field-forest transition hover:bg-field-surface-muted disabled:opacity-60"
         >
           {stage === "loading" ? "Opening Stripe checkout…" : ctaLabel}
         </button>
@@ -238,10 +238,10 @@ export function EmbeddedStripeCheckout({
         </p>
       )}
 
-      <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#BDB2A1]">
+      <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-field-stone">
         <span>256-bit TLS encrypted · Card details go directly to Stripe</span>
         {modeLabel && (
-          <span className="rounded-full border border-[#BDB2A1]/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#EEF0EA]/80">
+          <span className="rounded-full border border-field-stone/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-field-mist/80">
             {modeLabel}
           </span>
         )}

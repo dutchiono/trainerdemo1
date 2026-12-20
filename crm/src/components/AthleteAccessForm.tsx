@@ -9,8 +9,8 @@ import { BrandWordmark } from "@/components/BrandLogo";
 import { accessUrlToken, pilotInviteUrlToken } from "@/lib/access-url-token";
 
 type Mode = "login" | "register" | "forgot" | "verify" | "reset";
-const input = "mt-1 w-full rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-[#17231F]";
-const primary = "w-full rounded-full bg-[#185B47] px-5 py-3 font-bold text-white disabled:opacity-50";
+const input = "mt-1 w-full rounded-xl border border-field-line bg-white px-4 py-3 text-field-forest";
+const primary = "w-full rounded-full bg-field-forest px-5 py-3 font-bold text-white disabled:opacity-50";
 const headings: Record<Mode,string> = { login: "Welcome back", register: "Create your account", forgot: "Reset your password", verify: "Finish creating your account", reset: "Choose a new password" };
 
 export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode; inviteRequired?: boolean }) {
@@ -81,32 +81,32 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#F3F6EE] px-5 py-10 text-[#17231F]">
+    <main className="grid min-h-screen place-items-center bg-field-mist px-5 py-10 text-field-forest">
       <section className="w-full max-w-md">
         <Link href="/client"><BrandWordmark variant="on-light" subtitle="Athlete app" /></Link>
         <h1 className="mt-9 text-3xl font-black tracking-tight">{headings[mode]}</h1>
         {sent ? (
-          <div className="mt-5 space-y-5 rounded-2xl border border-[#C9D0C5] bg-white p-5" role="status">
+          <div className="mt-5 space-y-5 rounded-2xl border border-field-line bg-white p-5" role="status">
             <strong>Check your email.</strong>
-            <p className="text-sm text-[#626B64]">If this address is eligible, we sent a secure link. Check spam if needed. The link expires in 30 minutes.</p>
+            <p className="text-sm text-field-muted">If this address is eligible, we sent a secure link. Check spam if needed. The link expires in 30 minutes.</p>
             <button type="button" onClick={() => setSent(false)} className="text-sm font-semibold underline">Try again or use a different email</button>
           </div>
         ) : complete ? (
           <div className="mt-5 space-y-5" role="status">
             <p>{mode === "verify" ? "Your athlete account is ready." : "Your password has been updated."}</p>
-            <Link href="/client/login" className="block rounded-full bg-[#185B47] px-5 py-3 text-center font-bold text-white">Sign in</Link>
+            <Link href="/client/login" className="block rounded-full bg-field-forest px-5 py-3 text-center font-bold text-white">Sign in</Link>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
             {(mode === "login" || mode === "register" || mode === "forgot") && <label className="block text-sm font-semibold">Email<input className={input} name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
-            {mode === "register" && <p className="text-sm text-[#626B64]">Create your athlete account and start onboarding. No payment is required.</p>}
+            {mode === "register" && <p className="text-sm text-field-muted">Create your athlete account and start onboarding. No payment is required.</p>}
             {(mode === "register" || mode === "verify") && <>
               <label className="block text-sm font-semibold">First name<input name="firstName" autoComplete="given-name" required maxLength={80} className={input} /></label>
               <label className="block text-sm font-semibold">Last name<input name="lastName" autoComplete="family-name" required maxLength={80} className={input} /></label>
             </>}
             {isInviteSignup && link && (token
-              ? <p className="text-sm text-[#626B64]" role="status">Invitation link loaded. Use the email your coach invited and choose your own password.</p>
-              : <div className="space-y-2 text-sm text-[#626B64]">
+              ? <p className="text-sm text-field-muted" role="status">Invitation link loaded. Use the email your coach invited and choose your own password.</p>
+              : <div className="space-y-2 text-sm text-field-muted">
                   <p>Open the signup link from your coach. If the link is missing or expired, ask for a new one.</p>
                   <details>
                     <summary className="cursor-pointer font-semibold">Already have an older invitation code?</summary>
@@ -116,8 +116,8 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
             {(mode === "login" || mode === "register" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
             {(mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} className={input} /></label>}
             {(mode === "register" || mode === "verify") && (
-              <label className="flex min-h-11 items-start gap-3 rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-sm">
-                <input name="acceptTerms" type="checkbox" value="yes" required className="mt-0.5 size-5 shrink-0 accent-[#185B47]" />
+              <label className="flex min-h-11 items-start gap-3 rounded-xl border border-field-line bg-white px-4 py-3 text-sm">
+                <input name="acceptTerms" type="checkbox" value="yes" required className="mt-0.5 size-5 shrink-0 accent-field-forest" />
                 <span>I agree to the <Link href={athleteTermsPath} target="_blank" rel="noopener noreferrer" className="font-bold underline">Terms of Service<span className="sr-only"> (opens in a new tab)</span></Link>. This does not opt me in to optional data collection.</span>
               </label>
             )}
@@ -126,13 +126,13 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
             {needsToken && link && !token && <p role="alert" className="text-sm text-red-800">This link is missing or invalid. Request a new one.</p>}
           </form>
         )}
-        <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#185B47]">
+        <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-field-forest">
           {mode !== "login" && <Link href="/client/login">Sign in</Link>}
           {mode !== "register" && <Link href="/client/register">Create account</Link>}
           {mode !== "forgot" && <Link href="/client/forgot">Forgot password?</Link>}
           <Link href="/client">Athlete home</Link>
         </div>
-        <LegalLinks className="mt-6 border-t border-[#C9D0C5] pt-4 text-sm text-[#185B47]" />
+        <LegalLinks className="mt-6 border-t border-field-line pt-4 text-sm text-field-forest" />
       </section>
     </main>
   );

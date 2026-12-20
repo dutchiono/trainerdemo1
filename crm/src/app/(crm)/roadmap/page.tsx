@@ -200,10 +200,10 @@ export default async function RoadmapPage() {
       </header>
 
       {current && (
-        <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#2A2926] via-[#2A2926] to-[#2A2926] p-6 text-white shadow-lg">
+        <section className="overflow-hidden rounded-3xl bg-field-forest p-6 text-white shadow-lg">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.15em] text-[#EEF0EA]">
+              <p className="text-sm font-black uppercase tracking-[0.15em] text-field-mist">
                 Current phase
               </p>
               <h2 className="mt-2 text-3xl font-black">
@@ -223,7 +223,7 @@ export default async function RoadmapPage() {
           </div>
           <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full bg-[#EEF0EA]"
+              className="h-full rounded-full bg-field-mist"
               style={{ width: `${current.progress}%` }}
             />
           </div>

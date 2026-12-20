@@ -39,7 +39,7 @@ const emptyExercise: Exercise = {
 };
 
 const fieldClass =
-  "w-full rounded-xl border border-[#D2CDC2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2A2926] transition placeholder:text-[#BDB2A1] focus:border-[#2A2926] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2A2926]/15";
+  "w-full rounded-xl border border-field-line bg-field-mist px-3.5 py-2.5 text-sm text-field-forest transition placeholder:text-field-stone focus:border-field-forest focus:bg-white focus:outline-none focus:ring-2 focus:ring-field-forest/15";
 
 function extractYouTubeId(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -215,19 +215,19 @@ export function TrainingLibraryEditor({
   return (
     <div className="space-y-5">
       {/* Top Workspace Bar: Clean Tabs + Save CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9D5CC] pb-4">
-        <div className="inline-flex rounded-xl border border-[#D2CDC2] bg-[#E7E4DC] p-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-field-line pb-4">
+        <div className="inline-flex rounded-xl border border-field-line bg-field-line p-1">
           <button
             type="button"
             onClick={() => setTab("exercises")}
             className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
               tab === "exercises"
-                ? "bg-white text-[#2A2926] shadow-xs"
-                : "text-[#524E48] hover:text-[#2A2926]"
+                ? "bg-white text-field-forest shadow-xs"
+                : "text-field-support-ink hover:text-field-forest"
             }`}
           >
             Exercises
-            <span className="ml-2 rounded-full bg-[#EAE6DD] px-2 py-0.5 text-xs font-black text-[#2A2926]">
+            <span className="ml-2 rounded-full bg-field-surface-muted px-2 py-0.5 text-xs font-black text-field-forest">
               {exercises.length}
             </span>
           </button>
@@ -236,12 +236,12 @@ export function TrainingLibraryEditor({
             onClick={() => setTab("definitions")}
             className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
               tab === "definitions"
-                ? "bg-white text-[#2A2926] shadow-xs"
-                : "text-[#524E48] hover:text-[#2A2926]"
+                ? "bg-white text-field-forest shadow-xs"
+                : "text-field-support-ink hover:text-field-forest"
             }`}
           >
             Focus &amp; Intensity
-            <span className="ml-2 rounded-full bg-[#D9D5CC] px-2 py-0.5 text-xs font-black text-[#3B3834]">
+            <span className="ml-2 rounded-full bg-field-line px-2 py-0.5 text-xs font-black text-[#3B3834]">
               {references.length}
             </span>
           </button>
@@ -260,8 +260,8 @@ export function TrainingLibraryEditor({
             onClick={() => void save()}
             className={`rounded-xl px-5 py-2.5 text-sm font-black transition disabled:opacity-50 ${
               dirty
-                ? "bg-[#2A2926] text-white shadow-sm hover:bg-[#2A2926]"
-                : "bg-[#2A2926] text-white hover:bg-[#3B3935]"
+                ? "bg-field-forest text-white shadow-sm hover:bg-field-forest"
+                : "bg-field-forest text-white hover:bg-field-forest-raised"
             }`}
           >
             {saving ? "Saving & syncing…" : "Save & Sync to Copy"}
@@ -274,7 +274,7 @@ export function TrainingLibraryEditor({
           role={statusMsg.kind === "err" ? "alert" : "status"}
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold ${
             statusMsg.kind === "ok"
-              ? "border-[#BDB2A1] bg-[#EAE6DD] text-[#2A2926]"
+              ? "border-field-stone bg-field-surface-muted text-field-forest"
               : statusMsg.kind === "warn"
                 ? "border-[#DFD1B7] bg-[#F6F1E7] text-[#785723]"
                 : "border-red-200 bg-red-50 text-red-800"
@@ -293,14 +293,14 @@ export function TrainingLibraryEditor({
       {tab === "exercises" && (
         <div className="space-y-4">
           {/* Compact Search & Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9D5CC] bg-white p-3.5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-field-line bg-white p-3.5 shadow-xs">
             <div className="relative min-w-[240px] flex-1 max-w-md">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#6B665E]"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-field-muted"
               >
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
@@ -313,7 +313,7 @@ export function TrainingLibraryEditor({
                   setVisibleLimit(60);
                 }}
                 placeholder={`Search ${exercises.length} exercises…`}
-                className="w-full rounded-xl border border-[#D2CDC2] bg-[#F6F6F2] py-2 pl-10 pr-3.5 text-sm text-[#2A2926] placeholder:text-[#6B665E] focus:border-[#2A2926] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-field-line bg-field-mist py-2 pl-10 pr-3.5 text-sm text-field-forest placeholder:text-field-muted focus:border-field-forest focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -329,8 +329,8 @@ export function TrainingLibraryEditor({
                   }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     focusFilter === focus
-                      ? "bg-[#2A2926] text-white"
-                      : "bg-[#EFEFE9] text-[#524E48] hover:bg-[#E2DFD7]"
+                      ? "bg-field-forest text-white"
+                      : "bg-field-surface-muted text-field-support-ink hover:bg-field-line"
                   }`}
                 >
                   {focus === "ALL" ? "All" : focus}
@@ -348,7 +348,7 @@ export function TrainingLibraryEditor({
                   setStatusFilter(e.target.value as typeof statusFilter);
                   setVisibleLimit(60);
                 }}
-                className="rounded-xl border border-[#D2CDC2] bg-white px-3 py-2 text-xs font-bold text-[#3B3834]"
+                className="rounded-xl border border-field-line bg-white px-3 py-2 text-xs font-bold text-[#3B3834]"
               >
                 <option value="all">Any status</option>
                 <option value="video">Has video ({videoCount})</option>
@@ -359,7 +359,7 @@ export function TrainingLibraryEditor({
               <button
                 type="button"
                 onClick={addExercise}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A2926] px-3.5 py-2 text-xs font-black text-white shadow-xs transition hover:bg-[#2A2926]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-field-forest px-3.5 py-2 text-xs font-black text-white shadow-xs transition hover:bg-field-forest"
               >
                 <span>+ New exercise</span>
               </button>
@@ -369,8 +369,8 @@ export function TrainingLibraryEditor({
           {/* Split Workspace: Left Visual Catalog + Right Inspector */}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,420px)_1fr]">
             {/* Left Catalog List */}
-            <aside className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white shadow-xs">
-              <div className="flex items-center justify-between border-b border-[#E4E1D9] bg-[#F6F6F2] px-4 py-2.5 text-xs font-bold text-[#6B665E]">
+            <aside className="overflow-hidden rounded-2xl border border-field-line bg-white shadow-xs">
+              <div className="flex items-center justify-between border-b border-field-line bg-field-mist px-4 py-2.5 text-xs font-bold text-field-muted">
                 <span>
                   Showing {Math.min(visibleLimit, filteredExercises.length)} of {filteredExercises.length}
                 </span>
@@ -390,12 +390,12 @@ export function TrainingLibraryEditor({
                       onClick={() => selectExercise(index)}
                       className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition ${
                         selected
-                          ? "bg-[#EAE6DD] ring-1 ring-inset ring-[#BDB2A1]"
-                          : "hover:bg-[#F6F6F2]"
+                          ? "bg-field-surface-muted ring-1 ring-inset ring-field-stone"
+                          : "hover:bg-field-mist"
                       }`}
                     >
                       {/* Thumbnail */}
-                      <span className="relative h-10 w-14 shrink-0 overflow-hidden rounded-lg bg-[#2A2926]">
+                      <span className="relative h-10 w-14 shrink-0 overflow-hidden rounded-lg bg-field-forest">
                         {ytId ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -412,10 +412,10 @@ export function TrainingLibraryEditor({
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <strong className="block truncate text-sm font-bold text-[#2A2926]">
+                        <strong className="block truncate text-sm font-bold text-field-forest">
                           {exercise.name || "Untitled exercise"}
                         </strong>
-                        <span className="mt-0.5 block truncate text-xs text-[#6B665E]">
+                        <span className="mt-0.5 block truncate text-xs text-field-muted">
                           {exercise.focus} · {exercise.role}
                           {exercise.subcategory ? ` · ${exercise.subcategory}` : ""}
                         </span>
@@ -423,11 +423,11 @@ export function TrainingLibraryEditor({
 
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         {readyDefaults ? (
-                          <span className="rounded-full bg-[#E6E2D8] px-2 py-0.5 text-[10px] font-black text-[#2A2926]">
+                          <span className="rounded-full bg-field-surface-muted px-2 py-0.5 text-[10px] font-black text-field-forest">
                             Defaults
                           </span>
                         ) : (
-                          <span className="size-2 rounded-full bg-[#D2CDC2]" title="No defaults set yet" />
+                          <span className="size-2 rounded-full bg-field-line" title="No defaults set yet" />
                         )}
                       </div>
                     </button>
@@ -439,7 +439,7 @@ export function TrainingLibraryEditor({
                     <button
                       type="button"
                       onClick={() => setVisibleLimit((v) => v + 80)}
-                      className="rounded-xl border border-[#CBC5B9] bg-white px-4 py-2 text-xs font-bold text-[#3D3B36] hover:bg-[#F3F4EF]"
+                      className="rounded-xl border border-field-stone bg-white px-4 py-2 text-xs font-bold text-field-forest-raised hover:bg-field-mist"
                     >
                       Load more ({filteredExercises.length - visibleLimit} remaining)
                     </button>
@@ -447,7 +447,7 @@ export function TrainingLibraryEditor({
                 )}
 
                 {filteredExercises.length === 0 && (
-                  <div className="p-8 text-center text-sm text-[#6B665E]">
+                  <div className="p-8 text-center text-sm text-field-muted">
                     No exercises match your filters.
                   </div>
                 )}
@@ -455,17 +455,17 @@ export function TrainingLibraryEditor({
             </aside>
 
             {/* Right Exercise Inspector Studio */}
-            <section className="rounded-2xl border border-[#D9D5CC] bg-white p-6 shadow-xs lg:sticky lg:top-6">
+            <section className="rounded-2xl border border-field-line bg-white p-6 shadow-xs lg:sticky lg:top-6">
               {activeExercise ? (
                 <div className="space-y-6">
                   {/* Inspector Header with Step-Through Arrows */}
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E1D9] pb-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-field-line pb-5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#EAE6DD] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#2A2926]">
+                        <span className="rounded-full bg-field-surface-muted px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-field-forest">
                           {activeExercise.focus || "Unassigned"}
                         </span>
-                        <span className="rounded-full bg-[#ECECE6] px-2.5 py-0.5 text-[11px] font-bold text-[#524E48]">
+                        <span className="rounded-full bg-field-surface-muted px-2.5 py-0.5 text-[11px] font-bold text-field-support-ink">
                           {activeExercise.role}
                         </span>
                         {activeExercise.videoUrl && (
@@ -473,7 +473,7 @@ export function TrainingLibraryEditor({
                             href={activeExercise.videoUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-xs font-bold text-[#2A2926] hover:underline"
+                            className="text-xs font-bold text-field-forest hover:underline"
                           >
                             Open video ↗
                           </a>
@@ -484,7 +484,7 @@ export function TrainingLibraryEditor({
                         value={activeExercise.name}
                         onChange={(e) => updateExercise(selectedIndex, { name: e.target.value })}
                         placeholder="Exercise name"
-                        className="mt-2 w-full border-0 bg-transparent p-0 text-2xl font-black tracking-tight text-[#2A2926] placeholder:text-[#BDB2A1] focus:outline-none focus:ring-0"
+                        className="mt-2 w-full border-0 bg-transparent p-0 text-2xl font-black tracking-tight text-field-forest placeholder:text-field-stone focus:outline-none focus:ring-0"
                       />
                     </div>
 
@@ -497,7 +497,7 @@ export function TrainingLibraryEditor({
                           const prev = filteredExercises[activeFilteredPos - 1];
                           if (prev) selectExercise(prev.index);
                         }}
-                        className="rounded-lg border border-[#D2CDC2] px-2.5 py-1.5 text-xs font-bold text-[#3B3834] hover:bg-[#F3F4EF] disabled:opacity-35"
+                        className="rounded-lg border border-field-line px-2.5 py-1.5 text-xs font-bold text-[#3B3834] hover:bg-field-mist disabled:opacity-35"
                       >
                         ← Prev
                       </button>
@@ -508,7 +508,7 @@ export function TrainingLibraryEditor({
                           const next = filteredExercises[activeFilteredPos + 1];
                           if (next) selectExercise(next.index);
                         }}
-                        className="rounded-lg border border-[#D2CDC2] px-2.5 py-1.5 text-xs font-bold text-[#3B3834] hover:bg-[#F3F4EF] disabled:opacity-35"
+                        className="rounded-lg border border-field-line px-2.5 py-1.5 text-xs font-bold text-[#3B3834] hover:bg-field-mist disabled:opacity-35"
                       >
                         Next →
                       </button>
@@ -518,7 +518,7 @@ export function TrainingLibraryEditor({
                   {/* Video Preview + Classification Grid */}
                   <div className="grid gap-5 xl:grid-cols-[240px_1fr]">
                     {/* Compact 16:9 Live Video Preview */}
-                    <div className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-[#2A2926]">
+                    <div className="overflow-hidden rounded-2xl border border-field-line bg-field-forest">
                       {activeYtId ? (
                         playEmbed ? (
                           <iframe
@@ -541,7 +541,7 @@ export function TrainingLibraryEditor({
                               className="h-full w-full object-cover opacity-90 transition group-hover:opacity-100"
                             />
                             <span className="absolute inset-0 grid place-items-center bg-black/20">
-                              <span className="grid size-11 place-items-center rounded-full bg-white/95 text-[#2A2926] shadow-md transition group-hover:scale-105">
+                              <span className="grid size-11 place-items-center rounded-full bg-white/95 text-field-forest shadow-md transition group-hover:scale-105">
                                 <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-5">
                                   <path d="M8 5.14v14l11-7-11-7z" />
                                 </svg>
@@ -559,7 +559,7 @@ export function TrainingLibraryEditor({
 
                     {/* Taxonomy & Video URL Inputs */}
                     <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                         Focus
                         <select
                           value={FOCUS_PRESETS.includes(activeExercise.focus as typeof FOCUS_PRESETS[number]) ? activeExercise.focus : "__custom"}
@@ -577,7 +577,7 @@ export function TrainingLibraryEditor({
                         </select>
                       </label>
 
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                         Role
                         <select
                           value={ROLE_PRESETS.includes(activeExercise.role as typeof ROLE_PRESETS[number]) ? activeExercise.role : "__custom"}
@@ -595,7 +595,7 @@ export function TrainingLibraryEditor({
                         </select>
                       </label>
 
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                         Subcategory
                         <input
                           value={activeExercise.subcategory}
@@ -605,7 +605,7 @@ export function TrainingLibraryEditor({
                         />
                       </label>
 
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                         Equipment
                         <input
                           value={activeExercise.equipment}
@@ -615,7 +615,7 @@ export function TrainingLibraryEditor({
                         />
                       </label>
 
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48] sm:col-span-2 lg:col-span-4">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink sm:col-span-2 lg:col-span-4">
                         Demo video URL
                         <input
                           value={activeExercise.videoUrl}
@@ -631,10 +631,10 @@ export function TrainingLibraryEditor({
                   </div>
 
                   {/* Programming Defaults Card */}
-                  <div className="space-y-4 rounded-2xl border border-[#D9D5CC] bg-[#F6F6F2] p-5">
+                  <div className="space-y-4 rounded-2xl border border-field-line bg-field-mist p-5">
                     <div>
-                      <h3 className="text-sm font-black text-[#2A2926]">Programming defaults</h3>
-                      <p className="text-xs text-[#6B665E]">
+                      <h3 className="text-sm font-black text-field-forest">Programming defaults</h3>
+                      <p className="text-xs text-field-muted">
                         Auto-populated whenever this movement is picked in a workout program.
                       </p>
                     </div>
@@ -642,7 +642,7 @@ export function TrainingLibraryEditor({
                     <div className="grid gap-4 md:grid-cols-3">
                       {/* Intensity Select (from org reference!) */}
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-bold text-[#524E48]">Default intensity</label>
+                        <label className="block text-xs font-bold text-field-support-ink">Default intensity</label>
                         <select
                           value={activeExercise.defaultIntensity}
                           onChange={(e) => updateExercise(selectedIndex, { defaultIntensity: e.target.value })}
@@ -658,13 +658,13 @@ export function TrainingLibraryEditor({
                             )}
                         </select>
                         {activeIntensityInfo?.purpose && (
-                          <p className="text-[11px] text-[#2A2926]">{activeIntensityInfo.purpose}</p>
+                          <p className="text-[11px] text-field-forest">{activeIntensityInfo.purpose}</p>
                         )}
                       </div>
 
                       {/* Rest with quick chips */}
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-bold text-[#524E48]">Default rest</label>
+                        <label className="block text-xs font-bold text-field-support-ink">Default rest</label>
                         <input
                           value={activeExercise.defaultRest}
                           onChange={(e) => updateExercise(selectedIndex, { defaultRest: e.target.value })}
@@ -679,8 +679,8 @@ export function TrainingLibraryEditor({
                               onClick={() => updateExercise(selectedIndex, { defaultRest: chip })}
                               className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
                                 activeExercise.defaultRest.toLowerCase() === chip.toLowerCase()
-                                  ? "bg-[#2A2926] text-white"
-                                  : "bg-white text-[#524E48] ring-1 ring-[#D9D5CC] hover:bg-[#EAE6DD]"
+                                  ? "bg-field-forest text-white"
+                                  : "bg-white text-field-support-ink ring-1 ring-field-line hover:bg-field-surface-muted"
                               }`}
                             >
                               {chip.replace(" seconds", "s").replace(" minutes", "m")}
@@ -691,7 +691,7 @@ export function TrainingLibraryEditor({
 
                       {/* Target with quick chips */}
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-bold text-[#524E48]">Default target</label>
+                        <label className="block text-xs font-bold text-field-support-ink">Default target</label>
                         <input
                           value={activeExercise.defaultTarget}
                           onChange={(e) => updateExercise(selectedIndex, { defaultTarget: e.target.value })}
@@ -706,8 +706,8 @@ export function TrainingLibraryEditor({
                               onClick={() => updateExercise(selectedIndex, { defaultTarget: chip })}
                               className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
                                 activeExercise.defaultTarget.toLowerCase() === chip.toLowerCase()
-                                  ? "bg-[#2A2926] text-white"
-                                  : "bg-white text-[#524E48] ring-1 ring-[#D9D5CC] hover:bg-[#EAE6DD]"
+                                  ? "bg-field-forest text-white"
+                                  : "bg-white text-field-support-ink ring-1 ring-field-line hover:bg-field-surface-muted"
                               }`}
                             >
                               {chip}
@@ -718,7 +718,7 @@ export function TrainingLibraryEditor({
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                         Execution cues
                         <textarea
                           rows={4}
@@ -729,7 +729,7 @@ export function TrainingLibraryEditor({
                         />
                       </label>
 
-                      <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                         Coaching intent
                         <textarea
                           rows={4}
@@ -741,7 +741,7 @@ export function TrainingLibraryEditor({
                       </label>
                     </div>
 
-                    <label className="grid gap-1.5 text-xs font-bold text-[#524E48]">
+                    <label className="grid gap-1.5 text-xs font-bold text-field-support-ink">
                       Sheet / coach notes
                       <textarea
                         rows={2}
@@ -762,13 +762,13 @@ export function TrainingLibraryEditor({
                     >
                       Delete exercise
                     </button>
-                    <span className="text-xs text-[#6B665E]">
+                    <span className="text-xs text-field-muted">
                       Changes sync to Copy of DWC Template_v1 on save.
                     </span>
                   </div>
                 </div>
               ) : (
-                <div className="py-16 text-center text-sm text-[#6B665E]">
+                <div className="py-16 text-center text-sm text-field-muted">
                   Select an exercise on the left to inspect or edit its defaults, or add a new exercise.
                 </div>
               )}
@@ -800,17 +800,17 @@ export function TrainingLibraryEditor({
           ).map((group) => (
             <section
               key={group.type}
-              className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white shadow-xs"
+              className="overflow-hidden rounded-2xl border border-field-line bg-white shadow-xs"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-[#E4E1D9] bg-[#F6F6F2] px-5 py-4">
+              <div className="flex items-center justify-between gap-3 border-b border-field-line bg-field-mist px-5 py-4">
                 <div>
-                  <h2 className="text-base font-black text-[#2A2926]">{group.title}</h2>
-                  <p className="text-xs text-[#6B665E]">{group.subtitle}</p>
+                  <h2 className="text-base font-black text-field-forest">{group.title}</h2>
+                  <p className="text-xs text-field-muted">{group.subtitle}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => addReference(group.type)}
-                  className="rounded-lg border border-[#C5BEB1] bg-white px-3 py-1.5 text-xs font-bold text-[#3B3935] hover:bg-[#EAE6DD]"
+                  className="rounded-lg border border-field-stone bg-white px-3 py-1.5 text-xs font-bold text-field-forest-raised hover:bg-field-surface-muted"
                 >
                   + Add
                 </button>
@@ -825,23 +825,23 @@ export function TrainingLibraryEditor({
                     return (
                       <div
                         key={`${group.type}-${index}`}
-                        className="group flex items-start justify-between gap-4 px-5 py-4 transition hover:bg-[#FAF9F6]"
+                        className="group flex items-start justify-between gap-4 px-5 py-4 transition hover:bg-field-mist"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-[#EAE6DD] px-2.5 py-0.5 text-xs font-black uppercase tracking-wide text-[#2A2926]">
+                            <span className="rounded-full bg-field-surface-muted px-2.5 py-0.5 text-xs font-black uppercase tracking-wide text-field-forest">
                               {entry.name}
                             </span>
                             {entry.purpose && (
-                              <span className="text-xs font-bold text-[#423F3A]">{entry.purpose}</span>
+                              <span className="text-xs font-bold text-field-support-ink">{entry.purpose}</span>
                             )}
                           </div>
-                          <p className="mt-2 text-sm leading-relaxed text-[#524E48]">{entry.intent}</p>
+                          <p className="mt-2 text-sm leading-relaxed text-field-support-ink">{entry.intent}</p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setEditingRefIndex(index)}
-                          className="shrink-0 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-bold text-[#2A2926] transition group-hover:border-[#D5CFC4] group-hover:bg-white"
+                          className="shrink-0 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-bold text-field-forest transition group-hover:border-field-line group-hover:bg-white"
                         >
                           Edit
                         </button>
@@ -850,9 +850,9 @@ export function TrainingLibraryEditor({
                   }
 
                   return (
-                    <div key={`${group.type}-${index}`} className="space-y-3 bg-[#F6F6F2] p-5">
+                    <div key={`${group.type}-${index}`} className="space-y-3 bg-field-mist p-5">
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="grid gap-1 text-xs font-bold text-[#524E48]">
+                        <label className="grid gap-1 text-xs font-bold text-field-support-ink">
                           Name
                           <input
                             value={entry.name}
@@ -861,7 +861,7 @@ export function TrainingLibraryEditor({
                             className={fieldClass}
                           />
                         </label>
-                        <label className="grid gap-1 text-xs font-bold text-[#524E48]">
+                        <label className="grid gap-1 text-xs font-bold text-field-support-ink">
                           Purpose (populated in programs)
                           <input
                             value={entry.purpose}
@@ -871,7 +871,7 @@ export function TrainingLibraryEditor({
                           />
                         </label>
                       </div>
-                      <label className="grid gap-1 text-xs font-bold text-[#524E48]">
+                      <label className="grid gap-1 text-xs font-bold text-field-support-ink">
                         Definition / intent
                         <textarea
                           rows={3}
@@ -892,7 +892,7 @@ export function TrainingLibraryEditor({
                         <button
                           type="button"
                           onClick={() => setEditingRefIndex(null)}
-                          className="rounded-lg bg-[#2A2926] px-3.5 py-1.5 text-xs font-bold text-white"
+                          className="rounded-lg bg-field-forest px-3.5 py-1.5 text-xs font-bold text-white"
                         >
                           Done editing
                         </button>

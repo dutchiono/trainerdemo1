@@ -41,19 +41,19 @@ export default async function PayInvoicePage({
     : null;
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#2A2926] px-4 py-10 text-[#EEF0EA]">
-      <section className="w-full max-w-2xl rounded-3xl border border-[#BDB2A1]/25 bg-[#33312D] p-6 shadow-2xl sm:p-8">
+    <main className="grid min-h-screen place-items-center bg-field-forest px-4 py-10 text-field-mist">
+      <section className="w-full max-w-2xl rounded-3xl border border-field-stone/25 bg-field-forest-raised p-6 shadow-2xl sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <BrandLogoMark variant="on-dark" size={42} />
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.18em] text-[#BDB2A1]">
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-field-stone">
                 DeLoCo Training · @delo_lifts
               </p>
-              <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[#EEF0EA]">
+              <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-field-mist">
                 Invoice {invoice.number}
               </h1>
-              <p className="mt-1 text-sm text-[#BDB2A1]">
+              <p className="mt-1 text-sm text-field-stone">
                 For {invoice.client.firstName} {invoice.client.lastName}
                 {dueLabel ? ` · Due ${dueLabel}` : ""}
               </p>
@@ -62,8 +62,8 @@ export default async function PayInvoicePage({
           <span
             className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${
               invoice.status === "PAID"
-                ? "bg-[#EEF0EA] text-[#2A2926]"
-                : "border border-[#BDB2A1]/35 bg-[#2A2926] text-[#EEF0EA]"
+                ? "bg-field-mist text-field-forest"
+                : "border border-field-stone/35 bg-field-forest text-field-mist"
             }`}
           >
             {invoice.status}
@@ -71,18 +71,18 @@ export default async function PayInvoicePage({
         </div>
 
         {/* Line items */}
-        <div className="my-6 divide-y divide-[#BDB2A1]/20 border-y border-[#BDB2A1]/20">
+        <div className="my-6 divide-y divide-[#BDB2A1]/20 border-y border-field-stone/20">
           {invoice.lineItems.map((line) => (
             <div key={line.id} className="flex items-start justify-between gap-4 py-4 text-sm">
               <div>
-                <p className="font-semibold text-[#EEF0EA]">{line.description}</p>
+                <p className="font-semibold text-field-mist">{line.description}</p>
                 {line.quantity > 1 && (
-                  <p className="mt-0.5 text-xs text-[#BDB2A1]">
+                  <p className="mt-0.5 text-xs text-field-stone">
                     {line.quantity} × {formatCurrency(line.unitPriceCents, invoice.currency)}
                   </p>
                 )}
               </div>
-              <strong className="shrink-0 font-bold text-[#EEF0EA]">
+              <strong className="shrink-0 font-bold text-field-mist">
                 {formatCurrency(line.totalCents, invoice.currency)}
               </strong>
             </div>
@@ -92,14 +92,14 @@ export default async function PayInvoicePage({
         {/* Totals breakdown */}
         <div className="mb-6 space-y-2 text-sm">
           {(invoice.discountCents > 0 || invoice.amountPaidCents > 0) && (
-            <div className="flex justify-between text-[#BDB2A1]">
+            <div className="flex justify-between text-field-stone">
               <span>Subtotal</span>
               <span>{formatCurrency(invoice.subtotalCents, invoice.currency)}</span>
             </div>
           )}
 
           {invoice.discountCents > 0 && (
-            <div className="flex justify-between text-[#EEF0EA]">
+            <div className="flex justify-between text-field-mist">
               <span>
                 Discount
                 {invoice.discountLabel
@@ -113,21 +113,21 @@ export default async function PayInvoicePage({
           )}
 
           {invoice.amountPaidCents > 0 && (
-            <div className="flex justify-between text-[#BDB2A1]">
+            <div className="flex justify-between text-field-stone">
               <span>Already paid</span>
               <span>−{formatCurrency(invoice.amountPaidCents, invoice.currency)}</span>
             </div>
           )}
 
-          <div className="flex items-baseline justify-between border-t border-[#BDB2A1]/20 pt-3">
-            <span className="text-[#BDB2A1]">
+          <div className="flex items-baseline justify-between border-t border-field-stone/20 pt-3">
+            <span className="text-field-stone">
               {invoice.status === "PAID"
                 ? "Total paid"
                 : invoice.amountPaidCents > 0
                   ? "Balance due"
                   : "Total due"}
             </span>
-            <strong className="text-3xl font-bold text-[#EEF0EA]">
+            <strong className="text-3xl font-bold text-field-mist">
               {formatCurrency(
                 invoice.status === "PAID" ? invoice.totalCents : balanceCents,
                 invoice.currency,
@@ -137,8 +137,8 @@ export default async function PayInvoicePage({
         </div>
 
         {invoice.notes && (
-          <div className="mb-6 rounded-2xl border border-[#BDB2A1]/20 bg-[#2A2926]/60 p-4 text-sm text-[#EEF0EA]/90">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#BDB2A1]">
+          <div className="mb-6 rounded-2xl border border-field-stone/20 bg-field-forest/60 p-4 text-sm text-field-mist/90">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-field-stone">
               Note from coach
             </p>
             <p className="mt-1 whitespace-pre-line">{invoice.notes}</p>
@@ -146,9 +146,9 @@ export default async function PayInvoicePage({
         )}
 
         {invoice.status === "PAID" || balanceCents <= 0 ? (
-          <div className="rounded-2xl border border-[#BDB2A1]/35 bg-[#2A2926] p-5 text-[#EEF0EA]">
+          <div className="rounded-2xl border border-field-stone/35 bg-field-forest p-5 text-field-mist">
             <p className="text-base font-bold">Paid in full</p>
-            <p className="mt-1 text-sm text-[#BDB2A1]">
+            <p className="mt-1 text-sm text-field-stone">
               {invoice.paidAt
                 ? `Payment recorded on ${new Date(invoice.paidAt).toLocaleDateString("en-US", {
                     month: "short",

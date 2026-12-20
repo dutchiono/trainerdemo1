@@ -140,7 +140,7 @@ export default async function ClientPage({
       <div className="mb-5">
         <Link
           href="/clients"
-          className="text-sm font-bold text-[#2A2926] underline"
+          className="text-sm font-bold text-field-forest underline"
         >
           All clients
         </Link>
@@ -154,13 +154,13 @@ export default async function ClientPage({
         <div className="flex flex-wrap gap-2">
           <form action="/api/view-mode/client">
             <input type="hidden" name="clientId" value={client.id} />
-            <button className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 font-bold">
+            <button className="rounded-lg border border-field-stone bg-white px-4 py-2 font-bold">
               Open client view
             </button>
           </form>
           <Link
             href={`/workouts?clientId=${client.id}`}
-            className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+            className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white"
           >
             Assign workout
           </Link>
@@ -169,24 +169,24 @@ export default async function ClientPage({
 
       {canActivatePilot && <PilotLeadActivationButton clientId={client.id} publicSignup={!requiresAthleteInvite()} />}
       <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
-          <p className="text-sm text-[#6B665E]">Email</p>
+        <article className="rounded-2xl border border-field-line bg-white p-5">
+          <p className="text-sm text-field-muted">Email</p>
           <strong className="mt-2 block break-all">
             {client.email || "Not supplied"}
           </strong>
         </article>
-        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
-          <p className="text-sm text-[#6B665E]">Phone</p>
+        <article className="rounded-2xl border border-field-line bg-white p-5">
+          <p className="text-sm text-field-muted">Phone</p>
           <strong className="mt-2 block">
             {client.phone || "Not supplied"}
           </strong>
         </article>
-        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
-          <p className="text-sm text-[#6B665E]">Joined</p>
+        <article className="rounded-2xl border border-field-line bg-white p-5">
+          <p className="text-sm text-field-muted">Joined</p>
           <strong className="mt-2 block">{date(client.joinedAt)}</strong>
         </article>
-        <article className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
-          <p className="text-sm text-[#6B665E]">Onboarding</p>
+        <article className="rounded-2xl border border-field-line bg-white p-5">
+          <p className="text-sm text-field-muted">Onboarding</p>
           <strong className="mt-2 block">
             {client.onboardingAgreement ? "Complete" : "Not complete"}
           </strong>
@@ -194,7 +194,7 @@ export default async function ClientPage({
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+        <section className="rounded-2xl border border-field-line bg-white p-5">
           <h2 className="text-xl font-black">Client programs</h2>
           {client.programAssignments.length ? (
             <div className="mt-3 divide-y divide-[#E4E1D9]">
@@ -213,7 +213,7 @@ export default async function ClientPage({
                           .filter(Boolean)
                           .join(" + ")}
                       </strong>
-                      <span className="text-sm text-[#6B665E]">
+                      <span className="text-sm text-field-muted">
                         {assignment.status} · {date(assignment.startsOn)}
                         {assignment.endsOn
                           ? ` – ${date(assignment.endsOn)}`
@@ -224,14 +224,14 @@ export default async function ClientPage({
                     <div className="flex gap-3">
                       <Link
                         href={`/clients/${client.id}/programs/${assignment.id}`}
-                        className="font-bold text-[#2A2926] underline"
+                        className="font-bold text-field-forest underline"
                       >
                         Customize assignment
                       </Link>
                       {assignment.workoutEnabled && (
                         <Link
                           href={`/workouts/programs/${assignment.program.id}`}
-                          className="font-bold text-[#2A2926] underline"
+                          className="font-bold text-field-forest underline"
                         >
                           Edit workout template
                         </Link>
@@ -242,19 +242,19 @@ export default async function ClientPage({
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-sm text-[#6B665E]">
+            <p className="mt-2 text-sm text-field-muted">
               No client programs yet.
             </p>
           )}
         </section>
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+        <section className="rounded-2xl border border-field-line bg-white p-5">
           <h2 className="text-xl font-black">Goals</h2>
           {client.athleteGoals.length ? (
             <div className="mt-3 divide-y divide-[#E4E1D9]">
               {client.athleteGoals.map((goal) => (
                 <article key={goal.id} className="py-3">
                   <strong className="block">{goal.title}</strong>
-                  <span className="text-sm text-[#6B665E]">
+                  <span className="text-sm text-field-muted">
                     {goal.horizon.replaceAll("_", " ")}
                     {goal.targetDate
                       ? ` · Target ${date(goal.targetDate)}`
@@ -264,17 +264,17 @@ export default async function ClientPage({
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-sm text-[#6B665E]">No active goals.</p>
+            <p className="mt-2 text-sm text-field-muted">No active goals.</p>
           )}
         </section>
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+        <section className="rounded-2xl border border-field-line bg-white p-5">
           <h2 className="text-xl font-black">Upcoming schedule</h2>
           {client.calendarEvents.length ? (
             <div className="mt-3 divide-y divide-[#E4E1D9]">
               {client.calendarEvents.map((event) => (
                 <article key={event.id} className="py-3">
                   <strong className="block">{event.title}</strong>
-                  <time className="text-sm text-[#6B665E]">
+                  <time className="text-sm text-field-muted">
                     {event.startsAt.toLocaleString("en-US", {
                       dateStyle: "medium",
                       timeStyle: "short",
@@ -285,10 +285,10 @@ export default async function ClientPage({
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-sm text-[#6B665E]">Nothing scheduled.</p>
+            <p className="mt-2 text-sm text-field-muted">Nothing scheduled.</p>
           )}
         </section>
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+        <section className="rounded-2xl border border-field-line bg-white p-5">
           <h2 className="text-xl font-black">Recent check-ins</h2>
           {client.checkIns.length ? (
             <div className="mt-3 divide-y divide-[#E4E1D9]">
@@ -301,7 +301,7 @@ export default async function ClientPage({
                     </span>
                   </div>
                   {checkIn.weekReflection && (
-                    <p className="mt-1 line-clamp-2 text-sm text-[#6B665E]">
+                    <p className="mt-1 line-clamp-2 text-sm text-field-muted">
                       {checkIn.weekReflection}
                     </p>
                   )}
@@ -309,16 +309,16 @@ export default async function ClientPage({
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-sm text-[#6B665E]">No check-ins yet.</p>
+            <p className="mt-2 text-sm text-field-muted">No check-ins yet.</p>
           )}
         </section>
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5 xl:col-span-2">
+        <section className="rounded-2xl border border-field-line bg-white p-5 xl:col-span-2">
           <h2 className="text-xl font-black">Billing</h2>
           {client.invoices.length ? (
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#D9D5CC] text-[#6B665E]">
+                  <tr className="border-b border-field-line text-field-muted">
                     <th className="py-2">Invoice</th>
                     <th>Status</th>
                     <th>Total</th>
@@ -328,7 +328,7 @@ export default async function ClientPage({
                 </thead>
                 <tbody>
                   {client.invoices.map((invoice) => (
-                    <tr key={invoice.id} className="border-b border-[#E7E4DC]">
+                    <tr key={invoice.id} className="border-b border-field-line">
                       <td className="py-3 font-bold">{invoice.number}</td>
                       <td>{invoice.status}</td>
                       <td>${(invoice.totalCents / 100).toFixed(2)}</td>
@@ -340,16 +340,16 @@ export default async function ClientPage({
               </table>
             </div>
           ) : (
-            <p className="mt-2 text-sm text-[#6B665E]">No invoices.</p>
+            <p className="mt-2 text-sm text-field-muted">No invoices.</p>
           )}
         </section>
-        <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5 xl:col-span-2">
+        <section className="rounded-2xl border border-field-line bg-white p-5 xl:col-span-2">
           <h2 className="text-xl font-black">Daily nutrition &amp; habit logs</h2>
-          <p className="mt-1 text-sm text-[#6B665E]">Most recent saved entry per item per day, from up to 300 revisions. Unlogged items are not shown.</p>
+          <p className="mt-1 text-sm text-field-muted">Most recent saved entry per item per day, from up to 300 revisions. Unlogged items are not shown.</p>
           {logDays.length ? (
             <div className="mt-3 space-y-3">
               {logDays.map(([dayKey, entries], index) => (
-                <details key={dayKey} open={index === 0} className="rounded-xl border border-[#E7E4DC] p-3">
+                <details key={dayKey} open={index === 0} className="rounded-xl border border-field-line p-3">
                   <summary className="cursor-pointer text-sm font-black">
                     <time dateTime={dayKey}>{dayKey}</time> · {entries.size} saved {entries.size === 1 ? "entry" : "entries"}
                   </summary>
@@ -360,11 +360,11 @@ export default async function ClientPage({
                         <li key={row.itemKey} className="grid gap-1 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
                           <div>
                             <strong className="block">{row.title}</strong>
-                            <span className="text-xs text-[#6B665E]">{row.kind === "HABIT" ? "Habit" : "Nutrition"}</span>
+                            <span className="text-xs text-field-muted">{row.kind === "HABIT" ? "Habit" : "Nutrition"}</span>
                           </div>
                           <div className="min-w-0 break-words">
                             <span className="block">Actual: {row.actual == null ? "Not logged" : row.actual + (unit ? " " + unit : "")}</span>
-                            {row.target && <span className="block text-xs text-[#6B665E]">Target when logged: {row.target}</span>}
+                            {row.target && <span className="block text-xs text-field-muted">Target when logged: {row.target}</span>}
                           </div>
                           <span className="font-semibold">
                             {row.status === "SKIPPED" ? "Skipped" : row.itemKey.startsWith("metric:") && row.actual != null ? "Logged" : row.status === "COMPLETED" ? "Done" : "In progress"}
@@ -376,12 +376,12 @@ export default async function ClientPage({
                 </details>
               ))}
             </div>
-          ) : <p className="mt-3 text-sm text-[#6B665E]">No daily entries saved yet.</p>}
+          ) : <p className="mt-3 text-sm text-field-muted">No daily entries saved yet.</p>}
         </section>
         <div id="nutrition" className="xl:col-span-2">
-          {!client.optionalCoachingDataOptInAt ? <section className="rounded-2xl border border-[#D9D5CC] bg-white p-5">
+          {!client.optionalCoachingDataOptInAt ? <section className="rounded-2xl border border-field-line bg-white p-5">
             <h2 className="text-xl font-black">Personalized nutrition</h2>
-            <p className="mt-1 text-sm text-[#6B665E]">New body measurements and personalized plans are off until the athlete opts in under You → Privacy.</p>
+            <p className="mt-1 text-sm text-field-muted">New body measurements and personalized plans are off until the athlete opts in under You → Privacy.</p>
           </section> : <NutritionPlanEditor
             clientId={client.id}
             initial={nutritionInitial}
@@ -401,7 +401,7 @@ export default async function ClientPage({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-black text-red-900">Delete client</h2>
-              <p className="mt-1 text-sm text-[#6B665E]">
+              <p className="mt-1 text-sm text-field-muted">
                 For duplicate or test clients. Clients with billing history are protected.
               </p>
             </div>
