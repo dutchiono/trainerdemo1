@@ -215,6 +215,7 @@ export async function getClientWorkspaceData(args: {
   weekNumber?: number;
   includeWorkoutHistory?: boolean;
   includeHabitSchedule?: boolean;
+  now?: Date;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
     prisma.organization.findUniqueOrThrow({
@@ -227,7 +228,7 @@ export async function getClientWorkspaceData(args: {
     }),
   ]);
 
-  const now = new Date();
+  const now = args.now ?? new Date();
   const todayKey = zonedDateKey(now, organization.timezone);
   const currentWeekMonday = mondayOfWeek(todayKey);
 
