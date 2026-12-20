@@ -15,9 +15,9 @@ const approvedStaff = new Set([
   "c78d9d3a7ebbd28bf3d0ab00d75b5ec67c1561f26e85469405bfe49c6d53f860",
 ]);
 type Actor = { id: string; organizationId: string; role: string; email?: string | null };
-export async function mayManageTestAthletes(actor: Actor) {
+export async function mayManageTestAthletes(actor: Actor, db: Prisma.TransactionClient = prisma) {
   if (actor.role !== "OWNER" && actor.role !== "ADMIN") return false;
-  const current = await prisma.user.findFirst({
+  const current = await db.user.findFirst({
     where: { id: actor.id, organizationId: actor.organizationId, organization: { slug: organizationSlug }, isActive: true },
     select: { email: true, role: true },
   });
@@ -37,7 +37,7 @@ export async function isMarkedTestAthlete(id: string) {
 }
 const isolation = {
   status: "INACTIVE", userId: null, email: null, phone: null, assignedTrainerId: null, stripeCustomerId: null,
-  medicalNotes: null, privateNotes: null, optionalCoachingDataOptInAt: null,
+  goals: null, joinedAt: null, medicalNotes: null, privateNotes: null, optionalCoachingDataOptInAt: null,
   invoices: { none: {} }, subscriptions: { none: {} }, calendarEvents: { none: {} },
   programAssignments: { none: {} }, checkIns: { none: {} }, progressEntries: { none: {} },
   athleteGoals: { none: {} }, coachAlerts: { none: {} }, dailyCoachingLogs: { none: {} }, nutritionHistory: { none: {} },

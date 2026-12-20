@@ -51,6 +51,7 @@ export async function POST(request: Request) {
 
   try {
     const outcome=await prisma.$transaction(async tx=>{
+      if (!await mayManageTestAthletes(actor,tx)) return {kind:"forbidden" as const};
       if(m.action==="create"){
         if ((await availableTestAthletes(tx,actor.organizationId)).length>=12) return {kind:"limit" as const};
         const row=await tx.client.create({data:{organizationId:actor.organizationId,
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
         action:m.action==="archive"?testAthleteArchived:testAthleteOpened,entityType:"Client",entityId:row.id,metadata:{version:1,synthetic:true}}});
       return {kind:m.action,id:row.id};
     },{isolationLevel:"Serializable"});
+    if(outcome.kind==="forbidden")return forbidden();
     if(outcome.kind==="limit")return json({error:"Archive an unused test account before creating another."},409);
     if(outcome.kind==="absent")return absent();
     if(outcome.kind==="created")return json({athlete:outcome.athlete},201);
