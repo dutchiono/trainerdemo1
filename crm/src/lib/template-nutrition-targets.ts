@@ -31,7 +31,7 @@ export function effectiveNutritionField(args: { defaults: NutritionTargets; pers
       if (typeof value.through === "string" && day <= value.through && Array.isArray(value.excluded) && !value.excluded.includes(day) && (typeof value.target === "number" || value.target === null)) if (!shared || row.revision >= shared.revision) shared = row;
     }
   }
-  if (manual && (typeof manual.value === "number" || manual.value === null)) return { value: manual.value, custom: true, shared: false };
+  if (manual) return { value: typeof manual.value === "number" || manual.value === null ? manual.value : defaults[field] ?? personal?.[field] ?? null, custom: true, shared: false };
   if (personal?.coachOverride && personal[field] != null) return { value: personal[field], custom: true, shared: false };
   if (shared) {
     const target = (shared.value as SharedNutritionValue).target;

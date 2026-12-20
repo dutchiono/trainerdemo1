@@ -9,7 +9,8 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   const { assignmentId, clientId, startsOn, endsOn, durationWeeks, weekOffset, fromDate, frozen, previous, next } = input;
   const start = nutritionDay(startsOn);
   const effective = fromDate > start ? fromDate : start;
-  const programEnd = nutritionAddDays(start, (durationWeeks || 1) * 7 - 1);
+  const startWeekday = (startsOn.getUTCDay() + 6) % 7;
+  const programEnd = nutritionAddDays(start, Math.min(260, durationWeeks ?? 0) * 7 - 1 - startWeekday);
   const through = endsOn && nutritionDay(endsOn) < programEnd ? nutritionDay(endsOn) : programEnd;
   const before = readNutritionTargets(previous), after = readNutritionTargets(next);
   const fields = nutritionFields.filter(field => (before[field] ?? null) !== (after[field] ?? null));
@@ -17,7 +18,7 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   const changes: { type: "edit"; label: string; count: number; dates: string[] }[] = [];
   const skips: { reason: string; count: number }[] = [];
   if (!fields.length) return { rows, changes, skips };
-  if (weekOffset !== 0 || effective > through) return { rows, changes, skips: [{ reason: "Outside this assignment’s dates or a custom offset plan", count: fields.length }] };
+  if (!durationWeeks || weekOffset !== 0 || effective > through) return { rows, changes, skips: [{ reason: "Outside this assignment’s dates or a custom offset plan", count: fields.length }] };
   const [overrides, personal, logs] = await Promise.all([
     tx.programAssignmentOverride.findMany({where: {programAssignmentId: assignmentId, category: {in: ["NUTRITION", nutritionTemplateCategory]}, targetId: null}}),
     tx.nutritionPlan.findUnique({where: {clientId}, select: {coachOverride: true, caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, waterOunces: true}}),
@@ -29,19 +30,16 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   for (const field of fields) {
     const target = after[field] ?? null;
     const dates: string[] = [], excluded: string[] = [];
-    const original = new Set<string>();
     for (let day = effective; day <= through; day = nutritionAddDays(day, 1)) {
       const old = effectiveNutritionField({defaults, personal, overrides, day, week: nutritionWeek(start, day, weekOffset), field});
       if (old.custom) { customized++; continue; }
       if (logged.has(day + ":metric:" + field)) { loggedCount++; excluded.push(day); continue; }
       if (old.value === (target ?? personal?.[field] ?? null)) { unchanged++; continue; }
-      original.add(displayTarget(old.value));
       dates.push(day);
     }
     if (!dates.length) continue;
     rows.push({field, effective, value: {target, through, excluded}, count: dates.length, revision: 1 + Math.max(0, ...overrides.filter(row => row.category === nutritionTemplateCategory && row.field === field).map(row => row.revision))});
-    const was = original.size === 1 ? [...original][0] : "mixed targets";
-    changes.push({type: "edit", label: nutritionLabels[field] + ": " + was + " → " + displayTarget(target ?? personal?.[field]), count: dates.length, dates});
+    changes.push({type: "edit", label: nutritionLabels[field] + ": " + displayTarget(before[field]) + " → " + displayTarget(target), count: dates.length, dates});
   }
   if (customized) skips.push({reason: "Client-specific nutrition targets were kept", count: customized});
   if (loggedCount) skips.push({reason: "Previously logged nutrition dates were kept", count: loggedCount});
