@@ -16,7 +16,7 @@ export function PublicStatusPage({ title, children, secondary }: {
         <div className="mt-3 leading-relaxed text-field-support-ink">{children}</div>
         <div className="mt-6 flex flex-wrap gap-3">
           <a href="/login" referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center rounded-full bg-field-forest px-5 py-2 font-bold text-field-mist">Sign in</a>
-          {secondary && <a href={secondary.href} referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center rounded-full border border-field-muted px-5 py-2 font-bold">{secondary.label}</a>
+          {secondary && <a href={secondary.href} referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center rounded-full border border-field-muted px-5 py-2 font-bold">{secondary.label}</a>}
         </div>
       </section>
     </main>
