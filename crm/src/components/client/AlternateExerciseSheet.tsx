@@ -162,7 +162,7 @@ export function AlternateExerciseSheet({
                     className="flex w-full items-center gap-3.5 rounded-2xl p-2 text-left transition hover:bg-[var(--c-surface-muted)]"
                   >
                     {ytId ? (
-                      <span className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl bg-[#2A2926]">
+                      <span className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl bg-field-forest">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`}
@@ -170,7 +170,7 @@ export function AlternateExerciseSheet({
                           className="h-full w-full object-cover opacity-90"
                         />
                         <span className="absolute inset-0 grid place-items-center bg-black/20">
-                          <span className="grid size-6 place-items-center rounded-full bg-white/95 text-[#2A2926]">
+                          <span className="grid size-6 place-items-center rounded-full bg-white/95 text-field-forest">
                             <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 size-3">
                               <path d="M8 5.14v14l11-7-11-7z" />
                             </svg>

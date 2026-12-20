@@ -1,24 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, Montserrat, JetBrains_Mono } from "next/font/google";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
-
-const brandBody = Inter({
-  variable: "--font-brand-body",
-  subsets: ["latin"],
-});
-
-const brandHeading = Montserrat({
-  variable: "--font-brand-heading",
-  subsets: ["latin"],
-  weight: ["600", "700", "800", "900"],
-});
-
-const brandMono = JetBrains_Mono({
-  variable: "--font-brand-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "DeLoCo Training — Personal Coaching",
@@ -30,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#123B30",
+  themeColor: "#26302A",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
@@ -40,7 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${brandBody.variable} ${brandHeading.variable} ${brandMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
         {children}

@@ -169,7 +169,7 @@ function NavigationLinks({ sections, alertCount = 0 }: { sections: NavSection[];
     <nav className="space-y-5">
       {sections.map((section) => (
         <section key={section.label}>
-          <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[.16em] text-[#C9F36A]/65">
+          <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[.16em] text-field-stone">
             {section.label}
           </p>
           <div className="grid gap-1">
@@ -181,16 +181,17 @@ function NavigationLinks({ sections, alertCount = 0 }: { sections: NavSection[];
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
                     active
-                      ? "bg-[#C9F36A] text-[#17231F] shadow-[0_8px_24px_rgba(201,243,106,0.18)]"
-                      : "text-[#F3F6EE]/75 hover:bg-[#C9F36A]/10 hover:text-[#F3F6EE]"
+                      ? "bg-field-moss text-field-forest"
+                      : "text-field-mist/75 hover:bg-field-moss/10 hover:text-field-mist"
                   }`}
                 >
                   {item.icon}
                   <span>{item.label}</span>
                   {item.href === "/dashboard" && alertCount > 0 && (
-                    <span className="ml-auto rounded-full bg-[#FF8A68] px-2 py-0.5 text-[10px] font-bold text-[#17231F]">
+                    <span className="ml-auto rounded-full bg-field-stone px-2 py-0.5 text-[10px] font-bold text-field-forest">
                       {alertCount}
                     </span>
                   )}
@@ -220,29 +221,29 @@ export function AppNavigation({
 
   return (
     <>
-      <header className="border-b border-[#C9F36A]/15 bg-[#123B30] px-4 py-3 text-[#F3F6EE] md:hidden">
+      <header className="border-b border-field-stone/25 bg-field-forest px-4 py-3 text-field-mist md:hidden">
         <div className="flex items-center justify-between gap-4">
           {brand}
           <details className="relative">
-            <summary className="cursor-pointer list-none rounded-lg border border-[#BDB2A1]/30 px-3 py-2 text-sm font-bold text-[#EEF0EA]">
+            <summary className="cursor-pointer list-none rounded-lg border border-field-stone/30 px-3 py-2 text-sm font-bold text-field-mist">
               Menu
             </summary>
-            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#C9F36A]/15 bg-[#123B30] p-4 shadow-2xl">
+            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-field-stone/25 bg-field-forest p-4 shadow-2xl">
               <NavigationLinks sections={sections} alertCount={alertCount} />
-              <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-4 text-sm font-semibold text-[#F3F6EE] underline">Sign out</button>
+              <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-4 text-sm font-semibold text-field-mist underline">Sign out</button>
             </div>
           </details>
         </div>
       </header>
-      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-[#C9F36A]/15 bg-[linear-gradient(180deg,#123B30_0%,#17231F_58%,#102019_100%)] px-5 py-5 text-[#F3F6EE] md:flex">
+      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-field-stone/25 bg-field-forest px-5 py-5 text-field-mist md:flex">
         <div className="mb-7">{brand}</div>
         <div className="trainer-nav-scroll min-h-0 flex-1 overflow-y-auto">
           <NavigationLinks sections={sections} alertCount={alertCount} />
         </div>
-        <div className="border-t border-[#BDB2A1]/20 pt-4 text-sm">
-          <strong className="block truncate text-[#EEF0EA]">{userName}</strong>
-          <span className="text-[#BDB2A1]">{role.toLowerCase()}</span>
-          <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-3 block text-xs font-semibold text-[#F3F6EE] underline">Sign out</button>
+        <div className="border-t border-field-stone/20 pt-4 text-sm">
+          <strong className="block truncate text-field-mist">{userName}</strong>
+          <span className="text-field-stone">{role.toLowerCase()}</span>
+          <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-3 block text-xs font-semibold text-field-mist underline">Sign out</button>
         </div>
       </aside>
     </>

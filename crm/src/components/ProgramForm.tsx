@@ -28,7 +28,7 @@ export function ProgramForm({ kind = "Program" }: { kind?: "Nutrition" | "Habit"
   if (!open) {
     return (
       <div className="mb-6 flex justify-end">
-        <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-field-forest px-4 py-2.5 text-sm font-black text-white">
           New {kind.toLowerCase()} template
         </button>
       </div>
@@ -37,7 +37,7 @@ export function ProgramForm({ kind = "Program" }: { kind?: "Nutrition" | "Habit"
   return (
     <form
       onSubmit={submit}
-      className="mb-6 grid gap-3 border-y border-[#D9D5CC] py-4 md:grid-cols-[1fr_120px_2fr]"
+      className="mb-6 grid gap-3 border-y border-field-line py-4 md:grid-cols-[1fr_120px_2fr]"
     >
       <div className="flex items-center justify-between gap-3 md:col-span-3">
         <h2 className="text-lg font-black">New {kind.toLowerCase()} template</h2>
@@ -48,7 +48,7 @@ export function ProgramForm({ kind = "Program" }: { kind?: "Nutrition" | "Habit"
         name="name"
         required
         placeholder={`${kind} template name`}
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       />
       <input
         name="durationWeeks"
@@ -56,15 +56,15 @@ export function ProgramForm({ kind = "Program" }: { kind?: "Nutrition" | "Habit"
         min="1"
         defaultValue="8"
         aria-label="Duration in weeks"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       />
       <input
         name="description"
         placeholder="Description"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       />
       <div className="flex justify-end md:col-span-3">
-        <button className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Create template</button>
+        <button className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white">Create template</button>
       </div>
       {error && <p className="text-sm text-red-700 md:col-span-3">{error}</p>}
     </form>

@@ -17,7 +17,7 @@ type Override = {
   createdAt: string;
 };
 
-const input = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm";
+const input = "rounded-lg border border-field-stone bg-white px-3 py-2 text-sm";
 
 export function AssignmentCustomizer({
   assignmentId,
@@ -94,13 +94,13 @@ export function AssignmentCustomizer({
       {nutrition && (
         <section>
           <h2 className="text-lg font-black">Nutrition</h2>
-          <p className="mb-3 text-sm text-[#6B665E]">
+          <p className="mb-3 text-sm text-field-muted">
             Program defaults remain unchanged. Set only what differs for this
             athlete.
           </p>
           <form
             onSubmit={(event) => payload(event, "NUTRITION")}
-            className="grid gap-2 border-y border-[#D9D5CC] py-3 md:grid-cols-[1fr_1fr_1fr_100px_auto]"
+            className="grid gap-2 border-y border-field-line py-3 md:grid-cols-[1fr_1fr_1fr_100px_auto]"
           >
             <select name="field" className={input}>
               {Object.entries({
@@ -126,7 +126,7 @@ export function AssignmentCustomizer({
             {scope}
             <button
               disabled={busy}
-              className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+              className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white"
             >
               Save
             </button>
@@ -136,12 +136,12 @@ export function AssignmentCustomizer({
       {exercises.length > 0 && (
         <section>
           <h2 className="text-lg font-black">Workout</h2>
-          <p className="mb-3 text-sm text-[#6B665E]">
+          <p className="mb-3 text-sm text-field-muted">
             Change one prescription field without editing the reusable program.
           </p>
           <form
             onSubmit={(event) => payload(event, "WORKOUT")}
-            className="grid gap-2 border-y border-[#D9D5CC] py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
+            className="grid gap-2 border-y border-field-line py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
           >
             <select name="targetId" required className={input}>
               {exercises.map((item) => (
@@ -173,7 +173,7 @@ export function AssignmentCustomizer({
             {scope}
             <button
               disabled={busy}
-              className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+              className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white"
             >
               Save
             </button>
@@ -185,7 +185,7 @@ export function AssignmentCustomizer({
           <h2 className="text-lg font-black">Habits</h2>
           <form
             onSubmit={(event) => payload(event, "HABIT")}
-            className="mt-3 grid gap-2 border-y border-[#D9D5CC] py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
+            className="mt-3 grid gap-2 border-y border-field-line py-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr_100px_auto]"
           >
             <select name="targetId" required className={input}>
               {habits.map((item) => (
@@ -208,7 +208,7 @@ export function AssignmentCustomizer({
             {scope}
             <button
               disabled={busy}
-              className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white"
+              className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white"
             >
               Save
             </button>
@@ -218,10 +218,10 @@ export function AssignmentCustomizer({
       {message && <p className="text-sm font-bold">{message}</p>}
       <section>
         <h2 className="text-lg font-black">Change history</h2>
-        <div className="mt-2 overflow-x-auto border-y border-[#D9D5CC]">
+        <div className="mt-2 overflow-x-auto border-y border-field-line">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr className="text-xs uppercase text-[#6B665E]">
+              <tr className="text-xs uppercase text-field-muted">
                 <th className="py-2">When</th>
                 <th>Area</th>
                 <th>Field</th>
@@ -232,7 +232,7 @@ export function AssignmentCustomizer({
             </thead>
             <tbody>
               {overrides.map((item) => (
-                <tr key={item.id} className="border-t border-[#E7E4DC]">
+                <tr key={item.id} className="border-t border-field-line">
                   <td className="py-2">
                     {new Date(item.createdAt).toLocaleString()}
                   </td>

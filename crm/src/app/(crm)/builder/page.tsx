@@ -31,13 +31,13 @@ export default async function BuilderDashboardPage() {
           href={stagingUrl}
           target="_blank"
           rel="noreferrer"
-          className="rounded-2xl bg-[#2A2926] p-5 text-[#EEF0EA]"
+          className="rounded-2xl bg-field-forest p-5 text-field-mist"
         >
-          <p className="text-xs font-black uppercase tracking-[.16em] text-[#BDB2A1]">
+          <p className="text-xs font-black uppercase tracking-[.16em] text-field-stone">
             Staging
           </p>
           <strong className="mt-2 block text-xl">Open test app</strong>
-          <p className="mt-2 text-sm text-[#EEF0EA]/70">
+          <p className="mt-2 text-sm text-field-mist/70">
             PR work appears here. Real clients do not use this address.
           </p>
         </a>
@@ -45,37 +45,37 @@ export default async function BuilderDashboardPage() {
           href={`${repo}/pulls`}
           target="_blank"
           rel="noreferrer"
-          className="rounded-2xl border border-[#D9D5CC] bg-white p-5"
+          className="rounded-2xl border border-field-line bg-white p-5"
         >
-          <p className="text-xs font-black uppercase tracking-[.16em] text-[#6B665E]">
+          <p className="text-xs font-black uppercase tracking-[.16em] text-field-muted">
             GitHub
           </p>
           <strong className="mt-2 block text-xl">Open pull requests</strong>
-          <p className="mt-2 text-sm text-[#6B665E]">
+          <p className="mt-2 text-sm text-field-muted">
             Review what is proposed, what passed, and what is waiting to merge.
           </p>
         </a>
         <Link
           href="/launch-checklist"
-          className="rounded-2xl border border-[#D9D5CC] bg-white p-5"
+          className="rounded-2xl border border-field-line bg-white p-5"
         >
-          <p className="text-xs font-black uppercase tracking-[.16em] text-[#6B665E]">
+          <p className="text-xs font-black uppercase tracking-[.16em] text-field-muted">
             Launch
           </p>
           <strong className="mt-2 block text-xl">
             Open completion checklist
           </strong>
-          <p className="mt-2 text-sm text-[#6B665E]">
+          <p className="mt-2 text-sm text-field-muted">
             Domain, Stripe, onboarding, programs, security, and first-athlete
             readiness.
           </p>
         </Link>
       </section>
 
-      <section className="rounded-2xl border border-[#D9D5CC] bg-white">
-        <div className="border-b border-[#E7E4DC] p-5">
+      <section className="rounded-2xl border border-field-line bg-white">
+        <div className="border-b border-field-line p-5">
           <h2 className="text-xl font-black">Jon&apos;s workflow</h2>
-          <p className="text-sm text-[#6B665E]">
+          <p className="text-sm text-field-muted">
             Claude should walk through these steps and explain each GitHub term
             as it appears.
           </p>
@@ -114,12 +114,12 @@ export default async function BuilderDashboardPage() {
             ],
           ].map(([number, title, detail]) => (
             <li key={number} className="grid gap-3 p-5 sm:grid-cols-[48px_1fr]">
-              <span className="grid size-10 place-items-center rounded-full bg-[#EEF0EA] font-black text-[#2A2926]">
+              <span className="grid size-10 place-items-center rounded-full bg-field-mist font-black text-field-forest">
                 {number}
               </span>
               <div>
-                <strong className="text-[#2A2926]">{title}</strong>
-                <p className="mt-1 text-sm text-[#6B665E]">{detail}</p>
+                <strong className="text-field-forest">{title}</strong>
+                <p className="mt-1 text-sm text-field-muted">{detail}</p>
               </div>
             </li>
           ))}
@@ -128,9 +128,9 @@ export default async function BuilderDashboardPage() {
 
       <section className="mt-8">
         <h2 className="text-xl font-black">Leave a builder note</h2>
-        <p className="mt-1 text-sm text-[#6B665E]">Jon or Claude can record what the data or workflow should do. The note stays here even if GitHub is not configured.</p>
+        <p className="mt-1 text-sm text-field-muted">Jon or Claude can record what the data or workflow should do. The note stays here even if GitHub is not configured.</p>
         <div className="mt-3"><BuilderFeedback /></div>
-        {notes.length > 0 && <div className="mt-4 divide-y divide-[#E7E4DC] border-y border-[#D9D5CC]">{notes.map((note) => <article key={note.id} className="py-3"><div className="flex justify-between gap-3"><strong>{note.title}</strong><span className="text-xs text-[#6B665E]">{note.status}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-[#6B665E]">{note.details}</p>{note.githubIssueUrl && <a href={note.githubIssueUrl} target="_blank" rel="noreferrer" className="text-sm font-bold underline">Open GitHub issue</a>}</article>)}</div>}
+        {notes.length > 0 && <div className="mt-4 divide-y divide-[#E7E4DC] border-y border-field-line">{notes.map((note) => <article key={note.id} className="py-3"><div className="flex justify-between gap-3"><strong>{note.title}</strong><span className="text-xs text-field-muted">{note.status}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-field-muted">{note.details}</p>{note.githubIssueUrl && <a href={note.githubIssueUrl} target="_blank" rel="noreferrer" className="text-sm font-bold underline">Open GitHub issue</a>}</article>)}</div>}
       </section>
 
       <section className="mt-6 grid gap-4 md:grid-cols-2">
@@ -138,10 +138,10 @@ export default async function BuilderDashboardPage() {
           href={`${repo}/blob/main/CLAUDE.md`}
           target="_blank"
           rel="noreferrer"
-          className="rounded-2xl border border-[#D9D5CC] bg-white p-5"
+          className="rounded-2xl border border-field-line bg-white p-5"
         >
           <strong className="text-lg">Claude instructions</strong>
-          <p className="mt-1 text-sm text-[#6B665E]">
+          <p className="mt-1 text-sm text-field-muted">
             The rules Claude must read before changing this project.
           </p>
         </a>
@@ -149,12 +149,12 @@ export default async function BuilderDashboardPage() {
           href={`${repo}/blob/main/crm/docs/JON-BUILDER-GUIDE.md`}
           target="_blank"
           rel="noreferrer"
-          className="rounded-2xl border border-[#D9D5CC] bg-white p-5"
+          className="rounded-2xl border border-field-line bg-white p-5"
         >
           <strong className="text-lg">
             Jon&apos;s illustrated builder guide
           </strong>
-          <p className="mt-1 text-sm text-[#6B665E]">
+          <p className="mt-1 text-sm text-field-muted">
             Plain-English branches, commits, pull requests, previews, reviews,
             and merges.
           </p>

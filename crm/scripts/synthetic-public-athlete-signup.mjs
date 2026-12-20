@@ -113,7 +113,11 @@ try {
 
   browser = await engine.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(origin + "/client/register");
+  await page.goto(origin + "/");
+  await page.getByText("Verify your email to create an athlete account. No payment is required.", { exact: true }).waitFor();
+  assert.equal(await page.getByText("New athletes need the invitation code supplied by their coach.", { exact: false }).count(), 0);
+  await page.getByRole("link", { name: "Create athlete account", exact: true }).click();
+  await page.waitForURL("**/client/register");
   assert.equal(await page.getByLabel("Invitation code").count(), 0);
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Send verification link", exact: true }).click();

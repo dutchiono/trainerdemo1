@@ -76,21 +76,21 @@ export default async function AccessDirectoryPage() {
       />
       <div className="grid gap-5 xl:grid-cols-2">
         {sections.map((section) => (
-          <section key={section.label} className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
-            <h2 className="border-b border-[#D9D5CC] bg-[#F6F6F2] px-5 py-3 text-sm font-black uppercase tracking-wider text-[#2A2926]">
+          <section key={section.label} className="overflow-hidden rounded-2xl border border-field-line bg-white">
+            <h2 className="border-b border-field-line bg-field-mist px-5 py-3 text-sm font-black uppercase tracking-wider text-field-forest">
               {section.label}
             </h2>
             <ul className="divide-y divide-[#E7E4DC]">
               {section.pages.map(([name, path]) => (
                 <li key={path} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 px-5 py-3">
                   <div className="min-w-0">
-                    <strong className="block text-sm text-[#2A2926]">{name}</strong>
-                    <code className="text-xs text-[#6B665E]">{path}</code>
+                    <strong className="block text-sm text-field-forest">{name}</strong>
+                    <code className="text-xs text-field-muted">{path}</code>
                   </div>
-                  <Link href={`${liveOrigin}${path}`} className="rounded-lg bg-[#185B47] px-3 py-2 text-xs font-bold text-white">
+                  <Link href={`${liveOrigin}${path}`} className="rounded-lg bg-field-forest px-3 py-2 text-xs font-bold text-white">
                     Live
                   </Link>
-                  <Link href={`${stagingOrigin}${path}`} className="rounded-lg border border-[#185B47] px-3 py-2 text-xs font-bold text-[#185B47]">
+                  <Link href={`${stagingOrigin}${path}`} className="rounded-lg border border-field-forest px-3 py-2 text-xs font-bold text-field-forest">
                     Staging
                   </Link>
                 </li>

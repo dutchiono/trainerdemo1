@@ -189,7 +189,7 @@ export default async function AssignmentPage({
         }))}
         exerciseLibrary={exerciseLibrary.map((item) => item.name)}
       />
-      <div className="mt-10 border-t border-[#BDB2A1]/50 pt-8">
+      <div className="mt-10 border-t border-field-stone/50 pt-8">
         <h2 className="mb-6 text-xl font-black">Athlete-specific values</h2>
       {effectiveNutrition && <section aria-label="Current nutrition targets" className="mb-5">
         <h3 className="font-semibold">Current nutrition targets</h3>

@@ -8,9 +8,9 @@ const domains = [
 
 export default function ProjectCostsPage() {
   return (
-    <main className="min-h-screen bg-[#2A2926] px-5 py-12 text-white">
+    <main className="min-h-screen bg-field-forest px-5 py-12 text-white">
       <div className="mx-auto max-w-5xl">
-        <p className="text-xs font-black uppercase tracking-[.18em] text-[#EEF0EA]">
+        <p className="text-xs font-black uppercase tracking-[.18em] text-field-mist">
           Dutch Iono · project costs
         </p>
         <h1 className="mt-3 text-4xl font-black">Trainer CRM</h1>
@@ -18,8 +18,8 @@ export default function ProjectCostsPage() {
           Product discovery, solution design, engineering, launch, and optional services.
         </p>
 
-        <section className="mt-8 rounded-2xl border border-white/10 bg-[#33312D] p-6">
-          <p className="text-xs font-black uppercase tracking-[.14em] text-[#EEF0EA]">
+        <section className="mt-8 rounded-2xl border border-white/10 bg-field-forest-raised p-6">
+          <p className="text-xs font-black uppercase tracking-[.14em] text-field-mist">
             Minimum engagement
           </p>
           <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-2">
@@ -34,7 +34,7 @@ export default function ProjectCostsPage() {
           </p>
         </section>
 
-        <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#33312D]">
+        <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-field-forest-raised">
           <table className="w-full text-left">
             <thead className="bg-white/5 text-xs uppercase text-white/50">
               <tr><th className="p-4">Work</th><th>Project allowance</th><th>Rate</th></tr>
@@ -59,7 +59,7 @@ export default function ProjectCostsPage() {
           </table>
         </section>
 
-        <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#33312D]">
+        <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-field-forest-raised">
           <table className="w-full text-left">
             <thead className="bg-white/5 text-xs uppercase text-white/50">
               <tr><th className="p-4">Monthly service</th><th>Total</th></tr>
@@ -79,7 +79,7 @@ export default function ProjectCostsPage() {
           </table>
         </section>
 
-        <section className="mt-5 overflow-x-auto rounded-2xl border border-white/10 bg-[#33312D]">
+        <section className="mt-5 overflow-x-auto rounded-2xl border border-white/10 bg-field-forest-raised">
           <table className="w-full min-w-[620px] text-left">
             <thead className="bg-white/5 text-xs uppercase text-white/50">
               <tr><th className="p-4">Domain</th><th>Minimum first year</th><th>Following years</th></tr>

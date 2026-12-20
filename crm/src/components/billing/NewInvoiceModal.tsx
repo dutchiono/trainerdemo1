@@ -174,18 +174,18 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[2px]">
-      <div className="my-6 w-full max-w-2xl rounded-3xl border border-[#D9D5CC] bg-white p-6 shadow-2xl">
+      <div className="my-6 w-full max-w-2xl rounded-3xl border border-field-line bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[.18em] text-[#6B665E]">
+            <p className="text-[11px] font-black uppercase tracking-[.18em] text-field-muted">
               One-Time Invoice
             </p>
-            <h2 className="mt-1 text-xl font-black text-[#2A2926]">Create invoice</h2>
+            <h2 className="mt-1 text-xl font-black text-field-forest">Create invoice</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#D9D5CC] px-2.5 py-1 text-xs font-bold text-[#524E48] hover:bg-[#F3F4EF]"
+            className="rounded-lg border border-field-line px-2.5 py-1 text-xs font-bold text-field-support-ink hover:bg-field-mist"
           >
             Close
           </button>
@@ -194,13 +194,13 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           {/* Client + Due date */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#524E48]">
+            <label className="block text-xs font-bold uppercase tracking-wider text-field-support-ink">
               Client
               <select
                 required
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#C7C0B3] bg-white px-3.5 py-2.5 text-sm font-medium text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-field-stone bg-white px-3.5 py-2.5 text-sm font-medium text-field-forest focus:border-field-forest focus:outline-none"
               >
                 <option value="">Select client…</option>
                 {clients.map((c) => (
@@ -211,13 +211,13 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
               </select>
             </label>
 
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#524E48]">
+            <label className="block text-xs font-bold uppercase tracking-wider text-field-support-ink">
               Due date
               <input
                 type="date"
                 value={dueAt}
                 onChange={(e) => setDueAt(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#C7C0B3] bg-white px-3.5 py-2.5 text-sm font-medium text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-field-stone bg-white px-3.5 py-2.5 text-sm font-medium text-field-forest focus:border-field-forest focus:outline-none"
               />
             </label>
           </div>
@@ -225,7 +225,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
           {/* Quick-add services */}
           {activeServices.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#524E48]">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-field-support-ink">
                 Quick-add from your catalog
               </p>
               <div className="flex flex-wrap gap-2">
@@ -234,7 +234,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                     key={svc.id}
                     type="button"
                     onClick={() => addService(svc)}
-                    className="rounded-full border border-[#D2CDC2] bg-[#F6F6F2] px-3 py-1.5 text-xs font-bold text-[#3B3935] transition hover:border-[#2A2926] hover:bg-[#ECE9E2]"
+                    className="rounded-full border border-field-line bg-field-mist px-3 py-1.5 text-xs font-bold text-field-forest-raised transition hover:border-field-forest hover:bg-field-surface-muted"
                   >
                     + {svc.name} ({formatCurrency(svc.priceCents)})
                   </button>
@@ -242,7 +242,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                 <button
                   type="button"
                   onClick={addCustomItem}
-                  className="rounded-full border border-dashed border-[#BDB2A1] px-3 py-1.5 text-xs font-bold text-[#423F3A] hover:border-[#2A2926] hover:text-[#2A2926]"
+                  className="rounded-full border border-dashed border-field-stone px-3 py-1.5 text-xs font-bold text-field-support-ink hover:border-field-forest hover:text-field-forest"
                 >
                   + Custom line item
                 </button>
@@ -252,7 +252,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
 
           {/* Editable Line Items */}
           <div className="space-y-2.5">
-            <div className="hidden grid-cols-[1fr_76px_124px_88px_36px] gap-2 px-1 text-[11px] font-bold uppercase tracking-wider text-[#6B665E] sm:grid">
+            <div className="hidden grid-cols-[1fr_76px_124px_88px_36px] gap-2 px-1 text-[11px] font-bold uppercase tracking-wider text-field-muted sm:grid">
               <span>Description</span>
               <span>Qty</span>
               <span>Unit Price</span>
@@ -265,7 +265,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
               return (
                 <div
                   key={item.key}
-                  className="grid gap-2 rounded-2xl border border-[#DFDCD4] bg-[#FAF9F6] p-3 sm:grid-cols-[1fr_76px_124px_88px_36px] sm:items-center sm:border-0 sm:bg-transparent sm:p-0"
+                  className="grid gap-2 rounded-2xl border border-field-line bg-field-mist p-3 sm:grid-cols-[1fr_76px_124px_88px_36px] sm:items-center sm:border-0 sm:bg-transparent sm:p-0"
                 >
                   <input
                     type="text"
@@ -273,7 +273,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                     value={item.description}
                     onChange={(e) => updateItem(item.key, { description: e.target.value })}
                     placeholder={`Item ${idx + 1} description`}
-                    className="w-full rounded-xl border border-[#C7C0B3] bg-white px-3 py-2 text-sm text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
+                    className="w-full rounded-xl border border-field-stone bg-white px-3 py-2 text-sm text-field-forest focus:border-field-forest focus:outline-none"
                   />
                   <input
                     type="number"
@@ -284,10 +284,10 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                     onChange={(e) =>
                       updateItem(item.key, { quantity: Math.max(1, Number(e.target.value) || 1) })
                     }
-                    className="w-full rounded-xl border border-[#C7C0B3] bg-white px-3 py-2 text-sm text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
+                    className="w-full rounded-xl border border-field-stone bg-white px-3 py-2 text-sm text-field-forest focus:border-field-forest focus:outline-none"
                   />
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-field-muted">
                       $
                     </span>
                     <input
@@ -297,10 +297,10 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                       aria-label="Unit price"
                       value={item.priceText}
                       onChange={(e) => updateItem(item.key, { priceText: e.target.value })}
-                      className="w-full rounded-xl border border-[#C7C0B3] bg-white py-2 pl-6 pr-2.5 text-sm font-semibold text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
+                      className="w-full rounded-xl border border-field-stone bg-white py-2 pl-6 pr-2.5 text-sm font-semibold text-field-forest focus:border-field-forest focus:outline-none"
                     />
                   </div>
-                  <strong className="text-right text-sm font-bold text-[#2A2926]">
+                  <strong className="text-right text-sm font-bold text-field-forest">
                     {formatCurrency(lineTotal)}
                   </strong>
                   <button
@@ -320,7 +320,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
               <button
                 type="button"
                 onClick={addCustomItem}
-                className="rounded-xl border border-dashed border-[#BDB2A1] px-3.5 py-2 text-xs font-bold text-[#423F3A] hover:border-[#2A2926]"
+                className="rounded-xl border border-dashed border-field-stone px-3.5 py-2 text-xs font-bold text-field-support-ink hover:border-field-forest"
               >
                 + Add another line item
               </button>
@@ -328,12 +328,12 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
           </div>
 
           {/* Discount */}
-          <div className="rounded-2xl border border-[#DFDCD4] bg-[#F6F6F2] p-4 space-y-3">
+          <div className="rounded-2xl border border-field-line bg-field-mist p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#524E48]">
+              <span className="text-xs font-bold uppercase tracking-wider text-field-support-ink">
                 Discount
               </span>
-              <div className="flex gap-1 rounded-xl bg-white p-1 border border-[#D9D5CC]">
+              <div className="flex gap-1 rounded-xl bg-white p-1 border border-field-line">
                 {(["NONE", "PERCENT", "FIXED"] as const).map((type) => (
                   <button
                     key={type}
@@ -341,8 +341,8 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                     onClick={() => setDiscountType(type)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                       discountType === type
-                        ? "bg-[#2A2926] text-white"
-                        : "text-[#524E48] hover:text-[#2A2926]"
+                        ? "bg-field-forest text-white"
+                        : "text-field-support-ink hover:text-field-forest"
                     }`}
                   >
                     {type === "NONE" ? "None" : type === "PERCENT" ? "% off" : "$ off"}
@@ -355,7 +355,7 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
               <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
                 <div className="relative">
                   {discountType === "FIXED" && (
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-field-muted">
                       $
                     </span>
                   )}
@@ -367,12 +367,12 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                     value={discountInput}
                     onChange={(e) => setDiscountInput(e.target.value)}
                     placeholder={discountType === "PERCENT" ? "15" : "25.00"}
-                    className={`w-full rounded-xl border border-[#C7C0B3] bg-white py-2 text-sm font-semibold focus:border-[#2A2926] focus:outline-none ${
+                    className={`w-full rounded-xl border border-field-stone bg-white py-2 text-sm font-semibold focus:border-field-forest focus:outline-none ${
                       discountType === "FIXED" ? "pl-6 pr-3" : "pl-3 pr-7"
                     }`}
                   />
                   {discountType === "PERCENT" && (
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-field-muted">
                       %
                     </span>
                   )}
@@ -382,38 +382,38 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
                   value={discountLabel}
                   onChange={(e) => setDiscountLabel(e.target.value)}
                   placeholder="Label (e.g. Yearly pay-in-full, Founding rate)"
-                  className="w-full rounded-xl border border-[#C7C0B3] bg-white px-3 py-2 text-sm focus:border-[#2A2926] focus:outline-none"
+                  className="w-full rounded-xl border border-field-stone bg-white px-3 py-2 text-sm focus:border-field-forest focus:outline-none"
                 />
               </div>
             )}
           </div>
 
           {/* Note */}
-          <label className="block text-xs font-bold uppercase tracking-wider text-[#524E48]">
-            Note to client <span className="font-normal normal-case text-[#6B665E]">(optional)</span>
+          <label className="block text-xs font-bold uppercase tracking-wider text-field-support-ink">
+            Note to client <span className="font-normal normal-case text-field-muted">(optional)</span>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Notes, schedule details, or payment instructions."
-              className="mt-1.5 w-full rounded-xl border border-[#C7C0B3] px-3.5 py-2 text-sm font-normal text-[#2A2926] focus:border-[#2A2926] focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-field-stone px-3.5 py-2 text-sm font-normal text-field-forest focus:border-field-forest focus:outline-none"
             />
           </label>
 
           {/* Summary & Submit */}
-          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-[#DFDCD4] pt-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-field-line pt-4">
             <div className="space-y-1 text-sm">
-              <div className="flex gap-6 text-[#6B665E]">
+              <div className="flex gap-6 text-field-muted">
                 <span>Subtotal</span>
                 <span>{formatCurrency(totals.subtotalCents)}</span>
               </div>
               {totals.discountCents > 0 && (
-                <div className="flex gap-6 font-semibold text-[#2A2926]">
+                <div className="flex gap-6 font-semibold text-field-forest">
                   <span>Discount</span>
                   <span>−{formatCurrency(totals.discountCents)}</span>
                 </div>
               )}
-              <div className="flex items-baseline gap-6 pt-0.5 text-lg font-black text-[#2A2926]">
+              <div className="flex items-baseline gap-6 pt-0.5 text-lg font-black text-field-forest">
                 <span>Total</span>
                 <span>{formatCurrency(totals.totalCents)}</span>
               </div>
@@ -423,14 +423,14 @@ export function NewInvoiceModal({ clients, services, onClose, onCreated }: Props
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-[#C7C0B3] px-4 py-2.5 text-sm font-bold text-[#423F3A] hover:bg-[#F3F4EF]"
+                className="rounded-xl border border-field-stone px-4 py-2.5 text-sm font-bold text-field-support-ink hover:bg-field-mist"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-[#2A2926] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#3B3935] disabled:opacity-60"
+                className="rounded-xl bg-field-forest px-5 py-2.5 text-sm font-bold text-white transition hover:bg-field-forest-raised disabled:opacity-60"
               >
                 {saving ? "Creating…" : "Create invoice"}
               </button>

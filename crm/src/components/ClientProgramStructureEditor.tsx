@@ -8,8 +8,8 @@ type Session = { id: string; name: string; dayLabel: string; dayNumber: number; 
 type Item = { id: string; title: string; target: string | null };
 type Routine = { id: string; name: string; dayOffset: number; type: string; items: Item[] };
 
-const field = "min-w-0 rounded-lg border border-[#C7C0B3] bg-white px-3 py-2 text-sm";
-const saveButton = "rounded-lg border border-[#2A2926] px-3 py-2 text-sm font-bold";
+const field = "min-w-0 rounded-lg border border-field-stone bg-white px-3 py-2 text-sm";
+const saveButton = "rounded-lg border border-field-forest px-3 py-2 text-sm font-bold";
 
 type HabitOccurrence = { routine: Routine; item: Item };
 function groupedHabits(routines: Routine[]) {
@@ -86,28 +86,28 @@ export function ClientProgramStructureEditor({
     <section className="space-y-10">
       <div>
         <h2 className="text-xl font-black">Client program structure</h2>
-        <p className="text-sm text-[#6B665E]">Add, edit, order, or remove this athlete&apos;s sessions and days. Source templates do not change.</p>
+        <p className="text-sm text-field-muted">Add, edit, order, or remove this athlete&apos;s sessions and days. Source templates do not change.</p>
       </div>
 
       <section>
         <h3 className="font-black">1. Workout sessions</h3>
-        <form onSubmit={(event) => submit(event, { category: "WORKOUT", entity: "SESSION", action: "ADD" }, true)} className="mt-2 grid gap-2 border-y border-[#D9D5CC] py-3 md:grid-cols-[2fr_1.2fr_90px_90px_auto]">
+        <form onSubmit={(event) => submit(event, { category: "WORKOUT", entity: "SESSION", action: "ADD" }, true)} className="mt-2 grid gap-2 border-y border-field-line py-3 md:grid-cols-[2fr_1.2fr_90px_90px_auto]">
           <input name="name" required placeholder="Session name" className={field} />
           <input name="dayLabel" required placeholder="Day label" className={field} />
           <input name="dayNumber" type="number" min="1" max="7" defaultValue="1" aria-label="Day number" className={field} />
           <input name="startWeek" type="number" min="1" defaultValue="1" aria-label="Start week" className={field} />
-          <button disabled={busy} className="rounded-lg bg-[#2A2926] px-3 py-2 font-bold text-white">Add session</button>
+          <button disabled={busy} className="rounded-lg bg-field-forest px-3 py-2 font-bold text-white">Add session</button>
         </form>
         <div className="divide-y divide-[#D9D5CC]">
           {sessions.map((session) => (
             <details key={session.id} className="group py-1">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-                <span aria-hidden="true" className="shrink-0 text-xs text-[#6B665E] transition-transform group-open:rotate-90">▸</span>
+                <span aria-hidden="true" className="shrink-0 text-xs text-field-muted transition-transform group-open:rotate-90">▸</span>
                 <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
                   <strong className="break-words">{session.name}</strong>
-                  <span className="text-sm text-[#6B665E]">{session.dayLabel} · weeks {session.startWeek}–{session.endWeek}</span>
+                  <span className="text-sm text-field-muted">{session.dayLabel} · weeks {session.startWeek}–{session.endWeek}</span>
                 </span>
-                <span className="shrink-0 text-xs text-[#6B665E]">{session.exercises.length} {session.exercises.length === 1 ? "exercise" : "exercises"}</span>
+                <span className="shrink-0 text-xs text-field-muted">{session.exercises.length} {session.exercises.length === 1 ? "exercise" : "exercises"}</span>
               </summary>
               <form onSubmit={(event) => submit(event, { category: "WORKOUT", entity: "SESSION", action: "UPDATE", targetId: session.id })} className="grid gap-2 md:grid-cols-[2fr_1.2fr_80px_80px_80px_auto_auto]">
                 <input name="name" defaultValue={session.name} aria-label="Session name" className={field} />
@@ -118,7 +118,7 @@ export function ClientProgramStructureEditor({
                 <button disabled={busy} className={saveButton}>Save</button>
                 {controls("WORKOUT", "SESSION", session.id)}
               </form>
-              <div className="mt-3 divide-y divide-[#E7E4DC] border-y border-[#E7E4DC]">
+              <div className="mt-3 divide-y divide-[#E7E4DC] border-y border-field-line">
                 {session.exercises.map((exercise) => (
                   <form key={exercise.id} onSubmit={(event) => submit(event, { category: "WORKOUT", entity: "EXERCISE", action: "UPDATE", targetId: exercise.id })} className="grid gap-2 py-2 md:grid-cols-[2fr_100px_100px_auto_auto]">
                     <select name="movement" defaultValue={exercise.movement} aria-label="Exercise" className={field}>
@@ -149,10 +149,10 @@ export function ClientProgramStructureEditor({
         return (
           <section key={category}>
             <h3 className="font-black">{categoryIndex + 2}. {label} days</h3>
-            <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "ADD" }, true)} className="mt-2 grid gap-2 border-y border-[#D9D5CC] py-3 md:grid-cols-[2fr_100px_auto]">
+            <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "ADD" }, true)} className="mt-2 grid gap-2 border-y border-field-line py-3 md:grid-cols-[2fr_100px_auto]">
               <input name="name" required placeholder={`${label} day name`} className={field} />
               <input name="dayOffset" type="number" min="0" defaultValue="0" aria-label="Day offset" className={field} />
-              <button disabled={busy} className="rounded-lg bg-[#2A2926] px-3 py-2 font-bold text-white">Add day</button>
+              <button disabled={busy} className="rounded-lg bg-field-forest px-3 py-2 font-bold text-white">Add day</button>
             </form>
             {category === "HABIT" && (
               <div className="mt-3 divide-y divide-[#D9D5CC]">
@@ -163,12 +163,12 @@ export function ClientProgramStructureEditor({
                       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-md px-1 py-2 focus-visible:outline focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
                         <HabitDisclosureArrow />
                         <strong className="min-w-0 flex-1 break-words">{label}</strong>
-                        <span className="shrink-0 text-xs text-[#6B665E]">{days} scheduled {days === 1 ? "day" : "days"}</span>
+                        <span className="shrink-0 text-xs text-field-muted">{days} scheduled {days === 1 ? "day" : "days"}</span>
                       </summary>
                       <div className="divide-y divide-[#E7E4DC] px-1 pb-2">
                         {occurrences.map(({ routine, item }) => (
                           <div key={item.id} className="py-3">
-                            <p className="mb-1 text-xs font-bold text-[#6B665E]">{habitDayLabel(routine.dayOffset)} <span className="font-normal">· {routine.name}</span></p>
+                            <p className="mb-1 text-xs font-bold text-field-muted">{habitDayLabel(routine.dayOffset)} <span className="font-normal">· {routine.name}</span></p>
                             <form aria-label={`${label} · ${habitDayLabel(routine.dayOffset)} · ${routine.name}`} onSubmit={(event) => submit(event, { category, entity: "ITEM", action: "UPDATE", targetId: item.id })} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_auto]">
                               <input name="title" defaultValue={item.title} aria-label="Habit name" className={field} />
                               <input name="target" defaultValue={item.target || ""} aria-label="Target" className={field} />
@@ -185,14 +185,14 @@ export function ClientProgramStructureEditor({
             )}
             {category === "HABIT" ? (
               list.length > 0 && (
-                <details className="mt-3 rounded-lg border border-[#D9D5CC] px-3">
+                <details className="mt-3 rounded-lg border border-field-line px-3">
                   <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold">Manage habit days</summary>
-                  <p className="pb-2 text-sm text-[#6B665E]">Add a habit to a day, or change the whole day. To edit an individual target, open its habit above.</p>
+                  <p className="pb-2 text-sm text-field-muted">Add a habit to a day, or change the whole day. To edit an individual target, open its habit above.</p>
                   <div className="divide-y divide-[#D9D5CC]">
                     {list.map((routine) => (
                       <details key={routine.id} className="py-1">
                         <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold">{habitDayLabel(routine.dayOffset)} · {routine.name}</summary>
-                        {routine.items.length > 0 && <p className="mb-2 text-xs text-[#6B665E]">Habit order: {routine.items.map((item) => item.title).join(" · ")}</p>}
+                        {routine.items.length > 0 && <p className="mb-2 text-xs text-field-muted">Habit order: {routine.items.map((item) => item.title).join(" · ")}</p>}
                         <form onSubmit={(event) => submit(event, { category, entity: "ROUTINE", action: "UPDATE", targetId: routine.id })} className="grid gap-2 md:grid-cols-[2fr_100px_auto_auto]">
                           <input name="name" defaultValue={routine.name} aria-label="Habit day name" className={field} />
                           <input name="dayOffset" type="number" min="0" defaultValue={routine.dayOffset} aria-label="Day offset" className={field} />

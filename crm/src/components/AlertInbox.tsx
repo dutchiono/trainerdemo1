@@ -29,9 +29,9 @@ function ago(iso: string) {
 }
 
 const tone: Record<string, string> = {
-  URGENT: "bg-[#993932] text-[#EEF0EA]",
+  URGENT: "bg-[#993932] text-field-mist",
   WARNING: "bg-[#EAD9B8] text-[#6B4A12]",
-  INFO: "bg-[#E4E1D9] text-[#2A2926]",
+  INFO: "bg-field-line text-field-forest",
 };
 
 export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
@@ -52,9 +52,9 @@ export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
 
   if (alerts.length === 0) {
     return (
-      <section className="mb-8 rounded-2xl border border-[#D9D5CC] bg-white/70 p-5">
-        <p className="text-xs font-bold uppercase tracking-[.16em] text-[#6B665E]">Athlete alerts</p>
-        <p className="mt-2 text-sm text-[#6B665E]">
+      <section className="mb-8 rounded-2xl border border-field-line bg-white/70 p-5">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-field-muted">Athlete alerts</p>
+        <p className="mt-2 text-sm text-field-muted">
           No open alerts. Exercise swaps and injury reports will appear here.
         </p>
       </section>
@@ -62,12 +62,12 @@ export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
   }
 
   return (
-    <section className="mb-8 rounded-2xl border border-[#D9D5CC] bg-white/70">
-      <div className="flex items-baseline justify-between border-b border-[#E7E4DC] px-5 py-4">
-        <p className="text-xs font-bold uppercase tracking-[.16em] text-[#2A2926]">
+    <section className="mb-8 rounded-2xl border border-field-line bg-white/70">
+      <div className="flex items-baseline justify-between border-b border-field-line px-5 py-4">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-field-forest">
           Athlete alerts · {alerts.length}
         </p>
-        <span className="text-xs text-[#6B665E]">Emailed to you when created</span>
+        <span className="text-xs text-field-muted">Emailed to you when created</span>
       </div>
       <ul className="divide-y divide-[#E7E4DC]">
         {alerts.map((alert) => (
@@ -80,11 +80,11 @@ export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
                   >
                     {alert.severity === "INFO" ? "Swap" : alert.severity.toLowerCase()}
                   </span>
-                  {alert.status === "UNREAD" && <span className="size-2 rounded-full bg-[#2A2926]" />}
-                  <span className="text-xs text-[#6B665E]">{ago(alert.createdAt)}</span>
+                  {alert.status === "UNREAD" && <span className="size-2 rounded-full bg-field-forest" />}
+                  <span className="text-xs text-field-muted">{ago(alert.createdAt)}</span>
                 </div>
-                <p className="mt-1.5 text-sm font-semibold text-[#2A2926]">{alert.title}</p>
-                <p className="mt-0.5 text-xs text-[#6B665E]">
+                <p className="mt-1.5 text-sm font-semibold text-field-forest">{alert.title}</p>
+                <p className="mt-0.5 text-xs text-field-muted">
                   {[
                     alert.reason,
                     alert.bodyArea,
@@ -93,18 +93,18 @@ export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                {alert.details && <p className="mt-1.5 text-sm text-[#2A2926]">&ldquo;{alert.details}&rdquo;</p>}
+                {alert.details && <p className="mt-1.5 text-sm text-field-forest">&ldquo;{alert.details}&rdquo;</p>}
                 <input
                   value={notes[alert.id] ?? alert.trainerNote ?? ""}
                   onChange={(e) => setNotes((n) => ({ ...n, [alert.id]: e.target.value }))}
                   placeholder="Note back to athlete or yourself"
-                  className="mt-3 w-full rounded-lg border border-[#D9D5CC] bg-white px-3 py-2 text-sm"
+                  className="mt-3 w-full rounded-lg border border-field-line bg-white px-3 py-2 text-sm"
                 />
               </div>
               <div className="flex shrink-0 gap-1.5">
                 <Link
                   href={`/clients/${alert.clientId}`}
-                  className="rounded-full border border-[#C7C0B3] px-3 py-1.5 text-xs font-semibold text-[#2A2926]"
+                  className="rounded-full border border-field-stone px-3 py-1.5 text-xs font-semibold text-field-forest"
                 >
                   Athlete
                 </Link>
@@ -112,7 +112,7 @@ export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
                   <button
                     disabled={busy === alert.id}
                     onClick={() => void update(alert.id, "ACKNOWLEDGED")}
-                    className="rounded-full border border-[#C7C0B3] px-3 py-1.5 text-xs font-semibold text-[#2A2926] disabled:opacity-50"
+                    className="rounded-full border border-field-stone px-3 py-1.5 text-xs font-semibold text-field-forest disabled:opacity-50"
                   >
                     Acknowledge
                   </button>
@@ -120,7 +120,7 @@ export function AlertInbox({ alerts }: { alerts: AlertDTO[] }) {
                 <button
                   disabled={busy === alert.id}
                   onClick={() => void update(alert.id, "RESOLVED")}
-                  className="rounded-full bg-[#2A2926] px-3 py-1.5 text-xs font-semibold text-[#EEF0EA] disabled:opacity-50"
+                  className="rounded-full bg-field-forest px-3 py-1.5 text-xs font-semibold text-field-mist disabled:opacity-50"
                 >
                   Resolve
                 </button>

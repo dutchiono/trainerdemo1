@@ -61,78 +61,78 @@ export function LaunchChecklist({ initialItems, liveChecks }: { initialItems: It
   }
 
   return <div className="space-y-4">
-    <section className="border-y border-[#BDB2A1]/50 py-3" aria-label="Launch progress">
+    <section className="border-y border-field-stone/50 py-3" aria-label="Launch progress">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <strong className="text-xl text-[#2A2926]">{complete}/{items.length} complete</strong>
-        <span className="text-[#6B665E]">{readyChecks}/{liveChecks.length} system checks ready</span>
-        <span className="text-[#6B665E]">{percent}% total</span>
-        <div className="h-1.5 min-w-40 flex-1 overflow-hidden rounded-full bg-[#D9D5CC]">
-          <div className="h-full bg-[#2A2926] transition-all" style={{ width: `${percent}%` }} />
+        <strong className="text-xl text-field-forest">{complete}/{items.length} complete</strong>
+        <span className="text-field-muted">{readyChecks}/{liveChecks.length} system checks ready</span>
+        <span className="text-field-muted">{percent}% total</span>
+        <div className="h-1.5 min-w-40 flex-1 overflow-hidden rounded-full bg-field-line">
+          <div className="h-full bg-field-forest transition-all" style={{ width: `${percent}%` }} />
         </div>
       </div>
     </section>
 
-    <nav aria-label="Launch workspace links" className="border-y border-[#D9D5CC] bg-[#F3F3EE] px-3 py-2.5">
+    <nav aria-label="Launch workspace links" className="border-y border-field-line bg-field-mist px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
         <strong className="mr-2 text-sm">Launch workspace</strong>
-        {launchLinks.map((link) => <Link key={link.label} href={link.href} className="border-r border-[#BDB2A1] pr-2 text-xs font-bold underline-offset-4 hover:underline last:border-r-0">{link.label}</Link>)}
+        {launchLinks.map((link) => <Link key={link.label} href={link.href} className="border-r border-field-stone pr-2 text-xs font-bold underline-offset-4 hover:underline last:border-r-0">{link.label}</Link>)}
       </div>
-      <p className="mt-1 text-xs text-[#6B665E]">Send Jon this page only. Every launch tool and instruction opens from here.</p>
+      <p className="mt-1 text-xs text-field-muted">Send Jon this page only. Every launch tool and instruction opens from here.</p>
     </nav>
 
-    <section className="overflow-hidden border border-[#D9D5CC] bg-white">
-      <div className="hidden grid-cols-[86px_minmax(140px,220px)_1fr_54px] border-b border-[#D9D5CC] bg-[#F3F3EE] px-3 py-2 text-[11px] font-black uppercase tracking-[.1em] text-[#6B665E] md:grid">
+    <section className="overflow-hidden border border-field-line bg-white">
+      <div className="hidden grid-cols-[86px_minmax(140px,220px)_1fr_54px] border-b border-field-line bg-field-mist px-3 py-2 text-[11px] font-black uppercase tracking-[.1em] text-field-muted md:grid">
         <span>Status</span><span>System check</span><span>Current result</span><span />
       </div>
       <div className="divide-y divide-[#E7E4DC]">
-        {liveChecks.map((check) => <Link key={check.label} href={check.href} className="grid grid-cols-[76px_1fr_44px] items-center px-3 py-2 text-sm hover:bg-[#F6F6F2] md:grid-cols-[86px_minmax(140px,220px)_1fr_54px]">
+        {liveChecks.map((check) => <Link key={check.label} href={check.href} className="grid grid-cols-[76px_1fr_44px] items-center px-3 py-2 text-sm hover:bg-field-mist md:grid-cols-[86px_minmax(140px,220px)_1fr_54px]">
           <span className={`w-fit rounded px-1.5 py-0.5 text-[10px] font-black ${statusStyle[check.status]}`}>{check.status}</span>
-          <span className="min-w-0"><strong className="block truncate">{check.label}</strong><small className="block truncate text-[#6B665E] md:hidden">{check.detail}</small></span>
-          <span className="hidden truncate pr-3 text-[#6B665E] md:block" title={check.detail}>{check.detail}</span>
+          <span className="min-w-0"><strong className="block truncate">{check.label}</strong><small className="block truncate text-field-muted md:hidden">{check.detail}</small></span>
+          <span className="hidden truncate pr-3 text-field-muted md:block" title={check.detail}>{check.detail}</span>
           <span className="text-right text-xs font-bold">Open</span>
         </Link>)}
       </div>
     </section>
 
-    <aside id="domain" className="border-l-4 border-[#2A2926] bg-[#F3F3EE] px-4 py-3 text-sm text-[#524E48]">
-      <strong className="text-[#2A2926]">Domain, in plain English:</strong> it is the permanent address Jon owns. The app currently uses <strong>jontrainer.miono.live</strong>. Jon buys a name such as <strong>businessname.com</strong> in his own registrar account; Miono connects the app, HTTPS, and email. A normal .com is usually about <strong>$10–$15 total per year</strong>, but the registrar&apos;s checkout total is the real price.
+    <aside id="domain" className="border-l-4 border-field-forest bg-field-mist px-4 py-3 text-sm text-field-support-ink">
+      <strong className="text-field-forest">Domain, in plain English:</strong> it is the permanent address Jon owns. The app currently uses <strong>jontrainer.miono.live</strong>. Jon buys a name such as <strong>businessname.com</strong> in his own registrar account; Miono connects the app, HTTPS, and email. A normal .com is usually about <strong>$10–$15 total per year</strong>, but the registrar&apos;s checkout total is the real price.
     </aside>
 
-    <section className="overflow-hidden border border-[#D9D5CC] bg-white">
+    <section className="overflow-hidden border border-field-line bg-white">
       {sections.map((section) => <div key={section} id={section.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}>
-        <div className="border-y border-[#D9D5CC] bg-[#2A2926] px-3 py-2 text-xs font-black uppercase tracking-[.13em] text-[#EEF0EA] first:border-t-0">{section}</div>
+        <div className="border-y border-field-line bg-field-forest px-3 py-2 text-xs font-black uppercase tracking-[.13em] text-field-mist first:border-t-0">{section}</div>
         <div className="divide-y divide-[#E7E4DC]">
-          {items.filter((item) => item.section === section).map((item) => <article key={item.key} className={item.checked ? "bg-[#F7F7F3]" : "bg-white"}>
+          {items.filter((item) => item.section === section).map((item) => <article key={item.key} className={item.checked ? "bg-field-mist" : "bg-white"}>
             <div className="grid grid-cols-[24px_minmax(0,1fr)_82px] items-center gap-2 px-3 py-2.5 md:grid-cols-[28px_minmax(0,1fr)_96px_70px]">
-              <input aria-label={`Complete ${item.title}`} type="checkbox" checked={item.checked} onChange={(event) => void save(item, { checked: event.target.checked })} className="size-4 accent-[#2A2926]" />
+              <input aria-label={`Complete ${item.title}`} type="checkbox" checked={item.checked} onChange={(event) => void save(item, { checked: event.target.checked })} className="size-4 accent-field-forest" />
               <div className="min-w-0">
-                <strong className={`block truncate text-sm ${item.checked ? "text-[#6B665E] line-through" : "text-[#2A2926]"}`}>{item.title}</strong>
-                <p className="truncate text-xs text-[#6B665E]" title={item.detail}>{item.detail}</p>
+                <strong className={`block truncate text-sm ${item.checked ? "text-field-muted line-through" : "text-field-forest"}`}>{item.title}</strong>
+                <p className="truncate text-xs text-field-muted" title={item.detail}>{item.detail}</p>
               </div>
-              <select aria-label={`Owner for ${item.title}`} value={item.owner} onChange={(event) => void save(item, { owner: event.target.value })} className="h-8 border border-[#D9D5CC] bg-white px-1.5 text-xs font-bold">
+              <select aria-label={`Owner for ${item.title}`} value={item.owner} onChange={(event) => void save(item, { owner: event.target.value })} className="h-8 border border-field-line bg-white px-1.5 text-xs font-bold">
                 <option>Jon</option><option>Together</option><option>Miono</option>
               </select>
               <Link href={item.href} className="hidden text-right text-xs font-bold underline underline-offset-4 md:block">Open page</Link>
             </div>
-            <details className="group border-t border-[#E7E4DC]/70 bg-[#FAFAF7] px-3 py-2 open:pb-4">
-              <summary className="cursor-pointer list-none text-xs font-black text-[#524E48] marker:hidden">
+            <details className="group border-t border-field-line/70 bg-field-mist px-3 py-2 open:pb-4">
+              <summary className="cursor-pointer list-none text-xs font-black text-field-support-ink marker:hidden">
                 <span className="group-open:hidden">Exact instructions +</span><span className="hidden group-open:inline">Hide instructions −</span>
               </summary>
               <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
                 <div>
-                  <p className="text-[11px] font-black uppercase tracking-[.1em] text-[#6B665E]">What is needed</p>
-                  <p className="mt-1 text-sm text-[#2A2926]">{item.needs}</p>
-                  <p className="mt-3 text-[11px] font-black uppercase tracking-[.1em] text-[#6B665E]">Do this</p>
-                  <ol className="mt-1 space-y-1.5 text-sm text-[#2A2926]">
+                  <p className="text-[11px] font-black uppercase tracking-[.1em] text-field-muted">What is needed</p>
+                  <p className="mt-1 text-sm text-field-forest">{item.needs}</p>
+                  <p className="mt-3 text-[11px] font-black uppercase tracking-[.1em] text-field-muted">Do this</p>
+                  <ol className="mt-1 space-y-1.5 text-sm text-field-forest">
                     {item.steps.map((step, index) => <li key={step} className="grid grid-cols-[20px_1fr] gap-1"><strong>{index + 1}.</strong><span>{step}</span></li>)}
                   </ol>
                   <p className="mt-3 border-l-2 border-emerald-600 pl-2 text-sm"><strong>Done when:</strong> {item.doneWhen}</p>
                   <Link href={item.href} className="mt-3 inline-block text-sm font-bold underline underline-offset-4 md:hidden">Open related page</Link>
                 </div>
                 <div>
-                  <label className="text-[11px] font-black uppercase tracking-[.1em] text-[#6B665E]" htmlFor={`notes-${item.key}`}>Decision, result, or blocker</label>
-                  <textarea id={`notes-${item.key}`} value={item.notes} onChange={(event) => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, notes: event.target.value } : entry))} onBlur={() => void save(items.find((entry) => entry.key === item.key) || item, {})} placeholder="Record the actual domain, price, decision, test result, or blocker here." className="mt-1 min-h-24 w-full border border-[#D9D5CC] bg-white px-3 py-2 text-sm" />
-                  <p className="mt-1 text-xs text-[#6B665E]">{saving === item.key ? "Saving…" : "Saved when you leave this field."}</p>
+                  <label className="text-[11px] font-black uppercase tracking-[.1em] text-field-muted" htmlFor={`notes-${item.key}`}>Decision, result, or blocker</label>
+                  <textarea id={`notes-${item.key}`} value={item.notes} onChange={(event) => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, notes: event.target.value } : entry))} onBlur={() => void save(items.find((entry) => entry.key === item.key) || item, {})} placeholder="Record the actual domain, price, decision, test result, or blocker here." className="mt-1 min-h-24 w-full border border-field-line bg-white px-3 py-2 text-sm" />
+                  <p className="mt-1 text-xs text-field-muted">{saving === item.key ? "Saving…" : "Saved when you leave this field."}</p>
                 </div>
               </div>
             </details>
@@ -140,6 +140,6 @@ export function LaunchChecklist({ initialItems, liveChecks }: { initialItems: It
         </div>
       </div>)}
     </section>
-    <p role="status" className="min-h-5 text-xs font-bold text-[#6B665E]">{message}</p>
+    <p role="status" className="min-h-5 text-xs font-bold text-field-muted">{message}</p>
   </div>;
 }

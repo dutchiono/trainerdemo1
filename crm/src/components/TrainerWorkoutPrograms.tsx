@@ -38,9 +38,9 @@ export async function TrainerWorkoutPrograms({ organizationId }: { organizationI
           }))}
         />
       </div>
-      <div className="overflow-x-auto border-y border-[#D9D5CC]">
+      <div className="overflow-x-auto border-y border-field-line">
         <table className="w-full min-w-[980px] text-left text-sm">
-          <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase text-[#6B665E]">
+          <thead className="border-b border-field-line bg-field-mist text-xs uppercase text-field-muted">
             <tr>
               <th className="p-4">Program</th>
               <th>Phase overview</th>
@@ -54,22 +54,22 @@ export async function TrainerWorkoutPrograms({ organizationId }: { organizationI
             {programs.map((program) => {
               const revision = program.workoutRevisions[0];
               return (
-                <tr key={program.id} className="border-b border-[#E7E4DC] align-top last:border-0 hover:bg-[#F6F6F2]">
+                <tr key={program.id} className="border-b border-field-line align-top last:border-0 hover:bg-field-mist">
                   <td className="p-4">
                     <div className="flex items-center gap-2">
-                      <Link href={`/workouts/programs/${program.id}`} className="font-black text-[#2A2926] underline decoration-[#BDB2A1] underline-offset-4">
+                      <Link href={`/workouts/programs/${program.id}`} className="font-black text-field-forest underline decoration-[#BDB2A1] underline-offset-4">
                         {program.name}
                       </Link>
-                      {program.status === "DRAFT" && <span className="rounded-full bg-[#EAE6DD] px-2 py-0.5 text-[10px] font-black uppercase text-[#6B665E]">Draft</span>}
+                      {program.status === "DRAFT" && <span className="rounded-full bg-field-surface-muted px-2 py-0.5 text-[10px] font-black uppercase text-field-muted">Draft</span>}
                     </div>
-                    <small className="mt-1 block text-[#6B665E]">{program.durationWeeks || 1} weeks · {revision.phaseName}</small>
+                    <small className="mt-1 block text-field-muted">{program.durationWeeks || 1} weeks · {revision.phaseName}</small>
                   </td>
                   <td className="max-w-sm py-4 pr-5">{revision.phaseOverview || "Not set"}</td>
                   <td className="max-w-sm py-4 pr-5">{revision.phaseGoal || "Not set"}</td>
                   <td className="py-4 pr-5 font-bold">{revision.templates.length}</td>
                   <td className="py-4 pr-5 font-bold">{program._count.assignments}</td>
                   <td className="py-4 pr-4">
-                    <Link href={`/workouts/programs/${program.id}`} className="rounded-lg bg-[#2A2926] px-3 py-2 font-black text-white">
+                    <Link href={`/workouts/programs/${program.id}`} className="rounded-lg bg-field-forest px-3 py-2 font-black text-white">
                       {program.status === "DRAFT" ? "Continue building" : "Open program"}
                     </Link>
                   </td>
@@ -78,7 +78,7 @@ export async function TrainerWorkoutPrograms({ organizationId }: { organizationI
             })}
           </tbody>
         </table>
-        {!programs.length && <p className="p-6 text-sm text-[#6B665E]">No programs yet. Create the first one above.</p>}
+        {!programs.length && <p className="p-6 text-sm text-field-muted">No programs yet. Create the first one above.</p>}
       </div>
     </>
   );

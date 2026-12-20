@@ -25,7 +25,7 @@ type ProgramOption = {
   status: string;
 };
 
-const input = "rounded-lg border border-[#C7C0B3] bg-white px-3 py-2";
+const input = "rounded-lg border border-field-stone bg-white px-3 py-2";
 
 export function OnboardingTemplateEditor({
   initial,
@@ -109,21 +109,21 @@ export function OnboardingTemplateEditor({
   return (
     <div className="space-y-6">
       {/* Dynamic Billing & Program Plans Section */}
-      <section className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9D5CC] bg-[#F6F6F2] p-4">
+      <section className="overflow-hidden rounded-2xl border border-field-line bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-field-line bg-field-mist p-4">
           <div>
-            <h2 className="font-black text-[#2A2926]">Plan &amp; Payment Step (Billing)</h2>
-            <p className="text-sm text-[#6B665E]">
+            <h2 className="font-black text-field-forest">Plan &amp; Payment Step (Billing)</h2>
+            <p className="text-sm text-field-muted">
               Optionally collect payment via Embedded Stripe Checkout right inside onboarding, with
               dynamic plan options per program.
             </p>
           </div>
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-full border border-[#C5BEB1] bg-white px-4 py-2 text-sm font-bold text-[#2A2926]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-full border border-field-stone bg-white px-4 py-2 text-sm font-bold text-field-forest">
             <input
               type="checkbox"
               checked={billing.enabled}
               onChange={(e) => patchBilling({ enabled: e.target.checked })}
-              className="size-4 accent-[#2A2926]"
+              className="size-4 accent-field-forest"
             />
             {billing.enabled ? "Enabled in onboarding" : "Disabled"}
           </label>
@@ -133,7 +133,7 @@ export function OnboardingTemplateEditor({
           <div className="space-y-5 p-5">
             {/* Mode + Yearly Toggle */}
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="grid gap-1.5 text-sm font-bold text-[#2A2926]">
+              <label className="grid gap-1.5 text-sm font-bold text-field-forest">
                 How should onboarding handle billing?
                 <select
                   value={billing.mode}
@@ -155,16 +155,16 @@ export function OnboardingTemplateEditor({
               </label>
 
               <div className="flex items-end">
-                <label className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[#D9D5CC] bg-[#F6F6F2] px-4 py-2.5 text-sm font-bold text-[#2A2926]">
+                <label className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-field-line bg-field-mist px-4 py-2.5 text-sm font-bold text-field-forest">
                   <input
                     type="checkbox"
                     checked={billing.allowYearlyToggle}
                     onChange={(e) => patchBilling({ allowYearlyToggle: e.target.checked })}
-                    className="size-4 accent-[#2A2926]"
+                    className="size-4 accent-field-forest"
                   />
                   <span>
                     Show Monthly / Yearly toggle
-                    <span className="block text-xs font-normal text-[#6B665E]">
+                    <span className="block text-xs font-normal text-field-muted">
                       Automatically displays yearly discounts set on each recurring plan
                     </span>
                   </span>
@@ -174,7 +174,7 @@ export function OnboardingTemplateEditor({
 
             {/* Step Heading + Description */}
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="grid gap-1 text-sm font-bold text-[#2A2926]">
+              <label className="grid gap-1 text-sm font-bold text-field-forest">
                 Step heading
                 <input
                   value={billing.heading}
@@ -182,7 +182,7 @@ export function OnboardingTemplateEditor({
                   className={`${input} font-normal`}
                 />
               </label>
-              <label className="grid gap-1 text-sm font-bold text-[#2A2926]">
+              <label className="grid gap-1 text-sm font-bold text-field-forest">
                 Step helper text
                 <input
                   value={billing.description}
@@ -194,19 +194,19 @@ export function OnboardingTemplateEditor({
 
             {/* Default Selectable Plans */}
             {billing.mode !== "assigned_only" && (
-              <div className="rounded-2xl border border-[#DFDCD4] bg-[#FAF9F6] p-4 space-y-3">
+              <div className="rounded-2xl border border-field-line bg-field-mist p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-black text-[#2A2926]">
+                    <h3 className="text-sm font-black text-field-forest">
                       Default plans offered in onboarding
                     </h3>
-                    <p className="text-xs text-[#6B665E]">
+                    <p className="text-xs text-field-muted">
                       Leave all unchecked to offer every active service, or pick specific defaults.
                     </p>
                   </div>
                   <Link
                     href="/billing"
-                    className="text-xs font-bold text-[#2A2926] underline hover:opacity-80"
+                    className="text-xs font-bold text-field-forest underline hover:opacity-80"
                   >
                     Edit prices in Billing →
                   </Link>
@@ -230,8 +230,8 @@ export function OnboardingTemplateEditor({
                           onClick={() => toggleDefaultService(svc.id)}
                           className={`rounded-xl border px-3.5 py-2 text-left text-xs transition ${
                             selected
-                              ? "border-[#2A2926] bg-[#2A2926] text-white"
-                              : "border-[#CBC5B9] bg-white text-[#2A2926] hover:border-[#2A2926]"
+                              ? "border-field-forest bg-field-forest text-white"
+                              : "border-field-stone bg-white text-field-forest hover:border-field-forest"
                           }`}
                         >
                           <strong className="block font-bold">{svc.name}</strong>
@@ -247,7 +247,7 @@ export function OnboardingTemplateEditor({
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#6B665E]">
+                  <p className="text-xs text-field-muted">
                     No active services yet. Create plans on the Billing page first.
                   </p>
                 )}
@@ -256,12 +256,12 @@ export function OnboardingTemplateEditor({
 
             {/* Dynamic Per-Program Overrides */}
             {programs.length > 0 && (
-              <div className="rounded-2xl border border-[#DFDCD4] bg-white">
-                <div className="border-b border-[#DFDCD4] bg-[#F6F6F2] px-4 py-3">
-                  <h3 className="text-sm font-black text-[#2A2926]">
+              <div className="rounded-2xl border border-field-line bg-white">
+                <div className="border-b border-field-line bg-field-mist px-4 py-3">
+                  <h3 className="text-sm font-black text-field-forest">
                     Per-program billing overrides
                   </h3>
-                  <p className="text-xs text-[#6B665E]">
+                  <p className="text-xs text-field-muted">
                     Tailor which plans show up based on the program an athlete is assigned to — or
                     skip billing for comped/offline programs.
                   </p>
@@ -280,15 +280,15 @@ export function OnboardingTemplateEditor({
                       <div key={prog.id} className="space-y-2.5 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
-                            <strong className="text-sm font-bold text-[#2A2926]">
+                            <strong className="text-sm font-bold text-field-forest">
                               {prog.name}
                             </strong>
-                            <span className="ml-2 rounded-full bg-[#ECECE6] px-2 py-0.5 text-[10px] font-bold uppercase text-[#524E48]">
+                            <span className="ml-2 rounded-full bg-field-surface-muted px-2 py-0.5 text-[10px] font-bold uppercase text-field-support-ink">
                               {prog.status}
                             </span>
                           </div>
 
-                          <div className="flex gap-1 rounded-xl border border-[#D9D5CC] bg-[#F6F6F2] p-1">
+                          <div className="flex gap-1 rounded-xl border border-field-line bg-field-mist p-1">
                             {(
                               [
                                 { id: "default", label: "Use defaults" },
@@ -302,8 +302,8 @@ export function OnboardingTemplateEditor({
                                 onClick={() => setProgramMode(prog.id, opt.id)}
                                 className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                                   ruleMode === opt.id
-                                    ? "bg-[#2A2926] text-white"
-                                    : "text-[#524E48] hover:text-[#2A2926]"
+                                    ? "bg-field-forest text-white"
+                                    : "text-field-support-ink hover:text-field-forest"
                                 }`}
                               >
                                 {opt.label}
@@ -323,8 +323,8 @@ export function OnboardingTemplateEditor({
                                   onClick={() => toggleProgramService(prog.id, svc.id)}
                                   className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                                     checked
-                                      ? "border-[#2A2926] bg-[#EAE6DD] text-[#2A2926]"
-                                      : "border-[#D2CDC2] bg-white text-[#524E48] hover:border-[#BDB2A1]"
+                                      ? "border-field-forest bg-field-surface-muted text-field-forest"
+                                      : "border-field-line bg-white text-field-support-ink hover:border-field-stone"
                                   }`}
                                 >
                                   {checked ? "✓ " : "+ "}
@@ -345,10 +345,10 @@ export function OnboardingTemplateEditor({
         )}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
-        <div className="border-b border-[#D9D5CC] bg-[#F6F6F2] p-4">
+      <section className="overflow-hidden rounded-2xl border border-field-line bg-white">
+        <div className="border-b border-field-line bg-field-mist p-4">
           <h2 className="font-black">Coach commitments</h2>
-          <p className="text-sm text-[#6B665E]">Shown to every athlete during onboarding.</p>
+          <p className="text-sm text-field-muted">Shown to every athlete during onboarding.</p>
         </div>
         <div className="divide-y divide-[#E7E4DC]">
           {content.coachCommitments.map((item, index) => (
@@ -383,7 +383,7 @@ export function OnboardingTemplateEditor({
             </div>
           ))}
         </div>
-        <div className="border-t border-[#D9D5CC] p-4">
+        <div className="border-t border-field-line p-4">
           <button
             type="button"
             onClick={() =>
@@ -392,24 +392,24 @@ export function OnboardingTemplateEditor({
                 coachCommitments: [...current.coachCommitments, ""],
               }))
             }
-            className="rounded-lg border border-[#BDB2A1] px-3 py-2 font-bold"
+            className="rounded-lg border border-field-stone px-3 py-2 font-bold"
           >
             Add commitment
           </button>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
-        <div className="border-b border-[#D9D5CC] bg-[#F6F6F2] p-4">
+      <section className="overflow-hidden rounded-2xl border border-field-line bg-white">
+        <div className="border-b border-field-line bg-field-mist p-4">
           <h2 className="font-black">Athlete commitments</h2>
-          <p className="text-sm text-[#6B665E]">
+          <p className="text-sm text-field-muted">
             The five required acknowledgements shared by every client.
           </p>
         </div>
         <div className="divide-y divide-[#E7E4DC]">
           {content.athleteCommitments.map((item, index) => (
             <label key={item.key} className="grid gap-2 p-4">
-              <span className="text-sm font-bold uppercase text-[#6B665E]">
+              <span className="text-sm font-bold uppercase text-field-muted">
                 {item.key.replace("Acknowledged", "")}
               </span>
               <textarea
@@ -429,17 +429,17 @@ export function OnboardingTemplateEditor({
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-[#D9D5CC] bg-white">
-        <div className="border-b border-[#D9D5CC] bg-[#F6F6F2] p-4">
+      <section className="overflow-hidden rounded-2xl border border-field-line bg-white">
+        <div className="border-b border-field-line bg-field-mist p-4">
           <h2 className="font-black">Weekly check-in prompts</h2>
-          <p className="text-sm text-[#6B665E]">
+          <p className="text-sm text-field-muted">
             These labels are reused for every weekly record. Average weight remains first.
           </p>
         </div>
         <div className="divide-y divide-[#E7E4DC]">
           {content.checkInPrompts.map((item, index) => (
             <div key={item.key} className="grid gap-3 p-4 md:grid-cols-[56px_1fr_1fr]">
-              <strong className="grid size-10 place-items-center rounded-full bg-[#EAE6DD] text-[#2A2926]">
+              <strong className="grid size-10 place-items-center rounded-full bg-field-surface-muted text-field-forest">
                 {index + 1}
               </strong>
               <label className="grid gap-1 text-sm font-bold">
@@ -477,20 +477,20 @@ export function OnboardingTemplateEditor({
         </div>
       </section>
 
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-[#BDB2A1] bg-[#EAE6DD] p-4 shadow-lg">
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-field-stone bg-field-surface-muted p-4 shadow-lg">
         {message && (
           <p role="status" className="mr-auto text-sm font-bold">
             {message}
           </p>
         )}
-        <span className="text-sm text-[#524E48]">
+        <span className="text-sm text-field-support-ink">
           Referenced by every client onboarding and weekly check-in.
         </span>
         <button
           type="button"
           onClick={save}
           disabled={saving}
-          className="rounded-lg bg-[#2A2926] px-5 py-3 font-black text-white disabled:opacity-60"
+          className="rounded-lg bg-field-forest px-5 py-3 font-black text-white disabled:opacity-60"
         >
           {saving ? "Saving…" : "Save onboarding setup"}
         </button>

@@ -116,20 +116,20 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-lg rounded-3xl border border-[#D9D5CC] bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-lg rounded-3xl border border-field-line bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[.18em] text-[#6B665E]">
+            <p className="text-[11px] font-black uppercase tracking-[.18em] text-field-muted">
               Services &amp; Pricing
             </p>
-            <h2 className="mt-1 text-xl font-black text-[#2A2926]">
+            <h2 className="mt-1 text-xl font-black text-field-forest">
               {service ? "Edit service or plan" : "New service or plan"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#D9D5CC] px-2.5 py-1 text-xs font-bold text-[#524E48] hover:bg-[#F3F4EF]"
+            className="rounded-lg border border-field-line px-2.5 py-1 text-xs font-bold text-field-support-ink hover:bg-field-mist"
           >
             Close
           </button>
@@ -138,17 +138,17 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {/* Billing Type Toggle */}
           <div>
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#524E48]">
+            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-field-support-ink">
               Billing Type
             </span>
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#EFEFE9] p-1">
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-field-surface-muted p-1">
               <button
                 type="button"
                 onClick={() => setRecurring(true)}
                 className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
                   recurring
-                    ? "bg-[#2A2926] text-white shadow-sm"
-                    : "text-[#524E48] hover:text-[#2A2926]"
+                    ? "bg-field-forest text-white shadow-sm"
+                    : "text-field-support-ink hover:text-field-forest"
                 }`}
               >
                 Recurring (Monthly / Yearly)
@@ -158,8 +158,8 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
                 onClick={() => setRecurring(false)}
                 className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
                   !recurring
-                    ? "bg-[#2A2926] text-white shadow-sm"
-                    : "text-[#524E48] hover:text-[#2A2926]"
+                    ? "bg-field-forest text-white shadow-sm"
+                    : "text-field-support-ink hover:text-field-forest"
                 }`}
               >
                 One-time Service
@@ -167,7 +167,7 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
             </div>
           </div>
 
-          <label className="block text-sm font-bold text-[#2A2926]">
+          <label className="block text-sm font-bold text-field-forest">
             Name
             <input
               type="text"
@@ -175,27 +175,27 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={recurring ? "e.g. 1-on-1 Online Coaching" : "e.g. 12-Week Program Audit"}
-              className="mt-1 w-full rounded-xl border border-[#C7C0B3] px-3.5 py-2.5 text-sm font-normal focus:border-[#2A2926] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-field-stone px-3.5 py-2.5 text-sm font-normal focus:border-field-forest focus:outline-none"
             />
           </label>
 
-          <label className="block text-sm font-bold text-[#2A2926]">
-            Description <span className="font-normal text-[#6B665E]">(optional)</span>
+          <label className="block text-sm font-bold text-field-forest">
+            Description <span className="font-normal text-field-muted">(optional)</span>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What's included for the client…"
-              className="mt-1 w-full rounded-xl border border-[#C7C0B3] px-3.5 py-2 text-sm font-normal focus:border-[#2A2926] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-field-stone px-3.5 py-2 text-sm font-normal focus:border-field-forest focus:outline-none"
             />
           </label>
 
           {/* Pricing Inputs */}
-          <div className="rounded-2xl border border-[#DFDCD4] bg-[#F6F6F2] p-4 space-y-3">
-            <label className="block text-sm font-bold text-[#2A2926]">
+          <div className="rounded-2xl border border-field-line bg-field-mist p-4 space-y-3">
+            <label className="block text-sm font-bold text-field-forest">
               {recurring ? "Monthly Price (USD)" : "Price (USD)"}
               <div className="relative mt-1">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[#6B665E]">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-field-muted">
                   $
                 </span>
                 <input
@@ -205,7 +205,7 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
                   required
                   value={priceText}
                   onChange={(e) => handleMonthlyChange(e.target.value)}
-                  className="w-full rounded-xl border border-[#C7C0B3] bg-white py-2.5 pl-7 pr-3.5 text-sm font-semibold focus:border-[#2A2926] focus:outline-none"
+                  className="w-full rounded-xl border border-field-stone bg-white py-2.5 pl-7 pr-3.5 text-sm font-semibold focus:border-field-forest focus:outline-none"
                 />
               </div>
             </label>
@@ -213,7 +213,7 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
             {recurring && (
               <>
                 <div className="grid grid-cols-2 gap-3 pt-1">
-                  <label className="block text-xs font-bold text-[#423F3A]">
+                  <label className="block text-xs font-bold text-field-support-ink">
                     Yearly Discount (%)
                     <div className="relative mt-1">
                       <input
@@ -223,18 +223,18 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
                         step="1"
                         value={yearlyDiscountText}
                         onChange={(e) => handleDiscountPctChange(e.target.value)}
-                        className="w-full rounded-xl border border-[#C7C0B3] bg-white py-2 pl-3 pr-7 text-sm font-semibold focus:border-[#2A2926] focus:outline-none"
+                        className="w-full rounded-xl border border-field-stone bg-white py-2 pl-3 pr-7 text-sm font-semibold focus:border-field-forest focus:outline-none"
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-field-muted">
                         %
                       </span>
                     </div>
                   </label>
 
-                  <label className="block text-xs font-bold text-[#423F3A]">
+                  <label className="block text-xs font-bold text-field-support-ink">
                     Yearly Price (USD)
                     <div className="relative mt-1">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B665E]">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-field-muted">
                         $
                       </span>
                       <input
@@ -243,13 +243,13 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
                         min="0.50"
                         value={yearlyPriceText}
                         onChange={(e) => handleYearlyPriceChange(e.target.value)}
-                        className="w-full rounded-xl border border-[#C7C0B3] bg-white py-2 pl-6 pr-3 text-sm font-semibold focus:border-[#2A2926] focus:outline-none"
+                        className="w-full rounded-xl border border-field-stone bg-white py-2 pl-6 pr-3 text-sm font-semibold focus:border-field-forest focus:outline-none"
                       />
                     </div>
                   </label>
                 </div>
 
-                <div className="rounded-xl bg-[#EAE6DD] px-3.5 py-2.5 text-xs text-[#2A2926]">
+                <div className="rounded-xl bg-field-surface-muted px-3.5 py-2.5 text-xs text-field-forest">
                   <strong>Yearly preview:</strong> {formatCurrency(yearlySummary.yearlyCents)}/yr (
                   {formatCurrency(yearlySummary.effectiveMonthlyCents)}/mo)
                   {yearlySummary.savingsCents > 0
@@ -266,7 +266,7 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
                 type="checkbox"
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
-                className="size-4 rounded accent-[#2A2926]"
+                className="size-4 rounded accent-field-forest"
               />
               Active (available when creating new invoices or subscriptions)
             </label>
@@ -282,14 +282,14 @@ export function ServiceEditorModal({ service, onClose, onSaved }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#C7C0B3] px-4 py-2.5 text-sm font-bold text-[#423F3A] hover:bg-[#F3F4EF]"
+              className="rounded-xl border border-field-stone px-4 py-2.5 text-sm font-bold text-field-support-ink hover:bg-field-mist"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#2A2926] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#3B3935] disabled:opacity-60"
+              className="rounded-xl bg-field-forest px-5 py-2.5 text-sm font-bold text-white transition hover:bg-field-forest-raised disabled:opacity-60"
             >
               {saving ? "Saving…" : service ? "Save changes" : "Create service"}
             </button>

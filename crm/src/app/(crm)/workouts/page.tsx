@@ -118,9 +118,9 @@ export default async function WorkoutsPage({
           }))}
         />
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-[#D9D5CC] bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-field-line bg-white">
         <table className="w-full min-w-[980px] text-left text-sm">
-          <thead className="border-b border-[#D9D5CC] bg-[#F6F6F2] text-xs uppercase text-[#6B665E]">
+          <thead className="border-b border-field-line bg-field-mist text-xs uppercase text-field-muted">
             <tr>
               <th className="p-4">Program</th>
               <th>Phase overview</th>
@@ -136,23 +136,23 @@ export default async function WorkoutsPage({
               return (
                 <tr
                   key={program.id}
-                  className="border-b border-[#E7E4DC] align-top last:border-0 hover:bg-[#F6F6F2]"
+                  className="border-b border-field-line align-top last:border-0 hover:bg-field-mist"
                 >
                   <td className="p-4">
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/workouts/programs/${program.id}`}
-                        className="font-black text-[#2A2926] underline decoration-[#BDB2A1] underline-offset-4"
+                        className="font-black text-field-forest underline decoration-[#BDB2A1] underline-offset-4"
                       >
                         {program.name}
                       </Link>
                       {program.status === "DRAFT" && (
-                        <span className="rounded-full bg-[#EAE6DD] px-2 py-0.5 text-[10px] font-black uppercase text-[#6B665E]">
+                        <span className="rounded-full bg-field-surface-muted px-2 py-0.5 text-[10px] font-black uppercase text-field-muted">
                           Draft
                         </span>
                       )}
                     </div>
-                    <small className="mt-1 block text-[#6B665E]">
+                    <small className="mt-1 block text-field-muted">
                       {program.durationWeeks || 1} weeks · {revision.phaseName}
                     </small>
                   </td>
@@ -171,7 +171,7 @@ export default async function WorkoutsPage({
                   <td className="py-4 pr-4">
                     <Link
                       href={`/workouts/programs/${program.id}`}
-                      className="rounded-lg bg-[#2A2926] px-3 py-2 font-black text-white"
+                      className="rounded-lg bg-field-forest px-3 py-2 font-black text-white"
                     >
                       {program.status === "DRAFT"
                         ? "Continue building"
@@ -184,7 +184,7 @@ export default async function WorkoutsPage({
           </tbody>
         </table>
         {!programs.length && (
-          <p className="p-6 text-sm text-[#6B665E]">
+          <p className="p-6 text-sm text-field-muted">
             No programs yet. Create the first one above.
           </p>
         )}

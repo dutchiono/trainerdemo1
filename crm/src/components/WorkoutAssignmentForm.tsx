@@ -50,7 +50,7 @@ export function ClientProgramForm({
   if (!open) {
     return (
       <div className="mb-6 flex justify-end">
-        <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white">
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-field-forest px-4 py-2.5 text-sm font-black text-white">
           New client program
         </button>
       </div>
@@ -59,7 +59,7 @@ export function ClientProgramForm({
   return (
     <form
       onSubmit={submit}
-      className="mb-6 grid gap-2 border-y border-[#D9D5CC] py-4 md:grid-cols-2 xl:grid-cols-4"
+      className="mb-6 grid gap-2 border-y border-field-line py-4 md:grid-cols-2 xl:grid-cols-4"
     >
       <div className="flex items-center justify-between gap-3 md:col-span-2 xl:col-span-4">
         <h2 className="text-lg font-black">New client program</h2>
@@ -69,7 +69,7 @@ export function ClientProgramForm({
         name="clientId"
         defaultValue={defaultClientId || ""}
         required
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       >
         <option value="">Select client</option>
         {clients.map((client) => (
@@ -80,7 +80,7 @@ export function ClientProgramForm({
       </select>
       <select
         name="workoutProgramId"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       >
         <option value="">No workout template</option>
         {workoutPrograms.map((program) => (
@@ -91,7 +91,7 @@ export function ClientProgramForm({
       </select>
       <select
         name="nutritionProgramId"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       >
         <option value="">No nutrition template</option>
         {nutritionPrograms.map((program) => (
@@ -102,7 +102,7 @@ export function ClientProgramForm({
       </select>
       <select
         name="habitProgramId"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       >
         <option value="">No habit template</option>
         {habitPrograms.map((program) => (
@@ -117,14 +117,14 @@ export function ClientProgramForm({
         defaultValue={today}
         required
         aria-label="Program start date"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       />
       <input
         name="trackKey"
         defaultValue="STANDARD"
         aria-label="Athlete track"
         placeholder="Track: STANDARD"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2 uppercase"
+        className="rounded-lg border border-field-stone px-3 py-2 uppercase"
       />
       <input
         name="weekOffset"
@@ -132,21 +132,21 @@ export function ClientProgramForm({
         defaultValue="0"
         aria-label="Starting week offset"
         title="Use 0 for week 1, 5 to begin at week 6"
-        className="rounded-lg border border-[#C7C0B3] px-3 py-2"
+        className="rounded-lg border border-field-stone px-3 py-2"
       />
-      <p className="text-sm text-[#6B665E] md:col-span-2 xl:col-span-4">
+      <p className="text-sm text-field-muted md:col-span-2 xl:col-span-4">
         Select at least one template. Any combination of workout, nutrition, and
         habits is valid. Track selects the athlete level. Week offset 0 starts
         at week 1; 5 starts at week 6. The program changes phases automatically
         as calendar weeks pass.
       </p>
       <div className="flex justify-end md:col-span-2 xl:col-span-4">
-        <button className="rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white">Create client program</button>
+        <button className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white">Create client program</button>
       </div>
       {message && (
         <p
           role="status"
-          className="text-sm text-[#524E48] md:col-span-2 xl:col-span-4"
+          className="text-sm text-field-support-ink md:col-span-2 xl:col-span-4"
         >
           {message}
         </p>

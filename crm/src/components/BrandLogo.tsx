@@ -5,9 +5,9 @@ export function BrandLogoMark({
   variant?: "on-dark" | "on-light";
   size?: number;
 }) {
-  const bg = variant === "on-dark" ? "#C9F36A" : "#185B47";
-  const fg = variant === "on-dark" ? "#17231F" : "#F3F6EE";
-  const accent = variant === "on-dark" ? "#2D8A64" : "#C9F36A";
+  const bg = variant === "on-dark" ? "var(--color-field-moss)" : "var(--color-field-forest)";
+  const fg = variant === "on-dark" ? "var(--color-field-forest)" : "var(--color-field-mist)";
+  const accent = variant === "on-dark" ? "var(--color-field-forest-raised)" : "var(--color-field-moss)";
 
   return (
     <svg
@@ -43,8 +43,8 @@ export function BrandWordmark({
   subtitle?: string;
   size?: number;
 }) {
-  const titleColor = variant === "on-dark" ? "text-[#F3F6EE]" : "text-[#17231F]";
-  const subColor = variant === "on-dark" ? "text-[#C9F36A]/70" : "text-[#626B64]";
+  const titleColor = variant === "on-dark" ? "text-field-mist" : "text-field-forest";
+  const subColor = variant === "on-dark" ? "text-field-stone" : "text-field-muted";
 
   return (
     <div className="flex items-center gap-3">

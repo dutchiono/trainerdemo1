@@ -82,6 +82,10 @@ try {
   }
   await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
 
+  const { verifyFieldTheme } = await import("./trainer-field-theme-smoke.mjs");
+  await verifyFieldTheme({ browser, phone, origin, engine, coachContext: tc, athleteContext: bc });
+  pass("Field palette renders on public, coach and athlete screens at phone and desktop widths");
+
   const directory = await tc.newPage();
   try {
     await directory.goto(origin + "/access-directory");

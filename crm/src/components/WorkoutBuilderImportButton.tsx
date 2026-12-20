@@ -28,10 +28,10 @@ export function WorkoutBuilderImportButton({ sourceId }: { sourceId: string }) {
   }
 
   return <div>
-    <button type="button" disabled={busy} onClick={() => void run()} className="rounded-lg bg-[#2A2926] px-4 py-2.5 text-sm font-black text-white disabled:opacity-50">
+    <button type="button" disabled={busy} onClick={() => void run()} className="rounded-lg bg-field-forest px-4 py-2.5 text-sm font-black text-white disabled:opacity-50">
       {busy ? "Importing program…" : "Import workout builder → App"}
     </button>
-    {message && <p role="status" className="mt-2 max-w-2xl text-sm font-bold text-[#2A2926]">{message}</p>}
+    {message && <p role="status" className="mt-2 max-w-2xl text-sm font-bold text-field-forest">{message}</p>}
     {error && <p role="alert" className="mt-2 max-w-2xl text-sm font-bold text-red-800">{error}</p>}
   </div>;
 }

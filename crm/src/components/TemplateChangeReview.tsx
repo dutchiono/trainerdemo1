@@ -16,8 +16,8 @@ type Mutation = { kind: "WORKOUT" | "HABIT" | "NUTRITION"; programId: string; mu
 type Saved = { saved: boolean; applied: number; revisionId?: string };
 type Pending = { trigger: HTMLElement | null; request: Mutation; inspection: Inspection; preview?: Preview; onSaved: (result: Saved) => void; onDiscard: () => void };
 
-const primary = "rounded-lg bg-[#2A2926] px-4 py-2 text-sm font-black text-white disabled:opacity-50";
-const secondary = "rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 text-sm font-bold disabled:opacity-50";
+const primary = "rounded-lg bg-field-forest px-4 py-2 text-sm font-black text-white disabled:opacity-50";
+const secondary = "rounded-lg border border-field-stone bg-white px-4 py-2 text-sm font-bold disabled:opacity-50";
 const verb = { add: "Add", edit: "Change", remove: "Remove" };
 
 async function requestReview<T>(body: object): Promise<T> {
@@ -117,32 +117,32 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
   return (
     <dialog ref={dialog} aria-labelledby={title} data-testid="template-change-review" aria-busy={busy}
       onCancel={(event) => { event.preventDefault(); if (!lock.current) onClose(); }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-[#BDB2A1] bg-[#F9F7F1] p-0 text-[#2A2926] shadow-2xl backdrop:bg-black/50">
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-field-stone bg-field-mist p-0 text-field-forest shadow-2xl backdrop:bg-black/50">
       <div className="space-y-4 p-4 sm:p-6">
         <header>
           <h2 id={title} className="text-xl font-black">Review template changes</h2>
-          <p className="mt-1 text-sm text-[#6B665E]">{linked} active {linked === 1 ? "plan uses" : "plans use"} this template. Nothing has been saved yet.</p>
+          <p className="mt-1 text-sm text-field-muted">{linked} active {linked === 1 ? "plan uses" : "plans use"} this template. Nothing has been saved yet.</p>
         </header>
-        {Boolean(inspection.changes.length) && <ul className="divide-y divide-[#D9D5CC] rounded-xl border border-[#D9D5CC] bg-white px-3 text-sm">
+        {Boolean(inspection.changes.length) && <ul className="divide-y divide-[#D9D5CC] rounded-xl border border-field-line bg-white px-3 text-sm">
           {inspection.changes.map((change, index) => <li key={index} className="break-words py-2"><strong>{verb[change.type]}:</strong> {change.label}</li>)}
         </ul>}
-        {inspection.saveUnavailableReason && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.saveUnavailableReason}</p>}
+        {inspection.saveUnavailableReason && <p role="note" className="rounded-lg border border-field-line bg-field-surface-muted p-3 text-sm">{inspection.saveUnavailableReason}</p>}
         {preview && <section aria-label="Change preview" className="space-y-2">
           <h3 className="font-black">Effect on existing plans</h3>
           <p className="text-sm">{affected > 0
             ? `Saving will update ${affected} of ${linked} active ${linked === 1 ? "plan" : "plans"} on or after ${preview.fromDate}.`
             : "Saving this change won’t update any existing plans."}</p>
-          <p className="text-sm text-[#6B665E]">Past logs and client-specific edits stay intact.</p>
-          {(preview.changes.length > 0 || preview.skips.length > 0) && <ul className="rounded-lg border border-[#D9D5CC] bg-white p-3 text-sm">
+          <p className="text-sm text-field-muted">Past logs and client-specific edits stay intact.</p>
+          {(preview.changes.length > 0 || preview.skips.length > 0) && <ul className="rounded-lg border border-field-line bg-white p-3 text-sm">
             {preview.changes.map((change, index) => <li key={index} className="mt-1 break-words">
               {verb[change.type]}: {change.label} · {change.count} {change.count === 1 ? "entry" : "entries"}
-              {Boolean(change.dates?.length) && <details><summary className="cursor-pointer text-[#6B665E]">Show dates</summary><p>{change.dates?.join(", ")}</p></details>}
+              {Boolean(change.dates?.length) && <details><summary className="cursor-pointer text-field-muted">Show dates</summary><p>{change.dates?.join(", ")}</p></details>}
             </li>)}
-            {preview.skips.map((skip, index) => <li key={`skip-${index}`} className="mt-1 text-[#6B665E]">Skipped: {skip.reason} ({skip.count})</li>)}
+            {preview.skips.map((skip, index) => <li key={`skip-${index}`} className="mt-1 text-field-muted">Skipped: {skip.reason} ({skip.count})</li>)}
           </ul>}
         </section>}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-bold text-red-800">{error}</p>}
-        <footer className="flex flex-wrap justify-end gap-2 border-t border-[#D9D5CC] pt-4">
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-field-line pt-4">
           <button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancel</button>
           <button type="button" className={secondary} disabled={busy} onClick={() => { onClose(); pending.onDiscard(); }}>Discard edits</button>
           <button type="button" className={primary} disabled={busy || Boolean(inspection.saveUnavailableReason) || !preview} onClick={() => void save()}>Save changes</button>

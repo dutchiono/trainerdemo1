@@ -115,6 +115,8 @@ jobs:
           fi
       - run: npm run build
       - name: Exercise real coach and athlete flows
+        env:
+          TRAINER_THEME_SCREENSHOTS: ${{ runner.temp }}/trainer-field-theme
         run: |
           set -euo pipefail
           node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3121 > "$RUNNER_TEMP/trainer-next.log" 2>&1 &
@@ -129,5 +131,13 @@ jobs:
             exit 1
           fi
           node --import tsx scripts/synthetic-pilot-walkthrough.mts
+      - name: Retain synthetic screenshots privately
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trainer-field-theme-${{ matrix.browser }}
+          path: ${{ runner.temp }}/trainer-field-theme
+          if-no-files-found: ignore
+          retention-days: 5
       - name: Exercise public signup against disposable email and browser
         run: node --import tsx scripts/synthetic-public-athlete-signup.mjs
