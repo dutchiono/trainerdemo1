@@ -57,3 +57,45 @@ self.addEventListener("fetch", (event) => {
     })());
   }
 });
+
+const REMINDER_TAG = "deloco-program-reminder";
+const TODAY_PATH = "/dashboard";
+
+self.addEventListener("push", (event) => {
+  let payload;
+  try {
+    payload = event.data?.json();
+  } catch {
+    return;
+  }
+  if (payload?.type !== "trainer-reminder") return;
+
+  // Fixed, private lock-screen copy. Never display schedule, status, name, or
+  // other data supplied by a push payload.
+  event.waitUntil(self.registration.showNotification("DeLoCo Training", {
+    body: "Open DeLoCo to see what’s due today.",
+    icon: "/icon.svg",
+    tag: REMINDER_TAG,
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.tag !== REMINDER_TAG) return;
+  event.notification.close();
+  const destination = new URL(TODAY_PATH, self.location.origin).href;
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const today = tabs.find(({ url }) => {
+      const page = new URL(url);
+      return page.origin === self.location.origin && page.pathname === TODAY_PATH;
+    });
+    if (today) {
+      try {
+        return await today.focus();
+      } catch {
+        // It may have closed after matchAll. Open the known destination instead.
+      }
+    }
+    return self.clients.openWindow(destination);
+  })());
+});
