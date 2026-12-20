@@ -494,6 +494,9 @@ try {
     const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
     await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
     pass("coach assigned habits collapse by name and preserve independent day edits");
+    const { verifyCoachTemplateAdditions } = await import("./coach-template-additions.mjs");
+    await verifyCoachTemplateAdditions({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
+    pass("coach preview and explicit apply stay on the selected assignment and date");
     // Preview/apply only newly-authored source IDs on future dates; do not
     // overwrite manually changed, removed, or frozen assignment rows.
     const additionUrl = origin + "/api/program-assignments/" + id + "/template-additions";
@@ -563,6 +566,39 @@ try {
     assert.deepEqual(legacy.skips, [{ reason: "legacyAssignment", count: 1 }]);
     assert.equal(legacy.previewToken, "");
     pass("template addition API proves same-tenant coach preview, protected dates and removals, stale and repeated apply, both routine types and frozen snapshots");
+
+    // A new source item must travel through the real browser UI and authorized
+    // endpoint after the independent API fixture has finished its assertions.
+    const uiRule = await createRule(habitProgramId, "HABIT", "QA frontend propagation");
+    const uiItem = await addNew(uiRule.id, "HABIT", "UI-added routine", "4 minutes");
+    await editor.goto(origin + "/clients/" + recurrenceClient.id + "/programs/" + id);
+    const uiSummary = editor.getByText("Apply template additions", { exact: true });
+    await uiSummary.click();
+    const uiControls = uiSummary.locator("..");
+    const uiResponse = editor.waitForResponse((r: BrowserResponse) =>
+      r.url() === additionUrl && r.request().method() === "POST");
+    await uiControls.getByRole("button", { name: "Preview additions", exact: true }).click();
+    const uiPlan = await checked(await uiResponse, 200);
+    assert.equal(uiPlan.fromDate, firstFutureKey);
+    const uiEntries = uiPlan.additions as { title: string; dates: string[] }[];
+    assert.deepEqual(uiEntries.map((entry) => entry.title), ["UI-added routine"]);
+    assert.equal(uiEntries[0].dates.length > 0, true);
+    assert.equal(uiEntries[0].dates.every((date) => date >= firstFutureKey), true);
+    const uiPreview = uiControls.getByRole("region", { name: "Template additions preview", exact: true });
+    await uiPreview.getByText("UI-added routine", { exact: true }).waitFor();
+    await uiPreview.getByText(new RegExp("^" + uiEntries[0].dates.length + " scheduled items? to add$")).waitFor();
+    assert.equal(await prisma.assignedRoutineItem.count({ where: { sourceItemId: String(uiItem.id) } }), 0);
+    const uiApplied = editor.waitForResponse((r: BrowserResponse) =>
+      r.url() === additionUrl && r.request().method() === "POST");
+    await uiPreview.getByRole("button", { name: "Apply to this assignment", exact: true }).click();
+    const uiReceipt = await checked(await uiApplied, 200);
+    assert.equal(uiReceipt.applied, uiEntries[0].dates.length);
+    await uiControls.getByText(new RegExp("^Added " + uiEntries[0].dates.length + " scheduled items? to this assignment")).waitFor();
+    const selected = await prisma.assignedRoutineItem.findMany({ where: { sourceItemId: String(uiItem.id) }, include: { assignedRoutine: true } });
+    assert.equal(selected.length, uiEntries[0].dates.length);
+    assert.equal(selected.every((row) => row.assignedRoutine.programAssignmentId === id && row.assignedRoutine.dayOffset >= firstFutureOffset), true);
+    assert.deepEqual((await prisma.programAssignment.findUniqueOrThrow({ where: { id: String(id) } })).templateSnapshot, frozenBefore);
+    pass("coach UI previews and applies real template additions only to the selected assignment from tomorrow");
 
   } finally {
     await editor.close();
