@@ -127,6 +127,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     await noOverflow(athlete);
     await save(athlete, "athlete-phone-dark");
     await athlete.goto(origin + "/onboarding");
+    await athlete.locator('.client-shell[data-client-theme="dark"]').waitFor();
     const field = athlete.getByLabel("Type your name to acknowledge");
     await field.waitFor();
     assert.equal(await style(field, "color"), mist);
