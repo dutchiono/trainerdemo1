@@ -46,11 +46,11 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
     send({ action: "addItem", routineId, type, title: data.get("title"), target: data.get("target"), instructions: data.get("instructions") }, reset, reset);
   }
 
-  function updateItem(event: FormEvent<HTMLFormElement>, id: string) {
+  function updateItem(event: FormEvent<HTMLFormElement>, item: Item) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const close = () => setEditingItem(null);
-    send({ action: "updateItem", id, type, title: data.get("title"), target: data.get("target"), instructions: data.get("instructions") }, close, close);
+    send({ action: "updateItem", id: item.id, type, expected: { title: item.title, target: item.target, instructions: item.instructions }, title: data.get("title"), target: data.get("target"), instructions: data.get("instructions") }, close, close);
   }
 
   function saveNutritionDefaults(event: FormEvent<HTMLFormElement>) {
@@ -103,16 +103,16 @@ export function ProgramRoutineManager({ type, programs }: { type: "NUTRITION" | 
         const weekLabel = repeat?.startsWith("weekly") ? `Every week from week ${week}` : `Week ${week}`;
         const dayLabel = repeat?.endsWith("daily") ? "Daily" : `Day ${day}`;
         return <section key={routine.id} aria-label={routine.name} className="py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-[#6B665E]">{weekLabel} · {dayLabel}</p><h2 className="mt-1 text-xl font-black">{routine.name}</h2></div><button type="button" disabled={busy} onClick={() => send({ action: "deleteRoutine", id: routine.id })} className="text-sm font-bold text-red-700">Delete day</button></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-[#6B665E]">{weekLabel} · {dayLabel}</p><h2 className="mt-1 text-xl font-black">{routine.name}</h2></div><button type="button" disabled={busy} onClick={() => send({ action: "deleteRoutine", id: routine.id, expected: { name: routine.name, itemIds: routine.items.map((item) => item.id) } })} className="text-sm font-bold text-red-700">Delete day</button></div>
           {routine.items.length ? <div className="mt-3 divide-y divide-[#E7E4DC]">{routine.items.map((item) => <article key={item.id} className="py-3">
-            {editingItem === item.id ? <form aria-label={`Edit ${item.title}`} onSubmit={(event) => updateItem(event, item.id)} className="grid min-w-0 gap-2 md:grid-cols-[1fr_1fr_2fr_auto]">
+            {editingItem === item.id ? <form aria-label={`Edit ${item.title}`} onSubmit={(event) => updateItem(event, item)} className="grid min-w-0 gap-2 md:grid-cols-[1fr_1fr_2fr_auto]">
               <input name="title" required aria-label={type === "NUTRITION" ? "Nutrition item" : "Habit"} defaultValue={item.title} className={`${field} min-w-0`} />
               <input name="target" aria-label="Target" defaultValue={item.target ?? ""} className={`${field} min-w-0`} />
               <input name="instructions" aria-label="Instructions" defaultValue={item.instructions ?? ""} className={`${field} min-w-0`} />
               <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={() => setEditingItem(null)} className="px-2 py-2 text-sm font-bold">Cancel</button><button disabled={busy} className="rounded-lg bg-[#2A2926] px-4 py-2 text-sm font-black text-white">Save item</button></div>
             </form> : <div className="grid gap-1 md:grid-cols-[1fr_1fr_2fr_auto]">
               <strong>{item.title}</strong><span className="text-sm text-[#6B665E]">{item.target || "—"}</span><span className="text-sm text-[#6B665E]">{item.instructions || "—"}</span>
-              <div className="flex gap-3"><button type="button" disabled={busy} onClick={() => setEditingItem(item.id)} className="text-sm font-bold">Edit</button><button type="button" disabled={busy} onClick={() => send({ action: "deleteItem", id: item.id })} className="text-sm font-bold text-red-700">Remove</button></div>
+              <div className="flex gap-3"><button type="button" disabled={busy} onClick={() => setEditingItem(item.id)} className="text-sm font-bold">Edit</button><button type="button" disabled={busy} onClick={() => send({ action: "deleteItem", id: item.id, expected: { title: item.title, target: item.target, instructions: item.instructions } })} className="text-sm font-bold text-red-700">Remove</button></div>
             </div>}
           </article>)}</div> : <p className="mt-3 text-sm text-[#6B665E]">{type === "NUTRITION" ? "No extra items for this day. Daily nutrition targets still apply." : "No habits yet."}</p>}
           <form onSubmit={(event) => addItem(event, routine.id)} className="mt-3 grid gap-2 rounded-xl bg-[#F1EEE7] p-3 md:grid-cols-[1fr_1fr_2fr_auto]">
