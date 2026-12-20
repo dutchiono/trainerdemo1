@@ -60,8 +60,15 @@ try {
   const issueFixtureInvite = (email: string) =>
     execFileSync(process.execPath, ["--import", "tsx", "scripts/issue-athlete-pilot-invite.ts"],
       { input: email + "\n", encoding: "utf8" }).trim();
-  const firstInvite = issueFixtureInvite(athleteEmail);
-  const invite = issueFixtureInvite(athleteEmail);
+  const firstInviteLink = issueFixtureInvite(athleteEmail);
+  const inviteLink = issueFixtureInvite(athleteEmail);
+  const parsedInvite = new URL(inviteLink);
+  assert.equal(parsedInvite.origin, origin);
+  assert.equal(parsedInvite.pathname, "/client/register");
+  assert.equal(parsedInvite.search, "");
+  const firstInvite = new URLSearchParams(new URL(firstInviteLink).hash.slice(1)).get("invite");
+  const invite = new URLSearchParams(parsedInvite.hash.slice(1)).get("invite");
+  assert(firstInvite && invite);
   assert.notEqual(firstInvite, invite);
   const output = { firstName: "QA", lastName: "Athlete", email: athleteEmail, password, acceptedTermsVersion: terms };
   const ac = await browser.newContext({ ...phone, timezoneId: "Asia/Tokyo" });
@@ -193,6 +200,9 @@ try {
   // Exercise invitation lifecycle without any mail or non-fixture account.
   assert.equal(await prisma.clientAccessToken.count({ where: { email: athleteEmail, purpose: "SIGNUP" } }), 1);
   assert.equal((await ac.request.post(register, { data: { ...output, inviteCode: firstInvite } })).status(), 403);
+  assert.equal((await ac.request.post(register, { data: { ...output, email: "wrong-invite@example.test", inviteCode: invite } })).status(), 403);
+  assert.equal((await ac.request.post(register, { data: { ...output, email: otherAthlete.email, inviteCode: invite } })).status(), 403);
+  assert.equal(await prisma.user.count({ where: { email: "wrong-invite@example.test" } }), 0);
   await prisma.clientAccessToken.update({ where: signupKey, data: { expiresAt: new Date(Date.now() - 60_000) } });
   assert.equal((await ac.request.post(register, { data: { ...output, inviteCode: invite } })).status(), 403);
   await prisma.clientAccessToken.update({ where: signupKey, data: { expiresAt: currentInvite.expiresAt } });
@@ -215,10 +225,15 @@ try {
   pass("invite replacement and expiry, acceptance-before-consumption, and disabled legacy verification");
 
   await athlete.goto(origin + "/client/register");
+  await athlete.getByText("Open the signup link from your coach.", { exact: false }).waitFor();
+  assert.equal(await athlete.getByLabel("Invitation code").isVisible(), false, "Legacy code field is behind a disclosure");
+  await athlete.goto(inviteLink);
+  await athlete.getByText("Invitation link loaded.", { exact: false }).waitFor();
+  assert.equal(new URL(athlete.url()).hash, "", "Invitation fragment must be scrubbed");
+  assert.equal(await athlete.getByLabel("Invitation code").count(), 0, "Invitation links never require typing a code");
   await athlete.getByLabel("Email", { exact: true }).fill(athleteEmail);
   await athlete.getByLabel("First name").fill(output.firstName);
   await athlete.getByLabel("Last name").fill(output.lastName);
-  await athlete.getByLabel("Invitation code").fill(invite);
   await athlete.locator('input[name="password"]').fill(password);
   await athlete.getByRole("checkbox").check();
   await athlete.getByRole("button", { name: "Create account", exact: true }).click();

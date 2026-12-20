@@ -82,6 +82,7 @@ export function OnboardingFlow({
   initialStep = 0,
   services = [],
   stripeConfigured = false,
+  allowPaymentSimulation = false,
   stripePublishableKey = null,
   stripeMode = "none",
 }: {
@@ -94,6 +95,7 @@ export function OnboardingFlow({
   initialStep?: number;
   services?: OnboardingServiceOption[];
   stripeConfigured?: boolean;
+  allowPaymentSimulation?: boolean;
   stripePublishableKey?: string | null;
   stripeMode?: "live" | "test" | "none";
 }) {
@@ -308,6 +310,7 @@ export function OnboardingFlow({
         services={services}
         billingContext={billingContext}
         stripeConfigured={stripeConfigured}
+        allowPaymentSimulation={allowPaymentSimulation}
         stripePublishableKey={stripePublishableKey}
         stripeMode={stripeMode}
       />

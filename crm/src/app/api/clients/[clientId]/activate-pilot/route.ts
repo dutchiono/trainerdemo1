@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { mayActivatePilotLead, pilotInviteAcceptedAction, requiresAthleteInvite } from "@/lib/athlete-pilot";
+import { publicSignupVerifiedAction } from "@/lib/public-athlete-signup";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request, context: { params: Promise<{ clientId: string }> }) {
@@ -9,7 +10,6 @@ export async function POST(request: Request, context: { params: Promise<{ client
   if (!session?.user || !mayActivatePilotLead(session.user.role)) {
     return NextResponse.json({ error: "Only a workspace owner or admin can activate a pilot athlete." }, { status: 403 });
   }
-  if (!requiresAthleteInvite()) return NextResponse.json({ error: "Pilot activation is not enabled." }, { status: 404 });
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
   const origins = [process.env.APP_URL, process.env.NEXTAUTH_URL, request.url].filter(Boolean);
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: { params: Promise<{ client
     });
     if (!lead?.userId) return false;
     const acceptance = await tx.auditEvent.findFirst({
-      where: { organizationId, actorId: lead.userId, action: pilotInviteAcceptedAction, entityType: "Client", entityId: lead.id },
+      where: { organizationId, actorId: lead.userId, action: { in: requiresAthleteInvite() ? [pilotInviteAcceptedAction] : [pilotInviteAcceptedAction, publicSignupVerifiedAction] }, entityType: "Client", entityId: lead.id },
       select: { id: true },
     });
     if (!acceptance) return false;

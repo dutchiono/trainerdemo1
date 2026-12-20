@@ -230,8 +230,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
 
   const snapshot = () => prisma.programAssignment.findUniqueOrThrow({ where: { id: na.id }, select: { templateSnapshot: true } });
   const macroBefore = await snapshot();
-  const persistedNutritionCard = await editTemplate("/nutrition", nutrition, nutritionRoutine);
-  await persistedNutritionCard.getByText("1 serving", { exact: true }).waitFor();
+  // Saving already refreshes the active editor; don't race it with a second
+  // same-URL navigation (WebKit aborts one navigation). Wait for saved state.
+  await nutritionCard.getByText("1 serving", { exact: true }).waitFor();
   const protein = page.getByLabel("Protein (g)", { exact: true });
   await protein.fill("189");
   assert.equal(await protein.inputValue(), "189");

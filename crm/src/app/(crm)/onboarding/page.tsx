@@ -1,3 +1,5 @@
+import { requiresAthleteInvite } from "@/lib/athlete-pilot";
+import { canSimulateStripePayment } from "@/lib/payment-simulation";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
@@ -93,6 +95,7 @@ export default async function OnboardingPage({
     template,
     services,
     stripeConfigured: stripeStatus.configured,
+    allowPaymentSimulation: canSimulateStripePayment(stripeStatus.configured, !requiresAthleteInvite()),
     stripePublishableKey: stripeStatus.publishableKey,
     stripeMode: stripeStatus.mode,
   };

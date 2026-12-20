@@ -1,7 +1,8 @@
+import { canSimulateStripePayment } from "./payment-simulation";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { accessLink, accessToken } from "./client-access";
-import { accessUrlToken } from "./access-url-token";
+import { accessLink, accessToken, pilotInviteLink } from "./client-access";
+import { accessUrlToken, pilotInviteUrlToken } from "./access-url-token";
 import { requiresAthleteInvite } from "./athlete-pilot";
 import { validConsentOrigin } from "./consent-origin";
 
@@ -61,4 +62,22 @@ test("consent writes trust only explicit canonical origins, not sites or malform
   for (const metadata of ["cross-site", "same-site", "none", ""]) {
     assert.equal(validConsentOrigin(primary, metadata, allowed), false);
   }
+});
+
+test("pilot signup accepts one fragment only and scrubs it before form use", () => {
+  const href = pilotInviteLink(origin, token);
+  assert.equal(new URL(href).search, "");
+  assert.equal(new URL(href).pathname, "/client/register");
+  assert.deepEqual(pilotInviteUrlToken(href), { token, replacementUrl: "/client/register" });
+  for (const invalid of ["?invite="+token, "#invite=bad", "#invite="+token+"&invite="+token, "?invite=bad#invite="+token]) {
+    assert.deepEqual(pilotInviteUrlToken(origin+"/client/register"+invalid), { token:"", replacementUrl:"/client/register" });
+  }
+  assert.deepEqual(pilotInviteUrlToken(origin+"/client/register"), { token:"", replacementUrl:null });
+});
+
+test("test payments are never enabled in public enrollment or alongside real Stripe", () => {
+  assert.equal(canSimulateStripePayment(false, false), true);
+  assert.equal(canSimulateStripePayment(false, true), false);
+  assert.equal(canSimulateStripePayment(true, false), false);
+  assert.equal(canSimulateStripePayment(true, true), false);
 });
