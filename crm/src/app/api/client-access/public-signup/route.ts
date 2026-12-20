@@ -7,6 +7,7 @@ import { requiresAthleteInvite } from "@/lib/athlete-pilot";
 import { accessLifetimeMs, accessToken, clientAccessOrigin, organizationSlug, validPassword } from "@/lib/client-access";
 import { validConsentOrigin } from "@/lib/consent-origin";
 import { mailerStatus, sendMail } from "@/lib/mailer";
+import { accountEmail } from "@/lib/account-email";
 import { prisma } from "@/lib/prisma";
 import { publicSignupDigest, publicSignupKey, publicSignupLink, publicSignupPrefix, publicSignupVerifiedAction } from "@/lib/public-athlete-signup";
 
@@ -97,13 +98,7 @@ export async function POST(request: Request) {
           return true;
         }, { isolationLevel: "Serializable" });
         if (!queued) return;
-        const sent = await sendMail({
-          to: email,
-          subject: "Verify your email for DeLoCo Training",
-          text: "Open this link to verify your email and create your DeLoCo Training account:\n\n" +
-            publicSignupLink(origin, token) +
-            "\n\nThis link works once and expires in 30 minutes. Ignore it if you didn’t request it.",
-        });
+        const sent = await sendMail({ to: email, ...accountEmail("verification", publicSignupLink(origin, token)) });
         if (!sent) console.error("[public-athlete-signup] email delivery failed");
       } catch (error) {
         if (!(error && typeof error === "object" && "code" in error && ["P2002", "P2034"].includes(String(error.code)))) {
