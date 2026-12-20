@@ -5,10 +5,14 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { materializeRoutineSchedule } from "@/lib/routine-schedule";
+import { clientAccessOrigin } from "@/lib/client-access";
+import { validConsentOrigin } from "@/lib/consent-origin";
+import { availableTestAthletes, isMarkedTestAthlete, mayManageTestAthletes } from "@/lib/test-athlete-access";
 
 const schema = z
   .object({
     clientId: z.string().min(1),
+    testAccountId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
     workoutProgramId: z.string().optional(),
     nutritionProgramId: z.string().optional(),
     habitProgramId: z.string().optional(),
@@ -41,7 +45,8 @@ export async function POST(request: Request) {
       },
       { status: 400 },
     );
-  const organizationId = session.user.organizationId;
+  const actor = session.user;
+  const organizationId = actor.organizationId;
   const templateIds = [
     ...new Set(
       [
@@ -86,6 +91,15 @@ export async function POST(request: Request) {
           { error: "Client or template not found" },
           { status: 404 },
         );
+      const marked=await isMarkedTestAthlete(client.id,tx);
+      if(marked || parsed.data.testAccountId!==undefined){
+        const origin=clientAccessOrigin();
+        if(!marked || parsed.data.testAccountId!==client.id || !origin ||
+          !validConsentOrigin(request.headers.get("origin"),request.headers.get("sec-fetch-site"),[origin]) ||
+          !await mayManageTestAthletes(actor,tx) ||
+          !(await availableTestAthletes(tx,organizationId,client.id)).length)
+          return NextResponse.json({error:"This test assignment is not available."},{status:403});
+      }
       const selectedKinds = [
         [parsed.data.workoutProgramId || parsed.data.programId, "WORKOUT"],
         [parsed.data.nutritionProgramId, "NUTRITION"],

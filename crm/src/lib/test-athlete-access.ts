@@ -30,8 +30,8 @@ export async function mayManageTestAthletes(actor: Actor, db: Prisma.Transaction
   return approvedStaff.has(createHash("sha256").update("trainer-test-staff:v1:" + address).digest("hex"));
 }
 const provenance = (organizationId: string) => ({ organizationId, entityType: "Client", action: { in: [testAthleteCreated, testAthleteArchived] } });
-export async function isMarkedTestAthlete(id: string) {
-  return !!(await prisma.auditEvent.findFirst({
+export async function isMarkedTestAthlete(id: string, db: Prisma.TransactionClient = prisma) {
+  return !!(await db.auditEvent.findFirst({
     where: { entityType: "Client", entityId: id, action: testAthleteCreated }, select: { id: true },
   }));
 }
@@ -39,11 +39,21 @@ const isolation = {
   status: "INACTIVE", userId: null, email: null, phone: null, assignedTrainerId: null, stripeCustomerId: null,
   goals: null, joinedAt: null, medicalNotes: null, privateNotes: null, optionalCoachingDataOptInAt: null,
   invoices: { none: {} }, subscriptions: { none: {} }, calendarEvents: { none: {} },
-  programAssignments: { none: {} }, checkIns: { none: {} }, progressEntries: { none: {} },
+  checkIns: { none: {} }, progressEntries: { none: {} },
   athleteGoals: { none: {} }, coachAlerts: { none: {} }, dailyCoachingLogs: { none: {} }, nutritionHistory: { none: {} },
   nutritionPlan: { is: null }, onboardingAgreement: { is: null },
 } satisfies Prisma.ClientWhereInput;
 
+export function testAssignmentScope(organizationId: string): Prisma.ProgramAssignmentWhereInput {
+  return {
+    program: {organizationId},
+    assignedBy: {organizationId},
+    AND: [
+      {OR:[{nutritionProgramId:null},{nutritionProgram:{organizationId}}]},
+      {OR:[{habitProgramId:null},{habitProgram:{organizationId}}]},
+    ],
+  };
+}
 export async function availableTestAthletes(db: Prisma.TransactionClient, organizationId: string, id?: string) {
   const events = await db.auditEvent.findMany({ where: { ...provenance(organizationId), ...(id ? { entityId: id } : {}) },
     select: { entityId: true, action: true, metadata: true } });
@@ -57,7 +67,7 @@ export async function availableTestAthletes(db: Prisma.TransactionClient, organi
   }
   const ids = [...created].filter(([x,n]) => n === 1 && !archived.has(x)).map(([x]) => x);
   if (!ids.length) return [];
-  return db.client.findMany({ where: { organizationId, id: { in: ids }, ...isolation },
+  return db.client.findMany({ where: { organizationId, id: { in: ids }, ...isolation, programAssignments:{every:testAssignmentScope(organizationId)} },
     select: { id: true, firstName: true, createdAt: true }, orderBy: { createdAt: "desc" } });
 }
 export function publicTestAthlete(row: {id:string;firstName:string;createdAt:Date}) {

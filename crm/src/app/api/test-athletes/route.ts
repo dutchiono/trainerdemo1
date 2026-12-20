@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { clientAccessOrigin } from "@/lib/client-access";
 import { validConsentOrigin } from "@/lib/consent-origin";
-import { availableTestAthletes, mayManageTestAthletes, publicTestAthlete, testAthleteArchived, testAthleteCreated, testAthleteOpened } from "@/lib/test-athlete-access";
+import { availableTestAthletes, mayManageTestAthletes, publicTestAthlete, testAssignmentScope, testAthleteArchived, testAthleteCreated, testAthleteOpened } from "@/lib/test-athlete-access";
 import { readTestAthlete, sealTestAthlete, testAthleteCookie, testAthleteLifetime } from "@/lib/test-athlete-cookie";
 import { previewClientCookie, viewModeCookie } from "@/lib/view-mode";
 
@@ -63,8 +63,13 @@ export async function POST(request: Request) {
       }
       const [row]=await availableTestAthletes(tx,actor.organizationId,m.id);
       if(!row)return {kind:"absent" as const};
+      const cancelled=m.action==="archive"?await tx.programAssignment.updateMany({
+        where:{clientId:row.id,status:"ACTIVE",...testAssignmentScope(actor.organizationId)},
+        data:{status:"CANCELLED"},
+      }):null;
       await tx.auditEvent.create({data:{organizationId:actor.organizationId,actorId:actor.id,
-        action:m.action==="archive"?testAthleteArchived:testAthleteOpened,entityType:"Client",entityId:row.id,metadata:{version:1,synthetic:true}}});
+        action:m.action==="archive"?testAthleteArchived:testAthleteOpened,entityType:"Client",entityId:row.id,
+        metadata:{version:1,synthetic:true,...(cancelled?{cancelledTestPlans:cancelled.count}:{})}}});
       return {kind:m.action,id:row.id};
     },{isolationLevel:"Serializable"});
     if(outcome.kind==="forbidden")return forbidden();
