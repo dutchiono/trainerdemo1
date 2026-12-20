@@ -18,8 +18,9 @@ const copy = {
   },
 } as const;
 
+const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+  return value.replace(/[&<>"']/g, (char) => entities[char]);
 }
 
 export function accountEmail(kind: AccountMailKind, link: string) {
