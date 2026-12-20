@@ -195,8 +195,10 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const athlete = await openSelectedAthlete();
   await athlete.goto(origin + "/coaching?section=habits");
   const habitSchedule = athlete.locator("section").filter({ has: athlete.getByRole("heading", { name: "Habit schedule", exact: true }) });
-  await habitSchedule.getByText("Evening reflection", { exact: true }).waitFor();
-  assert.equal(await habitSchedule.getByText("Stretch break new assignments only", { exact: true }).count(), 0);
+  const evening = habitSchedule.locator("summary").filter({ hasText: "Evening reflection" });
+  await evening.waitFor();
+  await evening.getByText("3 minutes", { exact: true }).waitFor();
+  assert.equal(await habitSchedule.locator("summary").filter({ hasText: "Stretch break new assignments only" }).count(), 0);
   report("the selected athlete sees the applied habit without picking up the save-only change");
 
   const expectUnavailable = async (reason) => {
