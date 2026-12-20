@@ -49,6 +49,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     await dialog.getByRole("button", { name: /^Save and apply(?:…|\.\.\.)?$/ }).click();
     const checkbox = dialog.getByRole("checkbox", { name: new RegExp(name) });
     await checkbox.waitFor();
+    assert((await checkbox.locator("..").textContent())?.includes(start), "Assignment label distinguishes its start date");
     assert.equal(await checkbox.isChecked(), false, "Active plans must not be preselected");
     await checkbox.check();
     await dialog.getByLabel("Start date", { exact: true }).fill(effective);
@@ -124,6 +125,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.deepEqual(await assignedItems(a.id), oldA, "Preview must not mutate assigned data");
   assert.deepEqual(await assignedItems(b.id), oldB);
   await confirm();
+  await page.getByText("Template saved and 1 plan updated.", { exact: true }).waitFor();
   const after = await assignedItems(a.id);
   const second = after.filter(item => item.title === "Evening reflection");
   assert.deepEqual(second.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
@@ -213,6 +215,39 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.deepEqual(await snapshot(), macroBefore, "Saving macro defaults must not pretend to update the active plan");
   assert.deepEqual(await assignedItems(na.id), nutritionRows);
 
+
+  const unauthorizedChange = { kind: "HABIT", programId: habit.id, mutation: {
+    action: "addItem", routineId: habitRoutine.id, type: "HABIT", title: "Wrong plan must not save", target: "1 minute",
+  } };
+  const priorWrongPlan = await sourceItems(habitRoutine.id);
+  const inspect = await post("/api/template-change-review", { ...unauthorizedChange, action: "inspect" });
+  assert(!inspect.assignments.some(plan => plan.id === na.id), "Review never exposes unrelated plans");
+  const response = await page.request.post(origin + "/api/template-change-review", {
+    headers: { origin }, data: { ...unauthorizedChange, action: "commit",
+      assignmentIds: [na.id], fromDate: effective, baselineToken: inspect.baselineToken,
+    },
+  });
+  assert.equal(response.status(), 409, await response.text());
+  assert.deepEqual(await sourceItems(habitRoutine.id), priorWrongPlan);
+  assert.deepEqual(await assignedItems(na.id), nutritionRows);
+  report("save rejects an unrelated selected plan without writing to the template or the unintended plan");
+
+  const legacyActor = await fixtureClient("Legacy");
+  const legacy = await assign(legacyActor, { habitProgramId: habit.id });
+  await prisma.programAssignment.update({
+    where: { id: legacy.id }, data: { templateSnapshot: { version: 1 } },
+  });
+  const legacyCard = await editTemplate("/habits", habit, habitRoutine);
+  const savedBeforeLegacy = await sourceItems(habitRoutine.id);
+  await addViaUI(legacyCard, "HABIT", "Legacy review blocked", "1 minute");
+  await expectDialog("/habits");
+  await dialog.getByRole("note").filter({ hasText: /older active assignment/i }).waitFor();
+  const unavailableSave = dialog.getByRole("button", { name: "Save template only", exact: true });
+  assert.equal(await unavailableSave.count() === 0 || !(await unavailableSave.isEnabled()), true);
+  assert.equal(await dialog.getByRole("button", { name: /^Save and apply/ }).count(), 0);
+  await dismiss("Discard edits");
+  assert.deepEqual(await sourceItems(habitRoutine.id), savedBeforeLegacy);
+  report("legacy live-linked plans show why saving is blocked before a coach can commit");
 
   const workout = await post("/api/workouts/programs", { name: "QA review workouts", durationWeeks: 4 }, 201);
   await post("/api/workouts/programs/" + workout.id + "/revision", {
