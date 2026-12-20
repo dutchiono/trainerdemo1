@@ -51,139 +51,147 @@ export async function POST(request: Request) {
       ].filter((item): item is string => Boolean(item)),
     ),
   ];
-  const [client, templates] = await Promise.all([
-    prisma.client.findFirst({
-      where: { id: parsed.data.clientId, organizationId },
-      select: { id: true },
-    }),
-    prisma.program.findMany({
-      where: { id: { in: templateIds }, organizationId, status: "ACTIVE" },
-      include: {
-        routines: {
-          include: { items: { orderBy: { sortOrder: "asc" } } },
-          orderBy: [{ dayOffset: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-        },
-        workoutRevisions: {
-          where: { active: true },
+  // Snapshot the templates in the same serializable transaction that
+  // creates the assignment. Concurrent template saves must see this plan
+  // or this assignment must read the newly saved template (or retry).
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const [client, templates] = await Promise.all([
+        tx.client.findFirst({
+          where: { id: parsed.data.clientId, organizationId },
+          select: { id: true },
+        }),
+        tx.program.findMany({
+          where: { id: { in: templateIds }, organizationId, status: "ACTIVE" },
           include: {
-            templates: {
-              include: { exercises: { orderBy: { sortOrder: "asc" } } },
-              orderBy: { sortOrder: "asc" },
+            routines: {
+              include: { items: { orderBy: { sortOrder: "asc" } } },
+              orderBy: [{ dayOffset: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+            },
+            workoutRevisions: {
+              where: { active: true },
+              include: {
+                templates: {
+                  include: { exercises: { orderBy: { sortOrder: "asc" } } },
+                  orderBy: { sortOrder: "asc" },
+                },
+              },
+              orderBy: [{ startWeek: "asc" }, { importedAt: "desc" }],
             },
           },
-          orderBy: [{ startWeek: "asc" }, { importedAt: "desc" }],
+        }),
+      ]);
+      if (!client || templates.length !== templateIds.length)
+        return NextResponse.json(
+          { error: "Client or template not found" },
+          { status: 404 },
+        );
+      const selectedKinds = [
+        [parsed.data.workoutProgramId || parsed.data.programId, "WORKOUT"],
+        [parsed.data.nutritionProgramId, "NUTRITION"],
+        [parsed.data.habitProgramId, "HABIT"],
+      ] as const;
+      const kindById = new Map(templates.map((template) => [template.id, template.kind]));
+      if (selectedKinds.some(([id, kind]) => id && kindById.get(id) !== kind))
+        return NextResponse.json(
+          { error: "One or more templates were selected from the wrong editor" },
+          { status: 400 },
+        );
+      const workoutProgramId =
+        parsed.data.workoutProgramId || parsed.data.programId || null;
+      const primaryProgramId =
+        workoutProgramId ||
+        parsed.data.nutritionProgramId ||
+        parsed.data.habitProgramId!;
+      const templateById = new Map(
+        templates.map((template) => [template.id, template]),
+      );
+      const snapshot = JSON.parse(
+        JSON.stringify({
+          version: 1,
+          workout: workoutProgramId ? templateById.get(workoutProgramId) : null,
+          nutrition: parsed.data.nutritionProgramId
+            ? templateById.get(parsed.data.nutritionProgramId)
+            : null,
+          habits: parsed.data.habitProgramId
+            ? templateById.get(parsed.data.habitProgramId)
+            : null,
+        }),
+      );
+      const createdAssignment = await tx.programAssignment.create({
+        data: {
+          clientId: client.id,
+          programId: primaryProgramId,
+          workoutEnabled: Boolean(workoutProgramId),
+          nutritionProgramId: parsed.data.nutritionProgramId || null,
+          habitProgramId: parsed.data.habitProgramId || null,
+          templateSnapshot: snapshot,
+          assignedById: session.user.id,
+          startsOn: new Date(`${parsed.data.startsOn}T12:00:00Z`),
+          trackKey: parsed.data.trackKey.toUpperCase().replace(/[^A-Z0-9_-]/g, "_"),
+          weekOffset: parsed.data.weekOffset,
         },
-      },
-    }),
-  ]);
-  if (!client || templates.length !== templateIds.length)
-    return NextResponse.json(
-      { error: "Client or template not found" },
-      { status: 404 },
-    );
-  const selectedKinds = [
-    [parsed.data.workoutProgramId || parsed.data.programId, "WORKOUT"],
-    [parsed.data.nutritionProgramId, "NUTRITION"],
-    [parsed.data.habitProgramId, "HABIT"],
-  ] as const;
-  const kindById = new Map(templates.map((template) => [template.id, template.kind]));
-  if (selectedKinds.some(([id, kind]) => id && kindById.get(id) !== kind))
-    return NextResponse.json(
-      { error: "One or more templates were selected from the wrong editor" },
-      { status: 400 },
-    );
-  const workoutProgramId =
-    parsed.data.workoutProgramId || parsed.data.programId || null;
-  const primaryProgramId =
-    workoutProgramId ||
-    parsed.data.nutritionProgramId ||
-    parsed.data.habitProgramId!;
-  const templateById = new Map(
-    templates.map((template) => [template.id, template]),
-  );
-  const snapshot = JSON.parse(
-    JSON.stringify({
-      version: 1,
-      workout: workoutProgramId ? templateById.get(workoutProgramId) : null,
-      nutrition: parsed.data.nutritionProgramId
-        ? templateById.get(parsed.data.nutritionProgramId)
-        : null,
-      habits: parsed.data.habitProgramId
-        ? templateById.get(parsed.data.habitProgramId)
-        : null,
-    }),
-  );
-  const assignment = await prisma.$transaction(async (tx) => {
-    const createdAssignment = await tx.programAssignment.create({
-    data: {
-      clientId: client.id,
-      programId: primaryProgramId,
-      workoutEnabled: Boolean(workoutProgramId),
-      nutritionProgramId: parsed.data.nutritionProgramId || null,
-      habitProgramId: parsed.data.habitProgramId || null,
-      templateSnapshot: snapshot,
-      assignedById: session.user.id,
-      startsOn: new Date(`${parsed.data.startsOn}T12:00:00Z`),
-      trackKey: parsed.data.trackKey.toUpperCase().replace(/[^A-Z0-9_-]/g, "_"),
-      weekOffset: parsed.data.weekOffset,
-    },
-  });
-  const workoutSource = workoutProgramId ? templateById.get(workoutProgramId) : null;
-  for (const revision of workoutSource?.workoutRevisions || []) {
-    for (const template of revision.templates) {
-      await tx.assignedWorkoutTemplate.create({ data: { programAssignmentId: createdAssignment.id, sourceTemplateId: template.id, phaseName: revision.phaseName, phaseOverview: revision.phaseOverview, phaseGoal: revision.phaseGoal, phaseStage: revision.phaseStage, startWeek: revision.startWeek, endWeek: revision.endWeek, trackKey: revision.trackKey, name: template.name, dayLabel: template.dayLabel, scheduledDays: template.scheduledDays, sessionFocus: template.sessionFocus, bodyFocus: template.bodyFocus, purpose: template.purpose, sortOrder: template.sortOrder, exercises: { create: template.exercises.map((exercise) => ({ sourceExerciseId: exercise.id, movement: exercise.movement, sets: exercise.sets, reps: exercise.reps, target: exercise.target, intensity: exercise.intensity, intensityDescription: exercise.intensityDescription, rest: exercise.rest, cues: exercise.cues, intent: exercise.intent, videoUrl: exercise.videoUrl, weekOverrides: exercise.weekOverrides ?? undefined, sortOrder: exercise.sortOrder })) } } });
-    }
-  }
-  for (const [type, sourceId] of [["NUTRITION", parsed.data.nutritionProgramId], ["HABIT", parsed.data.habitProgramId]] as const) {
-    const source = sourceId ? templateById.get(sourceId) : null;
-    const rules = (source?.routines || []).map((routine) => ({
-      ...routine, items: routine.items.filter((item) => item.type === type),
-    }));
-    // The recurrence horizon is the selected template’s own duration.
-    const occurrences = materializeRoutineSchedule(rules, source?.durationWeeks || 1);
-    // Store ordinary dated routine snapshots so rollback can read assignments
-    // created by this release and later template edits never alter past work.
-    const dated = occurrences.map(({ routine, dayOffset, items }, sortOrder) => ({
-      id: randomUUID(), programAssignmentId: createdAssignment.id, sourceRoutineId: routine.id,
-      type, name: routine.name, dayOffset, sortOrder, items,
-    }));
-    for (let offset = 0; offset < dated.length; offset += 500) {
-      const batch = dated.slice(offset, offset + 500);
-      await tx.assignedRoutine.createMany({ data: batch.map(({ id, programAssignmentId, sourceRoutineId, type, name, dayOffset, sortOrder }) => ({ id, programAssignmentId, sourceRoutineId, type, name, dayOffset, sortOrder })) });
-      const items = batch.flatMap(({ id, items }) => items.map((item) => ({
-        assignedRoutineId: id, sourceItemId: item.id, title: item.title, target: item.target,
-        instructions: item.instructions, mediaUrl: item.mediaUrl, sortOrder: item.sortOrder,
-      })));
-      for (let itemOffset = 0; itemOffset < items.length; itemOffset += 500) {
-        await tx.assignedRoutineItem.createMany({ data: items.slice(itemOffset, itemOffset + 500) });
+      });
+      const workoutSource = workoutProgramId ? templateById.get(workoutProgramId) : null;
+      for (const revision of workoutSource?.workoutRevisions || []) {
+        for (const template of revision.templates) {
+          await tx.assignedWorkoutTemplate.create({ data: { programAssignmentId: createdAssignment.id, sourceTemplateId: template.id, phaseName: revision.phaseName, phaseOverview: revision.phaseOverview, phaseGoal: revision.phaseGoal, phaseStage: revision.phaseStage, startWeek: revision.startWeek, endWeek: revision.endWeek, trackKey: revision.trackKey, name: template.name, dayLabel: template.dayLabel, scheduledDays: template.scheduledDays, sessionFocus: template.sessionFocus, bodyFocus: template.bodyFocus, purpose: template.purpose, sortOrder: template.sortOrder, exercises: { create: template.exercises.map((exercise) => ({ sourceExerciseId: exercise.id, movement: exercise.movement, sets: exercise.sets, reps: exercise.reps, target: exercise.target, intensity: exercise.intensity, intensityDescription: exercise.intensityDescription, rest: exercise.rest, cues: exercise.cues, intent: exercise.intent, videoUrl: exercise.videoUrl, weekOverrides: exercise.weekOverrides ?? undefined, sortOrder: exercise.sortOrder })) } } });
+        }
       }
-    }
+      for (const [type, sourceId] of [["NUTRITION", parsed.data.nutritionProgramId], ["HABIT", parsed.data.habitProgramId]] as const) {
+        const source = sourceId ? templateById.get(sourceId) : null;
+        const rules = (source?.routines || []).map((routine) => ({
+          ...routine, items: routine.items.filter((item) => item.type === type),
+        }));
+        // The recurrence horizon is the selected template’s own duration.
+        const occurrences = materializeRoutineSchedule(rules, source?.durationWeeks || 1);
+        // Store ordinary dated routine snapshots so rollback can read assignments
+        // created by this release and later template edits never alter past work.
+        const dated = occurrences.map(({ routine, dayOffset, items }, sortOrder) => ({
+          id: randomUUID(), programAssignmentId: createdAssignment.id, sourceRoutineId: routine.id,
+          type, name: routine.name, dayOffset, sortOrder, items,
+        }));
+        for (let offset = 0; offset < dated.length; offset += 500) {
+          const batch = dated.slice(offset, offset + 500);
+          await tx.assignedRoutine.createMany({ data: batch.map(({ id, programAssignmentId, sourceRoutineId, type, name, dayOffset, sortOrder }) => ({ id, programAssignmentId, sourceRoutineId, type, name, dayOffset, sortOrder })) });
+          const items = batch.flatMap(({ id, items }) => items.map((item) => ({
+            assignedRoutineId: id, sourceItemId: item.id, title: item.title, target: item.target,
+            instructions: item.instructions, mediaUrl: item.mediaUrl, sortOrder: item.sortOrder,
+          })));
+          for (let itemOffset = 0; itemOffset < items.length; itemOffset += 500) {
+            await tx.assignedRoutineItem.createMany({ data: items.slice(itemOffset, itemOffset + 500) });
+          }
+        }
+      }
+      await tx.programAssignmentEvent.create({
+        data: {
+          programAssignmentId: createdAssignment.id,
+          actorId: session.user.id,
+          type: "ASSIGNED",
+          metadata: {
+            startsOn: parsed.data.startsOn,
+            workoutProgramId,
+            nutritionProgramId: createdAssignment.nutritionProgramId,
+            habitProgramId: createdAssignment.habitProgramId,
+            trackKey: createdAssignment.trackKey,
+            weekOffset: createdAssignment.weekOffset,
+          },
+        },
+      });
+      await tx.auditEvent.create({
+        data: {
+          organizationId,
+          actorId: session.user.id,
+          action: "workout_program.assigned",
+          entityType: "ProgramAssignment",
+          entityId: createdAssignment.id,
+        },
+      });
+      return NextResponse.json({ id: createdAssignment.id }, { status: 201 });
+    }, { isolationLevel: "Serializable", timeout: 30000 });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2034")
+      return NextResponse.json({ error: "A template changed while assigning. Try again." }, { status: 409 });
+    throw error;
   }
-  await tx.programAssignmentEvent.create({
-    data: {
-      programAssignmentId: createdAssignment.id,
-      actorId: session.user.id,
-      type: "ASSIGNED",
-      metadata: {
-        startsOn: parsed.data.startsOn,
-        workoutProgramId,
-        nutritionProgramId: createdAssignment.nutritionProgramId,
-        habitProgramId: createdAssignment.habitProgramId,
-        trackKey: createdAssignment.trackKey,
-        weekOffset: createdAssignment.weekOffset,
-      },
-    },
-  });
-  await tx.auditEvent.create({
-    data: {
-      organizationId,
-      actorId: session.user.id,
-      action: "workout_program.assigned",
-      entityType: "ProgramAssignment",
-      entityId: createdAssignment.id,
-    },
-  });
-  return createdAssignment;
-  });
-  return NextResponse.json({ id: assignment.id }, { status: 201 });
 }

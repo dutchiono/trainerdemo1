@@ -1,5 +1,7 @@
 import type { ClientSavedResult, ClientSavedSession } from "./client-experience";
 
+export type WorkoutHistoryIdentity = { workouts:Record<string,string>;exercises:Record<string,string> };
+
 export type PreviousWorkoutResult = { weekNumber: number; movement: string; result: ClientSavedResult };
 
 function movementKey(value: string) {
@@ -33,10 +35,13 @@ export function priorWorkoutResults(
   sessions: readonly ClientSavedSession[],
   templateId: string,
   weekNumber: number,
+  linked?: WorkoutHistoryIdentity & { currentExerciseIds: readonly string[] },
 ) {
   const previous = new Map<string, Map<string, PreviousWorkoutResult>>();
+  const logicalWorkout = linked?.workouts[templateId];
+  const wanted=new Map(linked?.currentExerciseIds.flatMap(id=>linked.exercises[id]?[[linked.exercises[id],id] as const]:[])??[]);
   const priorSessions = sessions
-    .filter((session) => session.templateId === templateId && session.weekNumber < weekNumber
+    .filter((session) => (session.templateId === templateId || (logicalWorkout && linked?.workouts[session.templateId]===logicalWorkout)) && session.weekNumber < weekNumber
       && (session.status === "COMPLETED" || session.status === "IN_PROGRESS"))
     .sort((a, b) => b.weekNumber - a.weekNumber);
 
@@ -45,11 +50,13 @@ export function priorWorkoutResults(
       const { substitutedName, cleanNotes } = splitWorkoutSubstitution(result.notes);
       const movement = substitutedName || result.plannedMovement;
       if (!result.exerciseId || !movement || !loggedSetSummary(result)) continue;
-      const byMovement = previous.get(result.exerciseId) ?? new Map<string, PreviousWorkoutResult>();
+      const exerciseId=session.templateId===templateId?result.exerciseId:wanted.get(linked?.exercises[result.exerciseId]??"");
+      if(!exerciseId) continue;
+      const byMovement = previous.get(exerciseId) ?? new Map<string, PreviousWorkoutResult>();
       const key = movementKey(movement);
       if (!byMovement.has(key)) {
         byMovement.set(key, { weekNumber: session.weekNumber, movement, result: { ...result, notes: cleanNotes } });
-        previous.set(result.exerciseId, byMovement);
+        previous.set(exerciseId, byMovement);
       }
     }
   }

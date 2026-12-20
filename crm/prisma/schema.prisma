@@ -549,6 +549,7 @@ model WorkoutTemplate {
   purpose       String?
   sortOrder     Int                       @default(0)
   sourceRow     Int?
+  logicalId     String?
   exercises     WorkoutTemplateExercise[]
   sessions      WorkoutSession[]
 
@@ -557,6 +558,7 @@ model WorkoutTemplate {
 
 model WorkoutTemplateExercise {
   id                   String                  @id @default(cuid())
+  logicalId           String?
   workoutTemplateId    String
   workoutTemplate      WorkoutTemplate         @relation(fields: [workoutTemplateId], references: [id], onDelete: Cascade)
   movement             String
@@ -626,6 +628,7 @@ model WorkoutExerciseResult {
 
 model AssignedWorkoutTemplate {
   id                  String                    @id @default(cuid())
+  scheduleDayCoverage Json?
   programAssignmentId String
   programAssignment   ProgramAssignment         @relation(fields: [programAssignmentId], references: [id], onDelete: Cascade)
   sourceTemplateId    String?
