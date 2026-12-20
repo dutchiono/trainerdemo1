@@ -55,6 +55,7 @@ export default async function EditWorkoutProgramPage({ params, searchParams }: {
     <PageHeader eyebrow="WORKOUT TEMPLATE" title={program.name} description={`${program.durationWeeks || 1} weeks · ${revision.templates.length} sessions in this phase`} />
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-[#D9D5CC] py-3"><nav aria-label="Program phases" className="flex flex-wrap gap-2">{program.workoutRevisions.map((item) => <Link key={item.id} href={`/workouts/programs/${program.id}?phase=${item.id}`} className={`rounded-full border px-4 py-2 text-sm font-black ${!creatingPhase && item.id === revision.id ? "border-[#2A2926] bg-[#2A2926] text-white" : "border-[#BDB2A1] bg-white text-[#2A2926]"}`}>{item.phaseName} · W{item.startWeek}–{item.endWeek} · {item.trackKey}</Link>)}</nav><div className="ml-auto flex flex-wrap items-center gap-2"><Link href="/training-library" className="rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 text-sm font-black">Training library</Link><Link href={`/workouts/programs/${program.id}?phase=${revision.id}&new=1`} className="rounded-lg bg-[#2A2926] px-4 py-2 text-sm font-black text-white">New phase from selected</Link></div></div>
     <WorkoutProgramEditor
+      key={`${program.id}:${revision.id}:${creatingPhase}`}
       programId={program.id}
       initial={initial}
       references={references.map((entry) => ({ type: entry.type, name: entry.name, intent: entry.intent, purpose: text(entry.purpose) }))}

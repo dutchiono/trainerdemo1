@@ -15,6 +15,7 @@ const titleKey = (title: string) => title.trim().toLowerCase().replace(/\s+/g, "
 
 export function planTemplateAdditions(input: {
   templates: { type: AdditionKind; rules: Rule[]; durationWeeks: number }[];
+  onlyItemId?: string;
   fromDate: string;
   monday: string;
   startsOn: string;
@@ -38,6 +39,7 @@ export function planTemplateAdditions(input: {
       ...rule, items: rule.items.filter((item) => item.type === type),
     })), durationWeeks)) {
       for (const item of items) {
+        if (input.onlyItemId && item.id !== input.onlyItemId) continue;
         if (input.knownItemIds.has(item.id)) { skip("alreadyAssigned"); continue; }
         if (!Number.isInteger(dayOffset) || dayOffset < 0 || dayOffset >= durationWeeks * 7) { skip("outsideProgram"); continue; }
         const date = effectiveDate(dayOffset);

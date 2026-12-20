@@ -28,7 +28,12 @@ const password = "synthetic-fixture-use-only";
 const timezone = "America/New_York";
 const terms = "2026-12-12";
 type Response = { status(): number; text(): Promise<string>; json(): Promise<Record<string, unknown>> };
-type BrowserResponse = Response & { url(): string; request(): { method(): string } };
+type BrowserResponse = Response & { url(): string; request(): { method(): string; postDataJSON(): { action?: string; mutation?: { action?: string } } } };
+function templateReviewCommitted(response: BrowserResponse, mutationAction: string) {
+  if (response.url() !== origin + "/api/template-change-review" || response.request().method() !== "POST") return false;
+  const body = response.request().postDataJSON();
+  return body.action === "commit" && body.mutation?.action === mutationAction;
+}
 async function checked(response: Response, status: number) {
   assert.equal(response.status(), status, await response.text());
   return response.json();
@@ -319,6 +324,25 @@ try {
   } }), 1);
   pass("athlete checks the simulated Stripe success control; invoice, payment and audit records agree");
 
+  const reviewPage = await cp.newPage();
+  const reviewAthleteContext = await browser.newContext(phone);
+  try {
+    await reviewPage.setViewportSize({ width: 390, height: 844 });
+    const reviewAthlete = await createUser("template-review@example.test", "CLIENT");
+    const { verifyTemplateSaveReview } = await import("./template-save-review.mjs");
+    await verifyTemplateSaveReview({
+      page: reviewPage, prisma, origin, organizationId: org.id, timezone, report: pass,
+      selectedUserId: reviewAthlete.id,
+      openSelectedAthlete: async () => {
+        await login(reviewAthleteContext, reviewAthlete.email, "client");
+        return reviewAthleteContext.newPage();
+      },
+    });
+  } finally {
+    await reviewPage.close();
+    await reviewAthleteContext.close();
+  }
+
   // Both browser engines drive the same controls a coach sees and verify
   // persisted assignment dates plus the athlete's resulting week schedule.
   const recurrenceUser = await createUser("recurrence@example.test", "CLIENT");
@@ -359,19 +383,19 @@ try {
         if (start > 1) await fromWeek.selectOption(String(start));
       }
       await editor.getByLabel("Day", { exact: true }).selectOption(day);
-      const saved = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+      const saved = editor.waitForResponse((r: BrowserResponse) => templateReviewCommitted(r, "createRoutine"));
       await editor.getByRole("button", { name: "Add day", exact: true }).click();
-      const rule = await checked(await saved, 200);
+      await checked(await saved, 200);
       const card = editor.getByRole("region", { name, exact: true });
       const weekText = weekRepeat ? `Every week from week ${start}` : `Week ${start}`;
       await card.getByText(`${weekText} · ${day === "daily" ? "Daily" : "Day " + day}`, { exact: true }).waitFor();
       await card.getByLabel(kind === "Habit" ? "Habit" : "Nutrition item", { exact: true }).fill(title);
       await card.getByLabel("Target", { exact: true }).fill(target);
-      const itemSaved = editor.waitForResponse((r: BrowserResponse) => r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+      const itemSaved = editor.waitForResponse((r: BrowserResponse) => templateReviewCommitted(r, "addItem"));
       await card.getByRole("button", { name: "Add", exact: true }).click();
       await checked(await itemSaved, 200);
       await card.getByText(target, { exact: true }).waitFor();
-      return String(rule.id);
+      return (await prisma.routine.findFirstOrThrow({ where: { organizationId: org.id, name } })).id;
     };
     const habitProgramId = await createTemplate("Habit");
     await addRule("Habit", "Baseline steps", 1, true, "daily", "Steps", "6000 steps");
@@ -444,7 +468,7 @@ try {
       await editor.getByLabel(label, { exact: true }).fill(value);
     }
     const targetSave = editor.waitForResponse((r: BrowserResponse) =>
-      r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+      templateReviewCommitted(r, "setNutritionDefaults"));
     await editor.getByRole("button", { name: "Save template targets" }).click();
     await checked(await targetSave, 200);
     await editor.getByText("No extra items scheduled. You can assign this template with just daily targets.", { exact: true }).waitFor();
@@ -466,7 +490,7 @@ try {
     // Saving a different value later must not silently change the already assigned target.
     await editor.getByLabel("Protein (g)", { exact: true }).fill("200");
     const updateTarget = editor.waitForResponse((r: BrowserResponse) =>
-      r.url() === origin + "/api/program-routines" && r.request().method() === "POST");
+      templateReviewCommitted(r, "setNutritionDefaults"));
     await editor.getByRole("button", { name: "Save template targets" }).click();
     await checked(await updateTarget, 200);
 
