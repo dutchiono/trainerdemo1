@@ -28,7 +28,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   };
   const start = shift(today, -3);
   const effective = shift(today, 2);
-  const offset = 5;
+  const startDayOfWeek = new Date(start + "T12:00:00Z").getUTCDay();
+  const startOffset = (startDayOfWeek + 6) % 7;
+  const offset = startOffset + 5; // Trainer projects program day offsets from the Monday containing start.
   const assign = (client, ids) => post("/api/workouts/assign", { ...ids, clientId: client.id, startsOn: start }, 201);
   const dialog = page.getByRole("dialog", { name: "Review template changes", exact: true });
   const expectDialog = async (where) => {
@@ -49,6 +51,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     await dialog.getByRole("button", { name: /^Save and apply(?:…|\.\.\.)?$/ }).click();
     const checkbox = dialog.getByRole("checkbox", { name: new RegExp(name) });
     await checkbox.waitFor();
+    assert((await checkbox.locator("..").textContent())?.includes(start), "Assignment label distinguishes its start date");
     assert.equal(await checkbox.isChecked(), false, "Active plans must not be preselected");
     await checkbox.check();
     await dialog.getByLabel("Start date", { exact: true }).fill(effective);
@@ -121,9 +124,13 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await addViaUI(currentHabit, "HABIT", "Evening reflection", "3 minutes");
   await expectDialog("/habits");
   await reviewApply("^Selected", "Evening reflection");
+  const dates = dialog.getByRole("region", { name: "Change preview" }).getByText("Show dates", { exact: true });
+  await dates.click();
+  await dialog.getByText(new RegExp("^" + effective + "(,|$)")).waitFor();
   assert.deepEqual(await assignedItems(a.id), oldA, "Preview must not mutate assigned data");
   assert.deepEqual(await assignedItems(b.id), oldB);
   await confirm();
+  await page.getByText("Template saved and 1 plan updated.", { exact: true }).waitFor();
   const after = await assignedItems(a.id);
   const second = after.filter(item => item.title === "Evening reflection");
   assert.deepEqual(second.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
@@ -137,10 +144,15 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     where: { sourceItemId: original.id, assignedRoutine: { programAssignmentId: a.id, dayOffset } },
     include: { assignedRoutine: true },
   });
-  const originalPast = await originalActive(0);
+  const originalPast = await originalActive(startOffset);
   const log = await prisma.dailyCoachingLog.create({ data: {
     clientId: selected.id, dayKey: start, itemKey: "fixture-history", assignmentId: a.id,
     kind: "HABIT", title: "Mindful breathing", target: "4 minutes", actual: "4 minutes", status: "COMPLETED",
+  } });
+  const loggedFuture = await originalActive(offset + 2);
+  const laterLog = await prisma.dailyCoachingLog.create({ data: {
+    clientId: selected.id, dayKey: shift(effective, 2), itemKey: 'assigned:' + loggedFuture.id,
+    assignmentId: a.id, kind: 'HABIT', title: loggedFuture.title, target: '4 minutes', actual: '4 minutes', status: 'COMPLETED',
   } });
   const custom = await originalActive(offset);
   await prisma.assignedRoutineItem.update({ where: { id: custom.id }, data: { target: "Coach override" } });
@@ -154,8 +166,10 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.equal((await originalActive(offset + 1)).target, "4 minutes");
   await confirm();
   assert.equal((await originalActive(offset + 1)).target, "7 minutes");
+  await sourceArticle().getByText("7 minutes", { exact: true }).waitFor();
+  assert.deepEqual(await originalActive(offset + 2), loggedFuture, "A date already logged is protected even if later than the effective date");
   assert.equal((await originalActive(offset)).target, "Coach override", "Specific coach edits take precedence");
-  assert.deepEqual(await originalActive(0), originalPast, "Past rows must remain byte-identical");
+  assert.deepEqual(await originalActive(startOffset), originalPast, "Past rows must remain byte-identical");
 
   await sourceArticle().getByRole("button", { name: "Remove", exact: true }).click();
   await expectDialog("/habits");
@@ -166,9 +180,11 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert(!remainingOriginalRows.some(item => item.assignedRoutine.dayOffset === offset + 1 && item.active));
   assert.equal((await originalActive(offset)).target, "Coach override");
   assert.equal((await originalActive(offset)).active, true);
-  assert.deepEqual(await originalActive(0), originalPast);
+  assert.deepEqual(await originalActive(startOffset), originalPast);
   assert.deepEqual(await assignedItems(b.id), oldB);
   assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: log.id } }), log);
+  assert.deepEqual(await originalActive(offset + 2), loggedFuture);
+  assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: laterLog.id } }), laterLog);
   report("template target edits and removals affect only eligible future rows and preserve coach overrides and past history");
 
   const editorPath = "/clients/" + selected.id + "/programs/" + a.id;
@@ -213,6 +229,39 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.deepEqual(await snapshot(), macroBefore, "Saving macro defaults must not pretend to update the active plan");
   assert.deepEqual(await assignedItems(na.id), nutritionRows);
 
+
+  const unauthorizedChange = { kind: "HABIT", programId: habit.id, mutation: {
+    action: "addItem", routineId: habitRoutine.id, type: "HABIT", title: "Wrong plan must not save", target: "1 minute",
+  } };
+  const priorWrongPlan = await sourceItems(habitRoutine.id);
+  const inspect = await post("/api/template-change-review", { ...unauthorizedChange, action: "inspect" });
+  assert(!inspect.assignments.some(plan => plan.id === na.id), "Review never exposes unrelated plans");
+  const response = await page.request.post(origin + "/api/template-change-review", {
+    headers: { origin }, data: { ...unauthorizedChange, action: "commit",
+      assignmentIds: [na.id], fromDate: effective, baselineToken: inspect.baselineToken,
+    },
+  });
+  assert.equal(response.status(), 409, await response.text());
+  assert.deepEqual(await sourceItems(habitRoutine.id), priorWrongPlan);
+  assert.deepEqual(await assignedItems(na.id), nutritionRows);
+  report("save rejects an unrelated selected plan without writing to the template or the unintended plan");
+
+  const legacyActor = await fixtureClient("Legacy");
+  const legacy = await assign(legacyActor, { habitProgramId: habit.id });
+  await prisma.programAssignment.update({
+    where: { id: legacy.id }, data: { templateSnapshot: { version: 1 } },
+  });
+  const legacyCard = await editTemplate("/habits", habit, habitRoutine);
+  const savedBeforeLegacy = await sourceItems(habitRoutine.id);
+  await addViaUI(legacyCard, "HABIT", "Legacy review blocked", "1 minute");
+  await expectDialog("/habits");
+  await dialog.getByRole("note").filter({ hasText: /older active assignment/i }).waitFor();
+  const unavailableSave = dialog.getByRole("button", { name: "Save template only", exact: true });
+  assert.equal(await unavailableSave.count() === 0 || !(await unavailableSave.isEnabled()), true);
+  assert.equal(await dialog.getByRole("button", { name: /^Save and apply/ }).count(), 0);
+  await dismiss("Discard edits");
+  assert.deepEqual(await sourceItems(habitRoutine.id), savedBeforeLegacy);
+  report("legacy live-linked plans show why saving is blocked before a coach can commit");
 
   const workout = await post("/api/workouts/programs", { name: "QA review workouts", durationWeeks: 4 }, 201);
   await post("/api/workouts/programs/" + workout.id + "/revision", {

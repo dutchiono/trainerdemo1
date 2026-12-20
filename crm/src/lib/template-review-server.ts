@@ -129,10 +129,10 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     const linked= input.kind==="HABIT"?{habitProgramId:program.id}:input.kind==="NUTRITION"?{nutritionProgramId:program.id}:{programId:program.id,workoutEnabled:true};
     const matches=await tx.programAssignment.findMany({where:{...linked,status:"ACTIVE",client:{organizationId:actor.organizationId},program:{organizationId:actor.organizationId}},
       orderBy:{id:"asc"},select:{id:true,clientId:true,programId:true,templateSnapshot:true,startsOn:true,endsOn:true,weekOffset:true,
-        client:{select:{firstName:true,lastName:true,assignedTrainerId:true}}}
+        client:{select:{firstName:true,lastName:true,assignedTrainerId:true}},program:{select:{name:true}}}
     });
     const visible=matches.filter(a=>actor.role!=="TRAINER" || a.client.assignedTrainerId===actor.id);
-    const display=(a:(typeof matches)[number])=>({id:a.id,label:a.client.firstName+" "+a.client.lastName});
+    const display=(a:(typeof matches)[number])=>({id:a.id,label:a.client.firstName+" "+a.client.lastName+" · "+a.program.name+" · started "+date(a.startsOn)});
     const sign=(scope:string,value:unknown)=>createHmac("sha256",originSecret).update(scope).update(JSON.stringify(value)).digest("hex");
     const now=Date.now();
     const [issued,nonce]=input.action==="inspect"?[String(now),randomUUID().replaceAll("-","")]:input.baselineToken.split(".");
@@ -178,26 +178,29 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     const previewToken=wrap(sign("trainer-template-save-preview-v1",[baselineToken,fromScope(chosen.map(a=>a.id),input.fromDate),plans]));
     if(input.action==="preview") return {previewToken,fromDate:input.fromDate,assignments:plans.map(({id,label,changes,skips})=>({id,label,changes,skips}))};
     if(selection && ((!input.previewToken||!secureEqual(input.previewToken,previewToken)) || !plans.some(p=>p.changes.length))) fail("Nothing can be applied from this preview, or the plans changed. Review again or save only the template.",409);
-    if(!changes.length) return {saved:true,applied:0};
+    if(!changes.length) return {saved:true,applied:0,appliedEntries:0};
     let revisionId:string|undefined;
     if(workout) ({revisionId}=await saveWorkoutTemplate(tx,actor.organizationId,actor.id,program,workout));
     if(routine&&setup) await saveRoutine(tx,actor,program.id,routine,setup,newItemId);
     let applied=0;
+    let appliedEntries=0;
     for(const plan of plans) {
       if(!plan.changes.length) continue;
       if(routine?.action==="addItem"&&candidate) {
         const result=await syncTemplateAdditionsInTransaction(tx,{assignmentId:plan.id,actorId:actor.id,organizationId:actor.organizationId,fromDate:input.fromDate,originSecret},{candidate,newItemId,applyReviewed:true});
         if(!("applied" in result) || result.applied!==plan.changes.reduce((n,c)=>n+c.count,0)) fail("A linked plan changed while applying. Nothing was saved.",409);
-        applied+=result.applied as number;
+        applied++;
+        appliedEntries+=result.applied as number;
       } else if(plan.rows?.length) {
         const data=routine?.action==="updateItem"&&setup?.draft ? {title:setup.draft.title,target:setup.draft.target,instructions:setup.draft.instructions} : {active:false};
         const result=await tx.assignedRoutineItem.updateMany({where:{id:{in:plan.rows.map(r=>r.id)},active:true,assignedRoutine:{programAssignmentId:plan.id,active:true}},data});
         if(result.count!==plan.rows.length) fail("A linked plan changed while applying. Nothing was saved.",409);
         await tx.programAssignmentEvent.create({data:{programAssignmentId:plan.id,actorId:actor.id,type:"TEMPLATE_REVIEW_APPLIED",metadata:{templateId:program.id,fromDate:input.fromDate??null,changes:plan.changes.map(c=>({type:c.type,label:c.label,count:c.count,dates:c.dates??[]}))}}});
-        applied+=result.count;
+        applied++;
+        appliedEntries+=result.count;
       }
     }
-    return {saved:true,applied,revisionId};
+    return {saved:true,applied,appliedEntries,revisionId};
   },{isolationLevel:"Serializable",timeout:20000});
 }
 
