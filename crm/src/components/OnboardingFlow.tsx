@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CheckInTrends, type CheckInTrendRecord } from "@/components/CheckInTrends";
 import {
   resolveOnboardingProgramServices,
@@ -107,6 +107,14 @@ export function OnboardingFlow({
   const [billingContext, setBillingContext] = useState<OnboardingBillingContext | null>(null);
   const [breath, setBreath] = useState({ running: false, complete: false, round: 0, phase: "Ready", remaining: 0 });
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const confirmation = useRef<HTMLHeadingElement>(null);
+  const [loadedClientId, setLoadedClientId] = useState("");
+  const [completedClientId, setCompletedClientId] = useState("");
+  const isComplete = Boolean(clientId && completedClientId === clientId);
+  useEffect(() => {
+    if (isComplete) confirmation.current?.focus();
+  }, [isComplete]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [weeklySaving, setWeeklySaving] = useState(false);
@@ -159,6 +167,7 @@ export function OnboardingFlow({
         setHistory((data.checkInHistory || []).map((item: { id: string; weekOf: string; averageWeight?: string | number | null; hungerLevel?: number | null; waterOunces?: number | null; sleepHours?: string | number | null; painLevel?: number | null }) => ({ id: item.id, weekOf: item.weekOf, averageWeight: item.averageWeight == null ? null : Number(item.averageWeight), hungerLevel: item.hungerLevel ?? null, waterOunces: item.waterOunces ?? null, sleepHours: item.sleepHours == null ? null : Number(item.sleepHours), painLevel: item.painLevel ?? null })));
         setGoals(data.goals?.length ? data.goals.map((goal: { id: string; horizon: Horizon; title: string; measurement?: string; targetDate?: string }) => ({ id: goal.id, horizon: goal.horizon, title: goal.title, measurement: goal.measurement || "", targetDate: goal.targetDate?.slice(0, 10) || "" })) : initialGoals());
         setBillingContext(data.billingContext || null);
+        setLoadedClientId(clientId);
       } catch (caught) {
         if (active) { setError(caught instanceof Error ? caught.message : "Could not load onboarding"); }
       }
@@ -219,28 +228,65 @@ export function OnboardingFlow({
   }
 
   async function submit(event: FormEvent) {
-    event.preventDefault(); setError("");
+    event.preventDefault();
+    if (checkInOnly || activeStep !== 3 || submitting.current || isComplete || !clientId || clientId !== loadedClientId) return;
+    setError("");
     if (!canSubmit) return setError("Complete the agreement.");
+    submitting.current = true;
     setSaving(true);
-    const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-      clientId,
-      agreement: optionalEnabled ? agreement : { ...agreement, questions: undefined },
-      goals: !optionalEnabled ? [] : goals.filter((goal) => goal.title.trim()).map((goal, sortOrder) => ({ horizon: goal.horizon, title: goal.title, measurement: goal.measurement, targetDate: goal.targetDate, sortOrder })),
-    }) });
-    const data = await response.json(); setSaving(false);
-    if (!response.ok) return setError(data.error || "Could not submit onboarding");
-    setSuccess(`Onboarding saved for ${selectedClient?.name}.`);
-    if (showBillingStep && step === 3) {
-      setStep(4);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        clientId,
+        agreement: optionalEnabled ? agreement : { ...agreement, questions: undefined },
+        goals: !optionalEnabled ? [] : goals.filter((goal) => goal.title.trim()).map((goal, sortOrder) => ({ horizon: goal.horizon, title: goal.title, measurement: goal.measurement, targetDate: goal.targetDate, sortOrder })),
+      }) });
+      const data = await response.json();
+      if (!response.ok || data.ok !== true) {
+        setError(data.error || "Could not save onboarding. Your changes are still here; please try again.");
+        return;
+      }
+      if (showBillingStep) {
+        setSuccess("Onboarding saved. Continue with plan setup below.");
+        setStep(4);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        setCompletedClientId(clientId);
+      }
+    } catch {
+      setError("Could not confirm the save. Your changes are still here; please try again.");
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
   }
 
   if (!clients.length) return <div className="rounded-2xl border border-field-line bg-white p-6">Create or link a client before starting onboarding.</div>;
 
-  return <form onSubmit={submit} className="mx-auto max-w-5xl">
+  if (isComplete) {
+    const nextHref = lockedClient ? "/dashboard" : `/clients/${encodeURIComponent(clientId)}`;
+    return (
+      <section aria-labelledby="onboarding-saved" className="mx-auto max-w-3xl rounded-2xl border border-field-line bg-white p-5 text-field-forest sm:p-6">
+        <h2 ref={confirmation} tabIndex={-1} id="onboarding-saved" className="text-2xl font-black">Onboarding saved</h2>
+        <p className="mt-2 text-sm text-field-muted">
+          {lockedClient ? "Your onboarding agreement is saved." : `The onboarding agreement for ${selectedClient?.name} is saved.`}
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href={nextHref} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">
+            {lockedClient ? "Go to dashboard" : "View client"}
+          </Link>
+          <button type="button" onClick={() => { setCompletedClientId(""); setStep(0); }} className="rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest">
+            Edit onboarding
+          </button>
+          {!lockedClient && <Link href="/clients" className="px-3 py-2.5 font-bold underline">All clients</Link>}
+        </div>
+      </section>
+    );
+  }
+
+  return <form onSubmit={submit} aria-busy={saving || undefined} className="mx-auto max-w-5xl">
+    <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
     <div className="mb-5 rounded-2xl border border-field-line bg-white p-4 text-field-forest md:flex md:items-center md:justify-between">
-      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
+      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { setLoadedClientId(""); setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
       <p className="mt-3 text-sm text-field-muted md:mt-0">Nothing is saved until you submit.</p>
     </div>
 
@@ -318,6 +364,7 @@ export function OnboardingFlow({
 
     {error && <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
     {success && <p role="status" className="mt-6 rounded-xl bg-field-surface-muted p-4 font-bold text-field-forest">{success}</p>}
-    {!checkInOnly && <footer className={`sticky ${lockedClient ? "bottom-[72px] rounded-2xl border border-field-line bg-white/95 px-4 shadow-md" : "bottom-0 border-t border-field-line bg-field-mist/95"} mt-8 flex items-center justify-between gap-3 py-3.5 backdrop-blur`}><button type="button" disabled={currentStepIndex === 0} onClick={() => setStep(visibleSteps[Math.max(0, currentStepIndex - 1)].id)} className="rounded-lg border border-field-stone bg-white px-4 py-2.5 font-bold text-field-forest disabled:opacity-30">Back</button>{activeStep === 3 ? <button type="submit" disabled={saving || !canSubmit} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white disabled:opacity-40">{saving ? "Saving…" : showBillingStep ? "Save & continue to plan" : "Submit onboarding"}</button> : currentStepIndex < visibleSteps.length - 1 ? <button type="button" onClick={() => { setStep(visibleSteps[currentStepIndex + 1].id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue</button> : <Link href="/dashboard" className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Go to dashboard</Link>}</footer>}
+    {!checkInOnly && <footer className={`${lockedClient ? "rounded-2xl border border-field-line bg-white px-4" : "border-t border-field-line bg-field-mist"} mt-8 flex items-center justify-between gap-3 py-3.5 backdrop-blur`}><button type="button" disabled={currentStepIndex === 0} onClick={() => setStep(visibleSteps[Math.max(0, currentStepIndex - 1)].id)} className="rounded-lg border border-field-stone bg-white px-4 py-2.5 font-bold text-field-forest disabled:opacity-30">Back</button>{activeStep === 3 ? <button type="submit" disabled={saving || clientId !== loadedClientId || !canSubmit} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white disabled:opacity-40">{saving ? "Saving…" : showBillingStep ? "Save & continue to plan" : "Submit onboarding"}</button> : currentStepIndex < visibleSteps.length - 1 ? <button type="button" onClick={() => { setStep(visibleSteps[currentStepIndex + 1].id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue</button> : <Link href="/dashboard" className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Go to dashboard</Link>}</footer>}
+    </fieldset>
   </form>;
 }

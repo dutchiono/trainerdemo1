@@ -278,6 +278,9 @@ try {
   assert.equal(await prisma.auditEvent.count({ where: { organizationId: org.id, actorId: owner.id, action: "athlete.pilot_lead.activated", entityId: lead.id } }), 1);
   assert.equal((await cp.request.post(activationUrl, { data: {} })).status(), 404);
   pass("owner activates through actual Clients UI with no fixture status promotion; unsafe actor/tenant/origin/lead/replay denied, no billing or consent writes");
+  const { verifyOnboardingConfirmation } = await import("./onboarding-confirmation-browser.mjs");
+  await verifyOnboardingConfirmation({ origin, coachContext: cp, athleteContext: ac, clientId: lead.id, prisma });
+  pass("coach and athlete onboarding: failed save retains draft; pending submission is single; completion and deliberate edit are distinct");
 
   await prisma.onboardingTemplate.upsert({
     where: { organizationId: org.id },
