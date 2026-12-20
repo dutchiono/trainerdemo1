@@ -5,10 +5,11 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
   const auditCount = () => prisma.auditEvent.count({
     where: { action: "onboarding.submitted", entityId: clientId },
   });
-  const begin = async (page, coach) => {
+  // The seeded "QA Athlete" is the first active client by last name.
+  // A saved recap legitimately hides the coach selector after the GET completes.
+  const begin = async page => {
     const loaded = page.waitForResponse(r => r.url() === endpoint + "?clientId=" + clientId && r.status() === 200);
     await page.goto(origin + "/onboarding");
-    if (coach) await page.getByLabel("Athlete", { exact: true }).selectOption(clientId);
     await loaded;
   };
   const review = async (page, name) => {
@@ -34,7 +35,7 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
   const athlete = await athleteContext.newPage();
   try {
     const before = await auditCount();
-    await begin(coach, true);
+    await begin(coach);
     await review(coach, "Sample Coach");
     assert.equal(await auditCount(), before, "Continue must never save onboarding");
     assert.equal(await submit(coach).isEnabled(), true, "Review must wait for an explicit submit");
@@ -88,9 +89,9 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
     assert.equal(await submit(coach).count(), 0);
     assert.equal(await auditCount(), before + 1);
 
-    await begin(coach, true);
+    await begin(coach);
     await confirm(coach, "View client", "/clients/" + clientId);
-    await begin(athlete, false);
+    await begin(athlete);
     await confirm(athlete, "Go to dashboard", "/dashboard");
     await athlete.getByRole("button", { name: "Edit onboarding", exact: true }).click();
     assert.equal(await athlete.getByLabel("Type your name to acknowledge").inputValue(), "Sample Coach");
