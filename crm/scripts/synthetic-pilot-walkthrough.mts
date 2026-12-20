@@ -494,6 +494,65 @@ try {
     const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
     await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });
     pass("coach assigned habits collapse by name and preserve independent day edits");
+    // Preview/apply only newly-authored source IDs on future dates; do not
+    // overwrite manually changed, removed, or frozen assignment rows.
+    const additionUrl = origin + "/api/program-assignments/" + id + "/template-additions";
+    const headers = { origin };
+    const requestAddition = (data: unknown) => cp.request.post(additionUrl, { data, headers });
+    const protectedToday = wall(new Date()).slice(0, 10);
+    const firstFuture = new Date(protectedToday + "T12:00:00Z");
+    firstFuture.setUTCDate(firstFuture.getUTCDate() + 1);
+    const firstFutureKey = firstFuture.toISOString().slice(0, 10);
+    const firstFutureOffset = Math.round((firstFuture.getTime() - starts.getTime()) / (24 * 3600000));
+    const frozenBefore = (await prisma.programAssignment.findUniqueOrThrow({ where: { id: String(id) } })).templateSnapshot;
+    const manualDay = await prisma.assignedRoutine.create({ data: { programAssignmentId: String(id), type: "HABIT", name: "Manual fixture", dayOffset: firstFutureOffset,
+      items: { create: { title: "  New water walk  ", target: "Manual", active: false } },
+    } });
+    const createRule = async (programId: string, type: "HABIT" | "NUTRITION", name: string) => {
+      return checked(await cp.request.post(origin + "/api/program-routines", { data: {
+        action: "createRoutine", programId, type, name, week: 7, day: 1, everyWeek: true, daily: true,
+      } }), 200);
+    };
+    const addNew = async (routineId: unknown, type: "HABIT" | "NUTRITION", title: string, target: string) => checked(await cp.request.post(origin + "/api/program-routines", { data: {
+      action: "addItem", routineId, type, title, target,
+    } }), 200);
+    const newHabitRule = await createRule(habitProgramId, "HABIT", "QA template additions");
+    const walk = await addNew(newHabitRule.id, "HABIT", "New water walk", "10 minutes");
+    await addNew(newHabitRule.id, "HABIT", "Sunlight", "20 minutes");
+    assert.equal((await ac.request.post(additionUrl, { headers, data: { action: "preview" } })).status(), 403);
+    assert.equal((await oc.request.post(additionUrl, { headers, data: { action: "preview" } })).status(), 404);
+    assert.equal((await cp.request.post(additionUrl, { headers: { origin: "https://example.test" }, data: { action: "preview" } })).status(), 403);
+    assert.equal((await requestAddition({ action: "preview", fromDate: protectedToday })).status(), 400);
+    const initial = await checked(await requestAddition({ action: "preview" }), 200);
+    assert.equal(initial.earliestDate, firstFutureKey);
+    const grouped = initial.additions as { title: string; dates: string[] }[];
+    assert.deepEqual(grouped.map(({ title }) => title), ["New water walk"]);
+    assert.equal(grouped[0].dates.includes(firstFutureKey), false);
+    assert.equal(grouped[0].dates.every((date) => date > firstFutureKey), true);
+    assert.equal(await prisma.assignedRoutineItem.count({ where: { sourceItemId: String(walk.id) } }), 0);
+
+    const newNutritionRule = await createRule(nutritionProgramId, "NUTRITION", "QA meal addition");
+    const meal = await addNew(newNutritionRule.id, "NUTRITION", "Snack before practice", "1 serving");
+    const stale = { action: "apply", fromDate: initial.fromDate, previewToken: initial.previewToken };
+    assert.equal((await requestAddition(stale)).status(), 409);
+    const fresh = await checked(await requestAddition({ action: "preview" }), 200);
+    const planned = fresh.additions as { title: string; dates: string[] }[];
+    assert.deepEqual(new Set(planned.map(({ title }) => title)), new Set(["New water walk", "Snack before practice"]));
+    const apply = { action: "apply", fromDate: fresh.fromDate, previewToken: fresh.previewToken };
+    const applied = await checked(await requestAddition(apply), 200);
+    assert.equal(applied.applied, planned.reduce((sum, entry) => sum + entry.dates.length, 0));
+    assert.deepEqual(await checked(await requestAddition(apply), 200), applied);
+    assert.equal(await prisma.programAssignmentEvent.count({ where: { programAssignmentId: String(id), type: "TEMPLATE_ADDITIONS" } }), 1);
+    for (const { title, dates } of planned) {
+      const sourceId = title === "New water walk" ? walk.id : meal.id;
+      const rows = await prisma.assignedRoutineItem.findMany({ where: { sourceItemId: String(sourceId), assignedRoutine: { programAssignmentId: String(id) } } });
+      assert.equal(rows.length, dates.length);
+    }
+    assert.deepEqual((await prisma.programAssignment.findUniqueOrThrow({ where: { id: String(id) } })).templateSnapshot, frozenBefore);
+    assert.equal((await prisma.assignedRoutineItem.findFirstOrThrow({ where: { assignedRoutineId: manualDay.id } })).active, false);
+    assert.deepEqual((await checked(await requestAddition({ action: "preview" }), 200)).additions, []);
+    pass("template addition API proves same-tenant coach preview, protected dates and removals, stale and repeated apply, both routine types and frozen snapshots");
+
   } finally {
     await editor.close();
     await recurringContext.close();
