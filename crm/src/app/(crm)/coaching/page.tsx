@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { getViewMode } from "@/lib/view-mode";
 import { habitDaysLabel } from "@/lib/habit-schedule";
 import { getClientWorkspaceData } from "@/lib/client-experience";
+import { nutritionFields } from "@/lib/template-nutrition-targets";
 import { dailyCoachingPlan, latestDailyEntries, routineItemsForDay } from "@/lib/daily-coaching";
 import { prisma } from "@/lib/prisma";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
@@ -76,6 +77,30 @@ export default async function CoachingPage({
     select: { itemKey: true, status: true, actual: true },
   }) : [];
   const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
+  const weeklyNutrition = section === "nutrition" ? nutritionFields.flatMap((field, index) => {
+    const [title, unit] = [["Calories", "kcal"], ["Protein", "g"], ["Carbs", "g"], ["Fat", "g"], ["Water", "oz"]][index];
+    const weeklySlots = programData?.currentWeekSlots ?? [];
+    if (!weeklySlots.length) {
+      const fallback = dailyPlan && dailyPlan.items.find((item) => item.key === "metric:" + field)?.target;
+      return fallback ? [{ field, title, groups: [{ date: "", label: "", value: fallback }] }] : [];
+    }
+    const ranges: { first: (typeof weeklySlots)[number]; last: (typeof weeklySlots)[number]; value: number | null }[] = [];
+    for (const slot of weeklySlots) {
+      const value = programData?.nutritionTargetsByDate[slot.dateKey]?.[field] ?? null;
+      const previous = ranges.at(-1);
+      if (previous && previous.value === value) previous.last = slot;
+      else ranges.push({ first: slot, last: slot, value });
+    }
+    if (!ranges.some(({ value }) => value != null)) return [];
+    const dayLabel = (slot: (typeof weeklySlots)[number]) => `${slot.threeLetterDay} ${slot.dayOfMonth}`;
+    return [{ field, title, groups: ranges.map(({ first, last, value }) => ({
+      date: first.dateKey,
+      label: first.dateKey === last.dateKey ? dayLabel(first) : `${dayLabel(first)}–${dayLabel(last)}`,
+      value: value == null ? "Not set" : `${value} ${unit}`,
+    })) }];
+  }) : [];
+  const hasMixedNutritionTargets = weeklyNutrition.some(({ groups }) => groups.length > 1);
+
   const itemsForSlot = (
     slot: (typeof currentWeekSlots)[number],
     type: "NUTRITION" | "HABIT",
@@ -240,15 +265,22 @@ export default async function CoachingPage({
             <h2 className="text-base font-black text-[var(--c-ink)]">
               This week
             </h2>
-            {dailyPlan && dailyPlan.items.some((item) => item.unit != null) && (
+            {weeklyNutrition.length > 0 && (
               <section aria-label="Daily nutrition targets" className="mt-3 rounded-xl bg-[var(--c-surface-muted)] p-3">
                 <h3 className="text-sm font-bold text-[var(--c-ink)]">Daily nutrition targets</h3>
-                <p className="mt-1 text-xs text-[var(--c-muted)]">These targets apply each day this week.</p>
+                <p className="mt-1 text-xs text-[var(--c-muted)]">
+                  {hasMixedNutritionTargets ? "Some targets change during this week. Dates are shown below." : "These targets apply each day this week."}
+                </p>
                 <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {dailyPlan.items.filter((item) => item.unit != null).map((item) => (
-                    <div key={item.key}>
-                      <dt className="text-xs text-[var(--c-muted)]">{item.title}</dt>
-                      <dd className="text-sm font-semibold text-[var(--c-ink)]">{item.target}</dd>
+                  {weeklyNutrition.map(({ field, title, groups }) => (
+                    <div key={field} data-testid={`weekly-nutrition-${field}`}>
+                      <dt className="text-xs text-[var(--c-muted)]">{title}</dt>
+                      {groups.map(({ date, label, value }) => (
+                        <dd key={date} className="text-sm font-semibold text-[var(--c-ink)]">
+                          {groups.length > 1 && <span className="block text-xs font-normal text-[var(--c-muted)]">{label}</span>}
+                          {value}
+                        </dd>
+                      ))}
                     </div>
                   ))}
                 </dl>
