@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+
+// Drive the actual signed-in Today view on both browser engines. The OS permission dialog,
+// service worker subscription transport, and server responses are fixture-only here; the
+// backend tests cover account ownership separately, and neither suite sends real push messages.
+export async function verifyProgramReminderBrowser({ browser, phone, athleteContext, athleteId, origin }) {
+  const context = await browser.newContext({ ...phone, timezoneId: "Asia/Tokyo", storageState: await athleteContext.storageState() });
+  try {
+    await context.addInitScript((accountId) => {
+      // Other walkthrough cases exercise the first-run guide. Don't let the modal
+      // cover the Today reminder controls in this independent context.
+      localStorage.setItem(`trainer-workspace-guide-v2:${accountId}:athlete`, "yes");
+      const fixtureEndpoint = "https://push.example.test/deploy-fixture";
+      const manager = {
+        async getSubscription() {
+          if (!localStorage.getItem("qa-push-subscription")) return null;
+          return {
+            endpoint: fixtureEndpoint,
+            toJSON: () => ({ endpoint: fixtureEndpoint, keys: { auth: "fixture-auth", p256dh: "fixture-public" } }),
+            unsubscribe: async () => { localStorage.removeItem("qa-push-subscription"); return true; },
+          };
+        },
+        async subscribe(options) {
+          if (!options.userVisibleOnly || !options.applicationServerKey.length) throw new Error("Missing subscription configuration");
+          if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error("No direct gesture for subscription");
+          const permission = localStorage.getItem("qa-push-next-permission") ?? "granted";
+          localStorage.setItem("qa-push-permission", permission);
+          if (permission !== "granted") throw new DOMException("Permission denied", "NotAllowedError");
+          localStorage.setItem("qa-push-subscription", "1");
+          return this.getSubscription();
+        },
+      };
+      Object.defineProperty(navigator, "standalone", { configurable: true, get: () => localStorage.getItem("qa-no-home-screen") !== "1" });
+      Object.defineProperty(window, "PushManager", { configurable: true, value: function PushManager() {} });
+      Object.defineProperty(window, "Notification", { configurable: true, value: {
+        get permission() { return localStorage.getItem("qa-push-permission") ?? "default"; },
+        async requestPermission() {
+          throw new Error("PushManager.subscribe must own the only permission prompt");
+        },
+      } });
+      Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+        register: async () => ({ active: true, pushManager: manager }),
+      } });
+    }, athleteId);
+
+    let configured = true;
+    let bound = false;
+    let optIns = 0;
+    let optOuts = 0;
+    const endpoint = "https://push.example.test/deploy-fixture";
+    await context.route("**/api/client/reminders", async (route) => {
+      const request = route.request();
+      if (request.method() === "GET") return route.fulfill({ json: { available: configured, publicKey: configured ? "YWJj" : null } });
+      if (request.method() === "POST") {
+        assert.equal(request.postDataJSON().subscription.endpoint, endpoint);
+        assert.equal(request.postDataJSON().timeZone, "Asia/Tokyo");
+        optIns++;
+        bound = true;
+      } else {
+        assert.equal(request.method(), "DELETE");
+        assert.equal(request.postDataJSON().endpoint, endpoint);
+        optOuts++;
+        bound = false;
+      }
+      return route.fulfill({ json: { ok: true } });
+    });
+    await context.route("**/api/client/reminders/status", (route) => {
+      assert.equal(route.request().postDataJSON().endpoint, endpoint);
+      return route.fulfill({ json: { enabled: bound } });
+    });
+
+    const page = await context.newPage();
+    configured = false;
+    const unavailable = page.waitForResponse((res) => res.url().endsWith("/api/client/reminders"));
+    await page.goto(origin + "/dashboard");
+    await unavailable;
+    const panel = page.getByRole("complementary", { name: "Program reminders" });
+    assert.equal(await panel.count(), 0);
+    configured = true;
+    await page.reload();
+    const enable = panel.getByRole("button", { name: "Enable reminders" });
+    await enable.waitFor();
+
+    if (/iPhone|iPad/i.test(phone.userAgent)) {
+      await page.evaluate(() => localStorage.setItem("qa-no-home-screen", "1"));
+      await page.reload();
+      await panel.getByText(/add DeLoCo to your Home Screen/).waitFor();
+      assert.equal(await enable.count(), 0);
+      await page.evaluate(() => localStorage.removeItem("qa-no-home-screen"));
+      await page.reload();
+      await enable.waitFor();
+    }
+
+    await page.evaluate(() => localStorage.setItem("qa-push-next-permission", "denied"));
+    await enable.click();
+    await panel.getByText(/Notifications are blocked/).waitFor();
+    assert.equal(optIns, 0, "a denied OS prompt must not opt in");
+
+    await page.evaluate(() => {
+      localStorage.removeItem("qa-push-permission");
+      localStorage.setItem("qa-push-next-permission", "granted");
+    });
+    await page.reload();
+    await enable.click();
+    const disable = panel.getByRole("button", { name: "Turn off reminders" });
+    await disable.waitFor();
+    assert.equal(optIns, 1);
+    await page.reload();
+    await disable.waitFor();
+
+    // A browser subscription alone is not evidence of consent for the active account.
+    bound = false;
+    await page.reload();
+    await enable.waitFor();
+    assert.equal(optIns, 1, "reload cannot subscribe a different account");
+    bound = true;
+    await page.reload();
+    await disable.click();
+    await enable.waitFor();
+    assert.equal(optOuts, 1);
+    await page.reload();
+    await enable.waitFor();
+  } finally {
+    await context.close();
+  }
+}

@@ -5,6 +5,7 @@ import { accessLink, accessToken, pilotInviteLink } from "./client-access";
 import { accessUrlToken, pilotInviteUrlToken } from "./access-url-token";
 import { requiresAthleteInvite } from "./athlete-pilot";
 import { validConsentOrigin } from "./consent-origin";
+import { clientPortalAllowed } from "./client-portal-policy";
 
 const origin = "https://trainer.example.test";
 const token = accessToken();
@@ -80,4 +81,13 @@ test("test payments are never enabled in public enrollment or alongside real Str
   assert.equal(canSimulateStripePayment(false, true), false);
   assert.equal(canSimulateStripePayment(true, false), false);
   assert.equal(canSimulateStripePayment(true, true), false);
+});
+
+test("athletes reach only the public reminder device methods, never the runner", () => {
+  for (const method of ["GET", "POST", "DELETE"]) assert(clientPortalAllowed("/api/client/reminders", method));
+  assert(clientPortalAllowed("/api/client/reminders/status", "POST"));
+  assert(!clientPortalAllowed("/api/client/reminders", "PATCH"));
+  assert(!clientPortalAllowed("/api/client/reminders/status", "GET"));
+  assert(!clientPortalAllowed("/api/internal/reminder-push", "POST"));
+  assert(!clientPortalAllowed("/api/client/reminders/settings", "POST"));
 });

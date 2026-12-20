@@ -363,6 +363,29 @@ try {
   } }), 1);
   pass("athlete checks the simulated Stripe success control; invoice, payment and audit records agree");
 
+  const reminderPath = origin + "/api/client/reminders";
+  assert.deepEqual(await checked(await ac.request.get(reminderPath), 200), { available: false, publicKey: null });
+  assert.deepEqual(await checked(await cp.request.get(reminderPath), 403), { code: "unavailable" });
+  assert.deepEqual(await checked(await bc.request.get(reminderPath), 403), { code: "unavailable" });
+  const blockedOrigin = await ac.request.post(reminderPath, {
+    headers: { Origin: "https://another-origin.example.test", "Sec-Fetch-Site": "cross-site" },
+    data: {},
+  });
+  assert.equal(blockedOrigin.status(), 403, await blockedOrigin.text());
+  const runnerPath = origin + "/api/internal/reminder-push";
+  const blockedAthleteRunner = await ac.request.post(runnerPath);
+  assert.equal(blockedAthleteRunner.status(), 403, await blockedAthleteRunner.text());
+  const closedRunner = await cp.request.post(runnerPath, {
+    headers: { Authorization: "Bearer unused-disposable-fixture-token" },
+  });
+  assert.deepEqual(await checked(closedRunner, 404), { code: "unavailable" });
+  pass("real reminder endpoints fail closed, exclude coach and lead sessions, and refuse cross-site opt-in");
+
+  const { verifyProgramReminderBrowser } = await import("./program-reminders-browser.mjs");
+  await verifyProgramReminderBrowser({ browser, phone, athleteContext: ac, athleteId: user.id, origin });
+  pass("Today program reminders honor Home Screen guidance, opt-in, denial, reload, account-owned status and opt-out");
+
+
   const reviewPage = await cp.newPage();
   const reviewAthleteContext = await browser.newContext(phone);
   try {

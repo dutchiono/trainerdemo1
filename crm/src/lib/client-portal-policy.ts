@@ -5,6 +5,8 @@ export function clientPortalAllowed(path: string, method: string) {
   if (path === "/" || path === "/client" || path.startsWith("/client/") || path === "/login" || path === "/admin") return true;
   if (path.startsWith("/api/auth/") || path.startsWith("/api/client-access/") || path.startsWith("/api/pay/") || path.startsWith("/pay/")) return true;
   if (path === "/api/alerts") return method === "POST";
+  if (path === "/api/client/reminders") return method === "GET" || method === "POST" || method === "DELETE";
+  if (path === "/api/client/reminders/status") return method === "POST";
   if (path.startsWith("/api/")) return api.has(path);
   return pages.has(path) || /^\/workouts\/[^/]+$/.test(path) && path !== "/workouts/programs";
 }

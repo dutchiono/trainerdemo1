@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for due DeLoCo Trainer program reminders every ten minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/10:00
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
