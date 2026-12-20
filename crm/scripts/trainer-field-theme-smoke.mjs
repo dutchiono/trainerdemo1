@@ -87,7 +87,12 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     await save(athlete, "athlete-phone-light");
     await athlete.evaluate(() => localStorage.setItem("trainer-client-theme", "dark"));
     await athlete.reload();
-    await athlete.locator('.client-shell[data-client-theme="dark"]').waitFor();
+    await athlete.waitForFunction(({ forest, mist }) => {
+      const el = document.querySelector('.client-shell[data-client-theme="dark"]');
+      if (!el) return false;
+      const computed = getComputedStyle(el);
+      return computed.backgroundColor === forest && computed.color === mist;
+    }, { forest, mist });
     assert.equal(await style(shell, "background-color"), forest);
     assert.equal(await style(shell, "color"), mist);
     await noOverflow(athlete);
