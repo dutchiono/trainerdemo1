@@ -23,6 +23,7 @@ export function planTemplateAdditions(input: {
   occupied: { type: AdditionKind; dayOffset: number; title: string }[];
   protectedDates: Set<string>;
   wholeDayMoves: Map<number, string>;
+  sourceDayVetoes: Set<string>;
 }) {
   const additions: Addition[] = [];
   const skips = new Map<SkipReason, number>();
@@ -45,7 +46,7 @@ export function planTemplateAdditions(input: {
         if (date < input.fromDate || originalDate < input.fromDate || input.protectedDates.has(date) || input.protectedDates.has(originalDate)) { skip("protectedDate"); continue; }
         // Do not introduce an item on a moved source day: its display date can
         // also depend on the selected workout track. This lane is additions only.
-        if (input.wholeDayMoves.has(dayOffset)) { skip("changedSchedule"); continue; }
+        if (input.wholeDayMoves.has(dayOffset) || input.sourceDayVetoes.has(JSON.stringify([type, routine.id, dayOffset]))) { skip("changedSchedule"); continue; }
         const key = JSON.stringify([type, date, titleKey(item.title)]);
         if (reserved.has(key)) { skip("existingTarget"); continue; }
         reserved.add(key);

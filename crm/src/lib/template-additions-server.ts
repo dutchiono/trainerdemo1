@@ -97,6 +97,7 @@ export async function syncTemplateAdditions(input: Input) {
     ]);
     const knownItemIds = new Set(oldRules.flatMap((row) => (row.items ?? []).map((item) => item.id)));
     const occupied: { type: AdditionKind; dayOffset: number; title: string }[] = [];
+    const sourceDayVetoes = new Set<string>();
     const oldOffsets = new Map<string, Set<number>>();
     const oldTitles = new Map<string, Set<string>>();
     const includeOffset = (id: string, value: number) => {
@@ -118,6 +119,12 @@ export async function syncTemplateAdditions(input: Input) {
     for (const override of assignment.overrides) if (override.targetId && typeof override.value === "string") includeTitle(override.targetId, override.value);
     for (const routine of assignment.assignedRoutines) {
       if (routine.type !== "HABIT" && routine.type !== "NUTRITION") continue;
+      if (routine.sourceRoutineId) {
+        const displaced = [...(oldOffsets.get(routine.id) ?? [])].filter((offset) => offset !== routine.dayOffset);
+        for (const offset of [...displaced, ...(!routine.active ? [routine.dayOffset] : [])]) {
+          sourceDayVetoes.add(JSON.stringify([routine.type, routine.sourceRoutineId, offset]));
+        }
+      }
       for (const item of routine.items) {
         if (item.sourceItemId) knownItemIds.add(item.sourceItemId);
         for (const dayOffset of new Set([routine.dayOffset, ...(oldOffsets.get(routine.id) ?? [])])) {
@@ -134,7 +141,7 @@ export async function syncTemplateAdditions(input: Input) {
         const durationWeeks = Math.min(assignmentWeeks, limit(source.frozen?.durationWeeks), limit(program?.durationWeeks));
         return program && durationWeeks ? [{ type: source.type, rules: program.routines, durationWeeks }] : [];
       }),
-      fromDate, monday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves,
+      fromDate, monday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves, sourceDayVetoes,
     });
     const fingerprint = digest(JSON.stringify(plan));
     if (!input.previewToken) return { previewToken: token(input, fromDate, now, fingerprint), fromDate, earliestDate, additions: summarizeTemplateAdditions(plan.additions), skips: plan.skips };
