@@ -487,16 +487,24 @@ try {
       clientId: targetClient.id, nutritionProgramId: targetsOnlyTemplateId, startsOn: starts.toISOString().slice(0, 10),
     } }), 201);
     assert.equal(await prisma.assignedRoutine.count({ where: { programAssignmentId: String(targetAssignment.id) } }), 0);
-    // Saving a different value later must not silently change the already assigned target.
+    // One Save updates the inherited target from tomorrow, not Today.
     await editor.getByLabel("Protein (g)", { exact: true }).fill("200");
     const updateTarget = editor.waitForResponse((r: BrowserResponse) =>
       templateReviewCommitted(r, "setNutritionDefaults"));
     await editor.getByRole("button", { name: "Save template targets" }).click();
     const macroReview = editor.getByRole("dialog", { name: "Review template changes", exact: true });
-    await macroReview.getByRole("note").filter({ hasText: /nutrition|targets/i }).waitFor();
-    await macroReview.getByRole("button", { name: "Save template only", exact: true }).click();
+    await macroReview.getByRole("region", { name: "Change preview", exact: true }).getByText(/231.*200/).waitFor();
+    await macroReview.getByRole("button", { name: "Save changes", exact: true }).click();
     await checked(await updateTarget, 200);
     await macroReview.waitFor({ state: "hidden" });
+    const proteinUpdate = await prisma.programAssignmentOverride.findFirstOrThrow({ where: {
+      programAssignmentId: String(targetAssignment.id), category: "NUTRITION_TEMPLATE", field: "proteinGrams",
+    } });
+    const actualToday = new Date(wall(new Date()).slice(0, 10) + "T12:00:00Z");
+    const tomorrow = new Date(actualToday.getTime() + 86400000).toISOString().slice(0, 10);
+    assert.equal(proteinUpdate.effectiveOn?.toISOString().slice(0, 10), tomorrow);
+    assert.equal((proteinUpdate.value as { target?: number }).target, 200);
+
 
     const targetContext = await browser.newContext(phone);
     try {
@@ -512,12 +520,16 @@ try {
         await weeklyTargets.getByText(target, { exact: true }).waitFor();
         assert.equal(await weeklyTargets.getByText(target, { exact: true }).count(), 1);
       }
+      if (actualToday.getUTCDay() !== 0) {
+        await weeklyTargets.getByTestId("weekly-nutrition-proteinGrams").getByText("200 g", { exact: true }).waitFor();
+      }
       assert.equal(await today.getByText("Target: 140 g", { exact: true }).count(), 0);
+      assert.equal(await today.getByText("Target: 200 g", { exact: true }).count(), 0);
       await targetView.getByText("No extra items scheduled this week.", { exact: true }).waitFor();
     } finally {
       await targetContext.close();
     }
-    pass("saved template-only daily macros render once in the weekly summary and on Today, without extra routines or a coach-only sign-in");
+    pass("daily macro Save keeps Today’s inherited target and updates eligible future days without extra routines");
     // Run assignment edits only after the athlete verifies the pre-edit schedule.
     const { verifyCoachAssignedHabits } = await import("./coach-assigned-habits.mjs");
     await verifyCoachAssignedHabits({ page: editor, origin, clientId: recurrenceClient.id, assignmentId: String(id) });

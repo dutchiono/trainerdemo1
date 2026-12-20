@@ -1,3 +1,5 @@
+import { TemplateAdditionError } from "@/lib/template-change-error";
+export { TemplateAdditionError } from "@/lib/template-change-error";
 import type { Prisma } from "@/generated/prisma/client";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { addDays, mondayOfWeek, zonedDateKey } from "@/lib/client-experience";
@@ -10,9 +12,7 @@ export type TemplateAdditionInput = { assignmentId: string; actorId: string; org
 const eventType = "TEMPLATE_ADDITIONS";
 const maxTokenAge = 15 * 60_000;
 
-export class TemplateAdditionError extends Error {
-  constructor(message: string, public status: number) { super(message); }
-}
+
 
 const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};

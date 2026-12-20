@@ -3,20 +3,21 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 type Change = { type: "add" | "edit" | "remove"; label: string };
-type Assignment = { id: string; label: string };
-type Plan = Assignment & {
+type Inspection = { changes: Change[]; linkedPlanCount: number; earliestDate: string; baselineToken: string; saveUnavailableReason?: string };
+type Preview = {
+  previewToken: string;
+  fromDate: string;
+  linkedPlanCount: number;
+  affectedPlanCount: number;
   changes: Array<Change & { count: number; dates?: string[] }>;
   skips: Array<{ reason: string; count: number }>;
 };
-type Inspection = { changes: Change[]; assignments: Assignment[]; earliestDate: string; baselineToken: string; applyUnavailableReason?: string; saveUnavailableReason?: string };
-type Preview = { previewToken: string; assignments: Plan[] };
 type Mutation = { kind: "WORKOUT" | "HABIT" | "NUTRITION"; programId: string; mutation: object };
 type Saved = { saved: boolean; applied: number; revisionId?: string };
-type Pending = { trigger: HTMLElement | null; request: Mutation; inspection: Inspection; onSaved: (result: Saved) => void; onDiscard: () => void };
+type Pending = { trigger: HTMLElement | null; request: Mutation; inspection: Inspection; preview?: Preview; onSaved: (result: Saved) => void; onDiscard: () => void };
 
 const primary = "rounded-lg bg-[#2A2926] px-4 py-2 text-sm font-black text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 text-sm font-bold disabled:opacity-50";
-const maxPlans = 20;
 const verb = { add: "Add", edit: "Change", remove: "Remove" };
 
 async function requestReview<T>(body: object): Promise<T> {
@@ -41,8 +42,16 @@ export function useTemplateChangeReview(setMessage: (message: string) => void) {
     setMessage("");
     try {
       const inspection = await requestReview<Inspection>({ ...request, action: "inspect" });
-      if (inspection.saveUnavailableReason || (inspection.changes.length && inspection.assignments.length)) { setPending({ trigger, request, inspection, onSaved, onDiscard }); return; }
+      if (inspection.saveUnavailableReason) {
+        setPending({ trigger, request, inspection, onSaved, onDiscard });
+        return;
+      }
       if (!inspection.changes.length) { setMessage("No changes to save."); return; }
+      if (inspection.linkedPlanCount > 0) {
+        const preview = await requestReview<Preview>({ ...request, action: "preview", baselineToken: inspection.baselineToken });
+        setPending({ trigger, request, inspection, preview, onSaved, onDiscard });
+        return;
+      }
       const result = await requestReview<Saved>({ ...request, action: "commit", baselineToken: inspection.baselineToken });
       if (!result.saved) throw new Error("The template was not saved.");
       onSaved(result);
@@ -58,23 +67,19 @@ export function useTemplateChangeReview(setMessage: (message: string) => void) {
   return {
     review,
     busy: checking || Boolean(pending),
-    dialog: pending ? <TemplateChangeReview pending={pending} onClose={() => setPending(null)} onSaved={(result, saveOnly) => {
+    dialog: pending ? <TemplateChangeReview pending={pending} onClose={() => setPending(null)} onSaved={(result) => {
       setPending(null);
       pending.onSaved(result);
       const applied = result.applied;
-      setMessage(saveOnly ? "Template saved. Existing plans unchanged." : applied === 1 ? "Template saved and 1 plan updated." : `Template saved and ${applied} plans updated.`);
+      setMessage(applied === 0 ? "Template saved. No existing plans changed." : applied === 1 ? "Template saved and 1 plan updated." : `Template saved and ${applied} plans updated.`);
     }} /> : null,
   };
 }
 
-function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending; onClose: () => void; onSaved: (result: Saved, saveOnly: boolean) => void }) {
-  const { inspection, request, trigger } = pending;
+function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending; onClose: () => void; onSaved: (result: Saved) => void }) {
+  const { inspection, request, trigger, preview } = pending;
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [choosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [fromDate, setFromDate] = useState(inspection.earliestDate);
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -88,36 +93,27 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
     };
   }, [trigger]);
 
-  async function run(operation: () => Promise<void>) {
-    if (lock.current) return;
+  async function save() {
+    if (lock.current || inspection.saveUnavailableReason || !preview) return;
     lock.current = true;
     setBusy(true);
     setError("");
-    try { await operation(); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not complete the request."); }
-    finally { lock.current = false; setBusy(false); }
-  }
-
-  function loadPreview() {
-    setPreview(null);
-    void run(async () => setPreview(await requestReview<Preview>({
-      ...request, action: "preview", baselineToken: inspection.baselineToken, assignmentIds: selected, fromDate,
-    })));
-  }
-
-  function save(alsoApply: boolean) {
-    if (inspection.saveUnavailableReason || (alsoApply && !preview)) return;
-    void run(async () => {
+    try {
       const result = await requestReview<Saved>({
-        ...request, action: "commit", baselineToken: inspection.baselineToken,
-        ...(alsoApply ? { assignmentIds: selected, fromDate, previewToken: preview?.previewToken } : {}),
+        ...request, action: "commit", baselineToken: inspection.baselineToken, previewToken: preview.previewToken,
       });
       if (!result.saved) throw new Error("The template was not saved.");
-      onSaved(result, !alsoApply);
-    });
+      onSaved(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the template.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
   }
 
-  const applicable = preview?.assignments.some((plan) => plan.changes.some((change) => change.count > 0));
+  const linked = preview?.linkedPlanCount ?? inspection.linkedPlanCount;
+  const affected = preview?.affectedPlanCount ?? 0;
   return (
     <dialog ref={dialog} aria-labelledby={title} data-testid="template-change-review" aria-busy={busy}
       onCancel={(event) => { event.preventDefault(); if (!lock.current) onClose(); }}
@@ -125,59 +121,31 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
       <div className="space-y-4 p-4 sm:p-6">
         <header>
           <h2 id={title} className="text-xl font-black">Review template changes</h2>
-          <p className="mt-1 text-sm text-[#6B665E]">{inspection.assignments.length} active {inspection.assignments.length === 1 ? "plan uses" : "plans use"} this template. Nothing has been saved yet.</p>
+          <p className="mt-1 text-sm text-[#6B665E]">{linked} active {linked === 1 ? "plan uses" : "plans use"} this template. Nothing has been saved yet.</p>
         </header>
-        <ul className="divide-y divide-[#D9D5CC] rounded-xl border border-[#D9D5CC] bg-white px-3 text-sm">
+        {Boolean(inspection.changes.length) && <ul className="divide-y divide-[#D9D5CC] rounded-xl border border-[#D9D5CC] bg-white px-3 text-sm">
           {inspection.changes.map((change, index) => <li key={index} className="break-words py-2"><strong>{verb[change.type]}:</strong> {change.label}</li>)}
-        </ul>
-        {(inspection.saveUnavailableReason || inspection.applyUnavailableReason) && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.saveUnavailableReason || inspection.applyUnavailableReason}</p>}
-        {choosing && <section aria-label="Apply to existing plans" className="space-y-3">
-          <fieldset disabled={busy} className="grid gap-3">
-            <legend className="mb-2 font-black">Choose client plans</legend>
-            <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-[#D9D5CC] bg-white p-3">
-              {inspection.assignments.map((assignment) => (
-                <label key={assignment.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={selected.includes(assignment.id)} disabled={selected.length >= maxPlans && !selected.includes(assignment.id)} onChange={(event) => {
-                    const checked = event.target.checked;
-                    setSelected((items) => checked ? (items.length < maxPlans ? [...items, assignment.id] : items) : items.filter((item) => item !== assignment.id));
-                    setPreview(null); setError("");
-                  }} />{assignment.label}
-                </label>
-              ))}
-            </div>
-            {inspection.assignments.length > maxPlans && <p className="text-sm text-[#6B665E]">{selected.length >= maxPlans ? "20 plans selected. Uncheck a plan to choose another." : "Choose up to 20 plans at a time."}</p>}
-            <label className="grid max-w-xs gap-1 text-sm font-bold">Start date
-              <input type="date" required min={inspection.earliestDate} value={fromDate} onChange={(event) => {
-                setFromDate(event.target.value); setPreview(null); setError("");
-              }} className="rounded-lg border border-[#BDB2A1] bg-white px-3 py-2" />
-            </label>
-          </fieldset>
-          <p className="text-sm text-[#6B665E]">Only eligible changes on or after this date will be applied. Past logs and client-specific edits stay intact.</p>
-          <button type="button" className={secondary} disabled={busy || !selected.length || !fromDate || fromDate < inspection.earliestDate} onClick={loadPreview}>Preview changes</button>
-        </section>}
-        {preview && <section aria-label="Change preview" aria-live="polite" className="space-y-2">
-          <h3 className="font-black">Change preview</h3>
-          {preview.assignments.map((plan) => <div key={plan.id} className="rounded-lg border border-[#D9D5CC] bg-white p-3 text-sm">
-            <strong>{plan.label}</strong>
-            {plan.changes.length === 0 && <p>No applicable changes.</p>}
-            <ul>
-              {plan.changes.map((change, index) => <li key={index} className="mt-1 break-words">
-                {verb[change.type]}: {change.label} · {change.count} {change.count === 1 ? "entry" : "entries"}
-                {Boolean(change.dates?.length) && <details><summary className="cursor-pointer text-[#6B665E]">Show dates</summary><p>{change.dates?.join(", ")}</p></details>}
-              </li>)}
-              {plan.skips.map((skip, index) => <li key={`skip-${index}`} className="mt-1 text-[#6B665E]">Skipped: {skip.reason} ({skip.count})</li>)}
-            </ul>
-          </div>)}
-          {!applicable && <p className="text-sm">You can still save the template for future assignments.</p>}
+        </ul>}
+        {inspection.saveUnavailableReason && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.saveUnavailableReason}</p>}
+        {preview && <section aria-label="Change preview" className="space-y-2">
+          <h3 className="font-black">Effect on existing plans</h3>
+          <p className="text-sm">{affected > 0
+            ? `Saving will update ${affected} of ${linked} active ${linked === 1 ? "plan" : "plans"} on or after ${preview.fromDate}.`
+            : "Saving this change won’t update any existing plans."}</p>
+          <p className="text-sm text-[#6B665E]">Past logs and client-specific edits stay intact.</p>
+          {(preview.changes.length > 0 || preview.skips.length > 0) && <ul className="rounded-lg border border-[#D9D5CC] bg-white p-3 text-sm">
+            {preview.changes.map((change, index) => <li key={index} className="mt-1 break-words">
+              {verb[change.type]}: {change.label} · {change.count} {change.count === 1 ? "entry" : "entries"}
+              {Boolean(change.dates?.length) && <details><summary className="cursor-pointer text-[#6B665E]">Show dates</summary><p>{change.dates?.join(", ")}</p></details>}
+            </li>)}
+            {preview.skips.map((skip, index) => <li key={`skip-${index}`} className="mt-1 text-[#6B665E]">Skipped: {skip.reason} ({skip.count})</li>)}
+          </ul>}
         </section>}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-bold text-red-800">{error}</p>}
         <footer className="flex flex-wrap justify-end gap-2 border-t border-[#D9D5CC] pt-4">
           <button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancel</button>
           <button type="button" className={secondary} disabled={busy} onClick={() => { onClose(); pending.onDiscard(); }}>Discard edits</button>
-          <button type="button" className={secondary} disabled={busy || Boolean(inspection.saveUnavailableReason)} onClick={() => save(false)}>Save template only</button>
-          {!inspection.saveUnavailableReason && !inspection.applyUnavailableReason && (!choosing
-            ? <button type="button" className={primary} disabled={busy} onClick={() => setChoosing(true)}>Save and apply…</button>
-            : <button type="button" className={primary} disabled={busy || !applicable} onClick={() => save(true)}>Save and apply changes</button>)}
+          <button type="button" className={primary} disabled={busy || Boolean(inspection.saveUnavailableReason) || !preview} onClick={() => void save()}>Save changes</button>
         </footer>
       </div>
     </dialog>

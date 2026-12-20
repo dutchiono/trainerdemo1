@@ -1,3 +1,4 @@
+import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -29,7 +30,7 @@ const resultSchema = z.object({
 const schema = z.object({
   assignmentId: z.string().min(1),
   templateId: z.string().min(1),
-  weekNumber: z.number().int().min(1).max(52),
+  weekNumber: z.number().int().min(1).max(260),
   status: z.enum(["IN_PROGRESS", "COMPLETED", "SKIPPED"]),
   painLevel: z.number().int().min(0).max(10).nullable().optional(),
   notes: z.string().trim().max(2000).optional(),
@@ -47,18 +48,19 @@ export async function POST(request: Request) {
   });
   if (!assignment) return NextResponse.json({ error: "Workout assignment not found" }, { status: 404 });
   if (!assignment.workoutEnabled) return NextResponse.json({ error: "This client program has no workout component" }, { status: 400 });
-  const assignedTemplate = await prisma.assignedWorkoutTemplate.findFirst({
-    where: { id: parsed.data.templateId, programAssignmentId: assignment.id, active: true },
-    include: { exercises: { where: { active: true }, select: { id: true } } },
-  });
-  const sourceTemplate = assignedTemplate
-    ? null
-    : await prisma.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId } }, include: { exercises: { select: { id: true } } } });
-  if (!assignedTemplate && !sourceTemplate) return NextResponse.json({ error: "Workout template not found" }, { status: 404 });
-  const allowedExercises = new Set((assignedTemplate?.exercises || sourceTemplate?.exercises || []).map((exercise) => exercise.id));
-  if (parsed.data.results.some((result) => !allowedExercises.has(result.exerciseId))) return NextResponse.json({ error: "Workout contains an invalid exercise" }, { status: 400 });
   const now = new Date();
-  const workout = await prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "ProgramAssignment" WHERE "id" = ${assignment.id} FOR UPDATE`;
+    const locked = await tx.programAssignment.findUnique({where:{id:assignment.id},select:{trackKey:true,workoutEnabled:true,assignedWorkoutTemplates:{include:{exercises:{where:{active:true},select:{id:true}}}}}});
+    if(!locked?.workoutEnabled) return {error:"Workout schedule changed. Refresh and try again.",status:409} as const;
+    const effective = assignedWorkoutWeek(locked.assignedWorkoutTemplates,locked.trackKey,parsed.data.weekNumber);
+    const assignedTemplate = effective?.templates.find(t=>t.id===parsed.data.templateId);
+    const sourceTemplate = locked.assignedWorkoutTemplates.length
+      ? null
+      : await tx.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId } }, include: { exercises: { select: { id: true } } } });
+    if (!assignedTemplate && !sourceTemplate) return {error:"Workout schedule changed. Refresh and try again.",status:409} as const;
+    const allowedExercises = new Set((assignedTemplate?.exercises || sourceTemplate?.exercises || []).map((exercise) => exercise.id));
+    if (parsed.data.results.some((result) => !allowedExercises.has(result.exerciseId))) return {error:"Workout contains an invalid exercise",status:400} as const;
     const optionalAllowed = await lockOptionalCoachingData(tx, assignment.clientId);
     const currentSession = await tx.workoutSession.findFirst({
       where: {
@@ -104,7 +106,8 @@ export async function POST(request: Request) {
         } });
       }
     }
-    return current;
+    return {workout:current};
   });
-  return NextResponse.json({ id: workout.id, status: workout.status });
+  if("error" in outcome) return NextResponse.json({error:outcome.error},{status:outcome.status});
+  return NextResponse.json({ id: outcome.workout.id, status: outcome.workout.status });
 }

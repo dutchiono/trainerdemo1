@@ -7,16 +7,17 @@ import { addDays, mondayOfWeek, zonedDateKey } from "@/lib/client-experience";
 import { materializeRoutineSchedule, routineScheduleNotes } from "@/lib/routine-schedule";
 import { syncTemplateAdditionsInTransaction, TemplateAdditionError } from "@/lib/template-additions-server";
 import { routineMutationSchema, saveWorkoutTemplate, workoutMutationSchema, type RoutineMutation, type WorkoutMutation } from "@/lib/template-mutations";
+import { applyTemplateNutrition, planTemplateNutrition, type NutritionApplyRow } from "@/lib/template-nutrition-sync";
+import { applyWorkoutTemplateSync, planWorkoutTemplateSync, workoutSyncUnavailable, type WorkoutSyncOperation } from "@/lib/workout-sync-server";
 
 const id = z.string().min(1).max(128);
 const token = z.string().regex(/^\d{13}\.[a-f0-9]{32}\.[a-f0-9]{64}$/);
 const secureEqual = (a:string,b:string) => a.length===b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const base = z.object({ kind:z.enum(["HABIT","NUTRITION","WORKOUT"]), programId:id, mutation:z.unknown() });
-const scope = { assignmentIds:z.array(id).min(1).max(20), fromDate:z.iso.date() };
 export const templateReviewSchema = z.discriminatedUnion("action", [
-  base.extend({action:z.literal("inspect")}),
-  base.extend({action:z.literal("preview"),baselineToken:token,...scope}),
-  base.extend({action:z.literal("commit"),baselineToken:token,assignmentIds:scope.assignmentIds.optional(),fromDate:scope.fromDate.optional(),previewToken:token.optional()})
+  base.extend({action:z.literal("inspect")}).strict(),
+  base.extend({action:z.literal("preview"),baselineToken:token}).strict(),
+  base.extend({action:z.literal("commit"),baselineToken:token,previewToken:token.optional()}).strict()
 ]);
 
 type Input = z.infer<typeof templateReviewSchema>;
@@ -24,7 +25,7 @@ type Actor = { id:string; organizationId:string; role:string };
 type ChangeType = "add" | "edit" | "remove";
 type Change = { type:ChangeType; label:string; count:number; dates?:string[] };
 type Skip = { reason:string; count:number };
-type AssignmentPlan = { id:string; label:string; changes:Change[]; skips:Skip[]; fingerprint?:string; rows?:{id:string; date:string}[] };
+type AssignmentPlan = { id:string; fromDate:string; changes:Change[]; skips:Skip[]; fingerprint?:string; rows?:{id:string; date:string}[]; nutritionRows?:NutritionApplyRow[]; workoutOperations?:WorkoutSyncOperation[] };
 type Routine = { id:string; name:string; dayOffset:number; notes:string|null; items:Item[] };
 type Item = { id:string; type:string; title:string; target:string|null; instructions:string|null; sortOrder:number; mediaUrl:string|null };
 const fail = (message:string,status:number): never => { throw new TemplateAdditionError(message,status); };
@@ -78,7 +79,6 @@ function setupRoutine(kind:"HABIT"|"NUTRITION",program:{id:string;durationWeeks:
     if(m.expected && fields.some(k=>(old[k]??null)!==m.expected?.[k])) fail("Nutrition targets changed since you opened the editor. Reload before saving.",409);
     const names=["Calories","Protein (g)","Carbs (g)","Fat (g)","Water (oz)"];
     changes=fields.flatMap((field,i)=>(old[field]??null)!==m[field] ? [{type:"edit" as const,label:names[i]+": "+String(old[field]??"not set")+" → "+String(m[field]??"not set")}] : []);
-    templateOnly="Program-wide nutrition targets are fixed on existing assignments. Change athlete-specific targets in the client’s plan.";
   }
   const proposed = rows.map(row=>m.action==="addItem" && draft && row.id===routine?.id ? {...row,items:[...row.items,draft]} :
     m.action==="updateItem" && draft && row.id===routine?.id ? {...row,items:row.items.map(i=>i.id===draft.id?draft:i)} :
@@ -127,39 +127,47 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     const changes=setup?.changes??workoutChanges(program,sourceWorkout,workout!);
     const earliestDate=addDays(zonedDateKey(new Date(),program.organization.timezone),1);
     const linked= input.kind==="HABIT"?{habitProgramId:program.id}:input.kind==="NUTRITION"?{nutritionProgramId:program.id}:{programId:program.id,workoutEnabled:true};
+    // The source is a shared organization template. Cascade only its exact linked
+    // rows within the tenant; the API never returns client identities from this set.
     const matches=await tx.programAssignment.findMany({where:{...linked,status:"ACTIVE",client:{organizationId:actor.organizationId},program:{organizationId:actor.organizationId}},
-      orderBy:{id:"asc"},select:{id:true,clientId:true,programId:true,templateSnapshot:true,startsOn:true,endsOn:true,weekOffset:true,
-        client:{select:{firstName:true,lastName:true,assignedTrainerId:true}},program:{select:{name:true}}}
+      orderBy:{id:"asc"},select:{id:true,clientId:true,programId:true,templateSnapshot:true,startsOn:true,endsOn:true,weekOffset:true,trackKey:true}
     });
-    const visible=matches.filter(a=>actor.role!=="TRAINER" || a.client.assignedTrainerId===actor.id);
-    const display=(a:(typeof matches)[number])=>({id:a.id,label:a.client.firstName+" "+a.client.lastName+" · "+a.program.name+" · started "+date(a.startsOn)});
     const sign=(scope:string,value:unknown)=>createHmac("sha256",originSecret).update(scope).update(JSON.stringify(value)).digest("hex");
     const now=Date.now();
     const [issued,nonce]=input.action==="inspect"?[String(now),randomUUID().replaceAll("-","")]:input.baselineToken.split(".");
     const wrap=(signature:string)=>[issued,nonce,signature].join(".");
     const baselineToken=wrap(sign("trainer-template-save-baseline-v1",[issued,nonce,actor.id,actor.organizationId,input.kind,program,workout??routine]));
     const hasLegacy=matches.some(a=>frozenFor(input.kind,a.templateSnapshot)?.id!==program.id);
-    const workoutReason="Existing workouts keep their assigned phase and exercise history. Save this revision for new assignments or edit the client’s workout directly.";
-    if(input.action==="inspect") return { changes,assignments:visible.map(display),earliestDate,baselineToken,
-      applyUnavailableReason: workout?workoutReason:setup?.templateOnly,
-      saveUnavailableReason: hasLegacy?"An older active assignment still reads this template directly. Save is blocked so it cannot change that plan without review.":undefined };
+    const workoutReason=workout ? workoutSyncUnavailable(sourceWorkout,workout) : undefined;
+    const saveUnavailableReason = !changes.length ? undefined : hasLegacy
+      ? "An older active assignment still reads this template directly. Nothing can be saved until that plan is safe to update."
+      : matches.length ? workoutReason : undefined;
+    if(input.action==="inspect") return {changes,linkedPlanCount:matches.length,earliestDate,baselineToken,saveUnavailableReason};
     if(!secureEqual(input.baselineToken,baselineToken)||Number(issued)>now||now-Number(issued)>15*60_000) fail("The preview expired or the template changed. Open review again.",409);
-    if(hasLegacy) fail("An older active assignment still reads this template directly. Save is blocked so it cannot change that plan without review.",409);
-    const selection=input.assignmentIds;
-    if((input.assignmentIds||input.fromDate||(input.action==="commit"&&input.previewToken))&&(!selection||!input.fromDate)) fail("Choose clients and an effective date",400);
-    if(selection && new Set(selection).size!==selection.length) fail("Choose each plan once",400);
-    if(input.fromDate&&input.fromDate<earliestDate) fail("Choose tomorrow or a later date",400);
-    const chosen=selection?visible.filter(a=>selection.includes(a.id)):[];
-    if(selection&&chosen.length!==selection.length) fail("A selected plan is no longer available for this template",409);
+    if(saveUnavailableReason) fail(saveUnavailableReason,409);
+    if(input.action==="commit"&&matches.length&&changes.length&&!input.previewToken) fail("Review changes for all linked plans before saving.",409);
     const newItemId="rti_"+hash([baselineToken,"new"]).slice(0,28);
     const candidate=setup&&input.kind!=="WORKOUT"?{id:program.id,kind:input.kind,durationWeeks:program.durationWeeks,routines:setup.proposed.map(r=>({...r,items:r.items.map(i=>i.id==="review-new-item"?{...i,id:newItemId}:i)}))}:undefined;
     const plans:AssignmentPlan[]=[];
-    for(const a of chosen) {
-      const out:AssignmentPlan={...display(a),changes:[],skips:[]};
-      const fromDate=input.fromDate!;
+    for(const a of matches) {
+      const fromDate=date(a.startsOn)>earliestDate?date(a.startsOn):earliestDate;
+      const out:AssignmentPlan={id:a.id,fromDate,changes:[],skips:[]};
       if(!changes.length) { plans.push(out); continue; }
-      if(workout || setup?.templateOnly) {
-        out.skips=[{reason:setup?.templateOnly??workoutReason,count:1}];
+      if(workout) {
+        const result=await planWorkoutTemplateSync(tx,{a,programId:program.id,current:sourceWorkout,draft:workout,fromDate});
+        out.changes=result.changes;
+        out.skips=result.skips;
+        out.workoutOperations=result.operations;
+      } else if(routine?.action==="setNutritionDefaults") {
+        const snapshot=parseAssignmentSnapshot(a.templateSnapshot);
+        const primary=[snapshot?.workout,snapshot?.nutrition,snapshot?.habits].find(p=>p?.id===a.programId);
+        const result=await planTemplateNutrition(tx,{assignmentId:a.id,clientId:a.clientId,startsOn:a.startsOn,endsOn:a.endsOn,durationWeeks:primary?.durationWeeks??null,weekOffset:a.weekOffset,fromDate,
+          frozen:snapshot?.nutrition?.nutritionDefaults,previous:program.nutritionDefaults,next:routine});
+        out.changes=result.changes;
+        out.skips=result.skips;
+        out.nutritionRows=result.rows;
+      } else if(setup?.templateOnly) {
+        out.skips=[{reason:setup.templateOnly,count:1}];
       } else if(routine?.action==="addItem" && candidate) {
         const result=await syncTemplateAdditionsInTransaction(tx,{assignmentId:a.id,actorId:actor.id,organizationId:actor.organizationId,fromDate,originSecret},{candidate,newItemId});
         if("additions" in result && result.additions) {
@@ -175,9 +183,10 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
       }
       plans.push(out);
     }
-    const previewToken=wrap(sign("trainer-template-save-preview-v1",[baselineToken,fromScope(chosen.map(a=>a.id),input.fromDate),plans]));
-    if(input.action==="preview") return {previewToken,fromDate:input.fromDate,assignments:plans.map(({id,label,changes,skips})=>({id,label,changes,skips}))};
-    if(selection && ((!input.previewToken||!secureEqual(input.previewToken,previewToken)) || !plans.some(p=>p.changes.length))) fail("Nothing can be applied from this preview, or the plans changed. Review again or save only the template.",409);
+    const previewToken=wrap(sign("trainer-template-save-preview-v2",[baselineToken,earliestDate,plans]));
+    if(input.action==="preview") return {previewToken,fromDate:earliestDate,linkedPlanCount:plans.length,
+      affectedPlanCount:plans.filter(p=>p.changes.length>0).length,...aggregatePlans(plans)};
+    if(input.previewToken&&!secureEqual(input.previewToken,previewToken)) fail("A linked plan changed. Review the updated preview before saving.",409);
     if(!changes.length) return {saved:true,applied:0,appliedEntries:0};
     let revisionId:string|undefined;
     if(workout) ({revisionId}=await saveWorkoutTemplate(tx,actor.organizationId,actor.id,program,workout));
@@ -186,8 +195,19 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     let appliedEntries=0;
     for(const plan of plans) {
       if(!plan.changes.length) continue;
-      if(routine?.action==="addItem"&&candidate) {
-        const result=await syncTemplateAdditionsInTransaction(tx,{assignmentId:plan.id,actorId:actor.id,organizationId:actor.organizationId,fromDate:input.fromDate,originSecret},{candidate,newItemId,applyReviewed:true});
+      if(plan.workoutOperations?.length && revisionId) {
+        await applyWorkoutTemplateSync(tx,{assignmentId:plan.id,revisionId,operations:plan.workoutOperations});
+        await recordApplied(tx,actor.id,program.id,plan);
+        applied++;
+        appliedEntries+=plan.changes.reduce((n,c)=>n+c.count,0);
+      } else if(plan.nutritionRows?.length) {
+        const count=await applyTemplateNutrition(tx,{assignmentId:plan.id,actorId:actor.id,rows:plan.nutritionRows});
+        if(count!==plan.changes.reduce((n,c)=>n+c.count,0)) fail("A linked plan changed while applying. Nothing was saved.",409);
+        await recordApplied(tx,actor.id,program.id,plan);
+        applied++;
+        appliedEntries+=count;
+      } else if(routine?.action==="addItem"&&candidate) {
+        const result=await syncTemplateAdditionsInTransaction(tx,{assignmentId:plan.id,actorId:actor.id,organizationId:actor.organizationId,fromDate:plan.fromDate,originSecret},{candidate,newItemId,applyReviewed:true});
         if(!("applied" in result) || result.applied!==plan.changes.reduce((n,c)=>n+c.count,0)) fail("A linked plan changed while applying. Nothing was saved.",409);
         applied++;
         appliedEntries+=result.applied as number;
@@ -195,16 +215,35 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
         const data=routine?.action==="updateItem"&&setup?.draft ? {title:setup.draft.title,target:setup.draft.target,instructions:setup.draft.instructions} : {active:false};
         const result=await tx.assignedRoutineItem.updateMany({where:{id:{in:plan.rows.map(r=>r.id)},active:true,assignedRoutine:{programAssignmentId:plan.id,active:true}},data});
         if(result.count!==plan.rows.length) fail("A linked plan changed while applying. Nothing was saved.",409);
-        await tx.programAssignmentEvent.create({data:{programAssignmentId:plan.id,actorId:actor.id,type:"TEMPLATE_REVIEW_APPLIED",metadata:{templateId:program.id,fromDate:input.fromDate??null,changes:plan.changes.map(c=>({type:c.type,label:c.label,count:c.count,dates:c.dates??[]}))}}});
+        await recordApplied(tx,actor.id,program.id,plan);
         applied++;
         appliedEntries+=result.count;
       }
     }
     return {saved:true,applied,appliedEntries,revisionId};
-  },{isolationLevel:"Serializable",timeout:20000});
+  },{isolationLevel:"Serializable",timeout:45000});
 }
 
-const fromScope=(ids:string[],fromDate:string|undefined)=>[ids,fromDate??null];
+async function recordApplied(tx:Prisma.TransactionClient,actorId:string,templateId:string,plan:AssignmentPlan) {
+  await tx.programAssignmentEvent.create({data:{programAssignmentId:plan.id,actorId,type:"TEMPLATE_REVIEW_APPLIED",metadata:{
+    templateId,fromDate:plan.fromDate,changes:plan.changes.map(c=>({type:c.type,label:c.label,count:c.count,dates:c.dates??[]}))
+  }}});
+}
+
+function aggregatePlans(plans:AssignmentPlan[]) {
+  const changes=new Map<string,Change>();
+  const skips=new Map<string,number>();
+  for(const plan of plans) {
+    for(const change of plan.changes) {
+      const k=JSON.stringify([change.type,change.label]);
+      const prior=changes.get(k);
+      changes.set(k,{type:change.type,label:change.label,count:(prior?.count??0)+change.count,
+        dates:[...new Set([...(prior?.dates??[]),...(change.dates??[])])].sort()});
+    }
+    for(const {reason,count} of plan.skips) skips.set(reason,(skips.get(reason)??0)+count);
+  }
+  return {changes:[...changes.values()],skips:[...skips].map(([reason,count])=>({reason,count}))};
+}
 
 
 type RevisionDetails = { phaseName:string;phaseOverview:string|null;phaseGoal:string|null;phaseStage:string;startWeek:number;endWeek:number;trackKey:string;

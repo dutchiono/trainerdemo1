@@ -1,3 +1,4 @@
+import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -21,10 +22,13 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the move" }, { status: 400 });
   const payload = parsed.data;
-  const assignment = await prisma.programAssignment.findFirst({
+  return prisma.$transaction(async(tx)=>{
+  await tx.$queryRaw`SELECT "id" FROM "ProgramAssignment" WHERE "id" = ${payload.assignmentId} FOR UPDATE`;
+  const assignment = await tx.programAssignment.findFirst({
     where: { id: payload.assignmentId, program: { organizationId: session.user.organizationId } },
     include: {
       client: { select: { userId: true } },
+      assignedWorkoutTemplates: true,
       coachingDayMoves: { where: { weekNumber: payload.weekNumber } },
       workoutSessions: { where: { weekNumber: payload.weekNumber } },
       program: { include: { workoutRevisions: { where: { active: true }, include: { templates: true } } } },
@@ -34,11 +38,11 @@ export async function POST(request: Request) {
 
   const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
   const revisions: Array<{ trackKey: string; startWeek: number; endWeek: number; templates: Array<{ id: string; scheduledDays: number[] }> }> = snapshot?.workout?.workoutRevisions || assignment.program.workoutRevisions;
-  const revision = selectPhaseForWeek(revisions, assignment.trackKey, payload.weekNumber);
+  const revision = assignment.assignedWorkoutTemplates.length ? assignedWorkoutWeek(assignment.assignedWorkoutTemplates,assignment.trackKey,payload.weekNumber) : selectPhaseForWeek(revisions, assignment.trackKey, payload.weekNumber);
   if (!revision) return NextResponse.json({ error: "No active phase for this week" }, { status: 409 });
-  const sourceTemplate = revision.templates.find((template) => template.scheduledDays.includes(payload.sourceDayNumber));
-  if (!sourceTemplate) return NextResponse.json({ error: "That program day has no workout to move" }, { status: 409 });
-  const completed = assignment.workoutSessions.some((item) => item.workoutTemplateId === sourceTemplate.id && item.status === "COMPLETED");
+  const sourceTemplates = revision.templates.filter((template) => template.scheduledDays.includes(payload.sourceDayNumber));
+  if (!sourceTemplates.length) return NextResponse.json({ error: "That program day has no workout to move" }, { status: 409 });
+  const completed = assignment.workoutSessions.some((item) => sourceTemplates.some(t=>t.id===(item.assignedWorkoutTemplateId||item.workoutTemplateId))&&(item.status==="COMPLETED"||item.status==="IN_PROGRESS"));
   if (completed) return NextResponse.json({ error: "Completed coaching days cannot be moved" }, { status: 409 });
 
   const weekMonday = mondayOfWeek(addDays(assignment.startsOn.toISOString().slice(0, 10), (payload.weekNumber - 1) * 7));
@@ -55,7 +59,6 @@ export async function POST(request: Request) {
   const programDays = [...new Set(revision.templates.flatMap((template) => template.scheduledDays))];
   const displacedSource = programDays.find((source) => source !== payload.sourceDayNumber && targetFor(source) === targetDayNumber);
 
-  await prisma.$transaction(async (tx) => {
     await tx.coachingDayMove.upsert({
       where: { programAssignmentId_weekNumber_sourceDayNumber: { programAssignmentId: assignment.id, weekNumber: payload.weekNumber, sourceDayNumber: payload.sourceDayNumber } },
       create: { programAssignmentId: assignment.id, weekNumber: payload.weekNumber, sourceDayNumber: payload.sourceDayNumber, scheduledFor: new Date(`${payload.targetDate}T12:00:00Z`), mode: payload.mode, movedById: session.user.id },
@@ -75,6 +78,6 @@ export async function POST(request: Request) {
       type: displacedSource ? "DAYS_SWAPPED" : "DAY_MOVED",
       metadata: { weekNumber: payload.weekNumber, sourceDayNumber: payload.sourceDayNumber, fromDayNumber: sourceCurrentDay, targetDayNumber, mode: payload.mode, displacedSource: displacedSource || null },
     } });
-  });
   return NextResponse.json({ ok: true, swapped: Boolean(displacedSource) });
+  });
 }
