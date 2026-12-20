@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { BrandWordmark } from "@/components/BrandLogo";
+import { requiresAthleteInvite } from "@/lib/athlete-pilot";
+
+export const dynamic = "force-dynamic";
 
 export default function Home() {
   return (
@@ -19,7 +22,9 @@ export default function Home() {
               <Link href="/login" className="rounded-full bg-field-forest px-6 py-3 font-bold text-white hover:bg-field-forest">Sign in</Link>
               <Link href="/client/register" className="rounded-full border border-field-forest px-6 py-3 font-bold text-field-forest hover:bg-field-surface-muted">Create athlete account</Link>
             </div>
-            <p className="mt-4 text-sm text-field-muted">New athletes need the invitation code supplied by their coach. No payment is required to create an account.</p>
+            <p className="mt-4 text-sm text-field-muted">{requiresAthleteInvite()
+              ? "New athletes need the invitation code supplied by their coach. No payment is required to create an account."
+              : "Verify your email to create an athlete account. No payment is required."}</p>
           </div>
           <section aria-label="What you can do" className="rounded-3xl bg-field-forest p-7 text-field-mist shadow-xl shadow-field-forest/10 sm:p-9">
             <p className="text-xs font-bold uppercase tracking-[.2em] text-field-moss">Your coaching workspace</p>

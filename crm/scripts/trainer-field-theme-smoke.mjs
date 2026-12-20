@@ -28,6 +28,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     try {
       const page = await guest.newPage();
       await page.goto(origin + "/");
+      await page.getByText("New athletes need the invitation code supplied by their coach.", { exact: false }).waitFor();
       const main = page.locator("main");
       const headline = page.getByRole("heading", { level: 1 });
       assert.equal(await style(main, "background-color"), mist);
