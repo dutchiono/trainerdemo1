@@ -1,3 +1,4 @@
+import { canSimulateStripePayment } from "./payment-simulation";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { accessLink, accessToken, pilotInviteLink } from "./client-access";
@@ -72,4 +73,11 @@ test("pilot signup accepts one fragment only and scrubs it before form use", () 
     assert.deepEqual(pilotInviteUrlToken(origin+"/client/register"+invalid), { token:"", replacementUrl:"/client/register" });
   }
   assert.deepEqual(pilotInviteUrlToken(origin+"/client/register"), { token:"", replacementUrl:null });
+});
+
+test("test payments are never enabled in public enrollment or alongside real Stripe", () => {
+  assert.equal(canSimulateStripePayment(false, false), true);
+  assert.equal(canSimulateStripePayment(false, true), false);
+  assert.equal(canSimulateStripePayment(true, false), false);
+  assert.equal(canSimulateStripePayment(true, true), false);
 });

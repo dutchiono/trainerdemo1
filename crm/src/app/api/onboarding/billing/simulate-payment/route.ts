@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { requiresAthleteInvite } from "@/lib/athlete-pilot";
 import { canSimulateStripePayment, simulatedSubscriptionPeriodEnd } from "@/lib/payment-simulation";
 import { prisma } from "@/lib/prisma";
 import { generatePublicToken, getStripeStatus } from "@/lib/stripe";
@@ -16,9 +17,9 @@ export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!canSimulateStripePayment(getStripeStatus().configured)) {
+  if (!canSimulateStripePayment(getStripeStatus().configured, !requiresAthleteInvite())) {
     return NextResponse.json(
-      { error: "Payment simulation is disabled when Stripe is connected" },
+      { error: "Payment simulation is not available" },
       { status: 409 },
     );
   }

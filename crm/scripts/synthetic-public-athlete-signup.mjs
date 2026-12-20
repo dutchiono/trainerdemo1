@@ -56,7 +56,7 @@ const dispatch = (data, at = origin, via = endpoint) => fetch(via, {
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 async function start(withMailer) {
   const mail = withMailer ? { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port),
-    SMTP_USER: "ci@example.test", SMTP_PASS: "fixture-only", MAIL_FROM: "ci@example.test" } : {};
+    SMTP_USER: "ci@example.test", SMTP_PASS: "fixture-only", RESEND_FROM_EMAIL: "ci@example.test" } : {};
   app = spawn(process.execPath, ["./node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3122"], {
     env: { ...process.env, ...mail, APP_URL: origin, NEXTAUTH_URL: origin, TRAINER_SIGNUP_MODE: "open" }, stdio: "ignore",
   });
@@ -149,6 +149,11 @@ try {
   assert.equal(lead.assignedTrainerId, null);
   assert.equal(lead.optionalCoachingDataOptInAt, null);
   assert.equal((await page.request.post(origin + "/api/clients/" + lead.id + "/activate-pilot", { data: {} })).status(), 403);
+  const simResponse = await page.request.post(origin + "/api/onboarding/billing/simulate-payment", {
+    data: { clientId: lead.id, kind: "invoice", targetId: "does-not-exist" },
+  });
+  assert.equal(simResponse.status(), 409, "Public enrollment disables testing-only simulations");
+  assert.equal(await prisma.invoice.count({ where: { clientId: lead.id } }), 0);
   assert.equal((await dispatch({ action: "complete", token, ...payload })).status, 409, "Verification link is single-use");
   assert.deepEqual(await prisma.client.findUnique({ where: { id: existing.id } }), existing, "Existing client is untouched");
 

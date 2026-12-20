@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const origin = clientAccessOrigin();
   // Missing or unrecognized mode always leaves pilot registration closed.
   if (requiresAthleteInvite()) return json({ error: "Public signup is not enabled." }, 404);
-  if (!origin || !process.env.MAIL_FROM?.trim() || !mailerStatus().configured) return unavailable();
+  if (!origin || !(process.env.MAIL_FROM?.trim() || process.env.RESEND_FROM_EMAIL?.trim()) || !mailerStatus().configured) return unavailable();
   if (!validConsentOrigin(request.headers.get("origin"), request.headers.get("sec-fetch-site"), [origin]) ||
       request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
     return json({ error: "Open the Trainer signup page to continue." }, 403);

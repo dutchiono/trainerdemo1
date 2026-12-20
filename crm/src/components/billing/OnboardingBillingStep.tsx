@@ -66,6 +66,7 @@ export function OnboardingBillingStep({
   services,
   billingContext,
   stripeConfigured,
+  allowPaymentSimulation = false,
   stripePublishableKey,
   stripeMode,
 }: {
@@ -75,6 +76,7 @@ export function OnboardingBillingStep({
   services: OnboardingServiceOption[];
   billingContext: OnboardingBillingContext | null;
   stripeConfigured: boolean;
+  allowPaymentSimulation?: boolean;
   stripePublishableKey: string | null;
   stripeMode: "live" | "test" | "none";
 }) {
@@ -295,7 +297,7 @@ export function OnboardingBillingStep({
             }
           />
 
-          {!stripeConfigured && (
+          {allowPaymentSimulation && (!stripeConfigured) && (
             <label className="mt-5 flex cursor-pointer gap-3 rounded-2xl border border-amber-200/40 bg-amber-100/10 p-4 text-sm text-white">
               <input
                 type="checkbox"

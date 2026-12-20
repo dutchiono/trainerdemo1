@@ -1,5 +1,5 @@
-export function canSimulateStripePayment(stripeConfigured: boolean) {
-  return !stripeConfigured;
+export function canSimulateStripePayment(stripeConfigured: boolean, publicEnrollment = false) {
+  return !publicEnrollment && !stripeConfigured;
 }
 
 export function simulatedSubscriptionPeriodEnd(
