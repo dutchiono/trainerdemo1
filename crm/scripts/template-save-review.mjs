@@ -113,6 +113,20 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await addViaUI(currentHabit, "HABIT", "Evening reflection", "3 minutes");
   await expectDialog("/habits");
   await reviewApply("Evening reflection", /Saving will update 2 of 2 active plans/);
+  // Changing linked plans between preview and confirmation invalidates the entire write.
+  const late = await fixtureClient("Afterpreview");
+  const latePlan = await assign(late, { habitProgramId: habit.id });
+  await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
+  await dialog.getByRole("alert").filter({ hasText: /change|review|reload|stale/i }).waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Save changes", exact: true }).isEnabled(), true, "Failed commit must release the waiting state");
+  assert.deepEqual(await sourceItems(habitRoutine.id), [original], "A stale preview cannot save the template");
+  assert.deepEqual(await assignedItems(a.id), oldA, "A stale preview cannot touch an existing plan");
+  assert(!(await assignedItems(latePlan.id)).some(item => item.title === "Evening reflection"), "An unreviewed client plan is untouched");
+  await dismiss("Cancel");
+  await prisma.programAssignment.update({ where: { id: latePlan.id }, data: { status: "CANCELLED" } });
+  await currentHabit.getByRole("button", { name: "Add", exact: true }).click();
+  await expectDialog("/habits");
+  await reviewApply("Evening reflection", /Saving will update 2 of 2 active plans/);
   const dates = dialog.getByRole("region", { name: "Change preview" }).getByText("Show dates", { exact: true });
   await dates.click();
   await dialog.getByText(new RegExp("^" + effective + "(,|$)")).waitFor();
@@ -148,6 +162,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   } });
   const custom = await originalActive(offset);
   await prisma.assignedRoutineItem.update({ where: { id: custom.id }, data: { target: "Coach override" } });
+  const extra = await prisma.assignedRoutineItem.create({ data: {
+    assignedRoutineId: custom.assignedRoutineId, title: "Client custom mobility", target: "2 reps",
+  } });
   const sourceArticle = () => currentHabit.locator("article").filter({ hasText: "Mindful breathing" });
   await sourceArticle().getByRole("button", { name: "Edit", exact: true }).click();
   const editItem = currentHabit.getByRole("form", { name: "Edit Mindful breathing", exact: true });
@@ -172,6 +189,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert(!remainingOriginalRows.some(item => item.assignedRoutine.dayOffset === offset + 1 && item.active));
   assert.equal((await originalActive(offset)).target, "Coach override");
   assert.equal((await originalActive(offset)).active, true);
+  assert.deepEqual(await prisma.assignedRoutineItem.findUniqueOrThrow({ where: { id: extra.id } }), extra, "Custom client habit survives template edits and removal");
   assert.deepEqual(await originalActive(startOffset), originalPast);
   assert((await assignedItems(b.id)).some(item => item.title === "Evening reflection" && item.active));
   assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: log.id } }), log);
@@ -223,10 +241,15 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.equal(macroReview.linkedPlanCount, 2);
   assert(macroReview.changes.some(change => change.label.includes("189")), "The inspected draft includes the typed target");
   await expectDialog("/nutrition");
-  await reviewApply(null);
+  await reviewApply(null, /Saving will update 2 of 2 active plans/);
   await confirm();
   assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: nutrition.id } })).nutritionDefaults.proteinGrams, 189);
-  assert.notDeepEqual(await snapshot(), macroBefore, "Eligible macro updates should be versioned on the linked plan");
+  assert.deepEqual(await snapshot(), macroBefore, "Effective-dated defaults do not rewrite original snapshots");
+  const defaultOverrides = await prisma.programAssignmentOverride.findMany({
+    where: { programAssignmentId: { in: [na.id, nb.id] }, category: "NUTRITION_TEMPLATE", field: "proteinGrams" },
+  });
+  assert.deepEqual(defaultOverrides.map(row => row.programAssignmentId).sort(), [na.id, nb.id].sort());
+  assert(defaultOverrides.every(row => row.value?.target === 189 && row.effectiveOn?.toISOString().slice(0, 10) === effective));
   assert.deepEqual(await assignedItems(na.id), nutritionRows);
 
 
@@ -270,22 +293,46 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
       sessionFocus: "Full Body", exercises: [{ movement: "QA review movement", sets: "1", reps: "8" }] }],
   });
   const wa = await assign(selected, { workoutProgramId: workout.id });
-  const workouts = () => prisma.assignedWorkoutTemplate.findMany({
-    where: { programAssignmentId: wa.id }, include: { exercises: { orderBy: { id: "asc" } } }, orderBy: { id: "asc" },
+  const wb = await assign(untouched, { workoutProgramId: workout.id });
+  const workouts = (id) => prisma.assignedWorkoutTemplate.findMany({
+    where: { programAssignmentId: id }, include: { exercises: { orderBy: { id: "asc" } } }, orderBy: { id: "asc" },
   });
-  const workoutBefore = await workouts();
-  assert(workoutBefore.length > 0);
+  const [oldWorkout] = await workouts(wa.id);
+  const [customWorkout] = await workouts(wb.id);
+  const customExercise = await prisma.assignedWorkoutExercise.create({ data: {
+    assignedTemplateId: customWorkout.id, movement: "Client custom exercise", sets: "2", reps: "4",
+  } });
+  const workoutBefore = await workouts(wa.id);
+  const customWorkoutBefore = await workouts(wb.id);
+  const newMovement = "QA added single leg balance";
+  await prisma.exerciseLibraryEntry.create({ data: {
+    organizationId, name: newMovement, focus: "QA balance", role: "QA drill",
+  } });
   const workoutPath = "/workouts/programs/" + workout.id;
   await page.goto(origin + workoutPath);
-  await page.locator("summary").filter({ hasText: "Program and phase setup" }).click();
-  const name = page.getByLabel("Program name", { exact: true });
-  await name.fill("QA review workouts changed");
+  const session = page.locator("article").filter({ has: page.getByPlaceholder("Session name", { exact: true }) });
+  const originalExercise = session.locator("details").filter({ has: page.locator("summary").filter({ hasText: "QA review movement" }) }).first();
+  await originalExercise.locator("summary").first().click();
+  await originalExercise.getByPlaceholder("Reps", { exact: true }).fill("12");
+  await session.getByRole("button", { name: "Add exercise", exact: true }).click();
+  const exerciseFocus = session.getByRole("combobox", { name: "Exercise focus", exact: true }).last();
+  await exerciseFocus.selectOption("");
+  const movement = session.getByRole("textbox", { name: "Exercise 2 movement", exact: true });
+  await movement.fill(newMovement);
+  await page.getByRole("button", { name: new RegExp(newMovement) }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expectDialog(workoutPath);
-  assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: workout.id } })).name, "QA review workouts");
-  await reviewApply(null);
+  await reviewApply(null, /Saving will update 1 of 2 active plans/);
+  assert.deepEqual(await workouts(wa.id), workoutBefore, "Workout preview does not write to the linked plan");
+  assert.deepEqual(await workouts(wb.id), customWorkoutBefore);
   await confirm();
-  assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: workout.id } })).name, "QA review workouts changed");
-  assert.deepEqual(await workouts(), workoutBefore, "Workout template saves must never replace assigned workouts");
-  report("workout metadata saves use the same in-place review and preserve assigned sessions");
+  const refreshedWorkouts = await workouts(wa.id);
+  const preserved = refreshedWorkouts.find(row => row.id === oldWorkout.id);
+  assert.equal(preserved?.exercises.find(exercise => exercise.id === oldWorkout.exercises[0].id)?.reps, "8",
+    "Historical workouts retain their original exercise and prescription");
+  assert(refreshedWorkouts.some(row => row.id !== oldWorkout.id && row.exercises.some(exercise => exercise.reps === "12") &&
+    row.exercises.some(exercise => exercise.movement === newMovement)), "Eligible future workout picks up both the changed reps and added movement");
+  assert.deepEqual(await workouts(wb.id), customWorkoutBefore, "Client-specific workout is not replaced");
+  assert.deepEqual(await prisma.assignedWorkoutExercise.findUniqueOrThrow({ where: { id: customExercise.id } }), customExercise);
+  report("the workout editor syncs eligible future workout exercise edits and additions while preserving historical IDs and a custom client workout");
 }
