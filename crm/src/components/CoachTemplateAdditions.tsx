@@ -17,7 +17,7 @@ const skipLabels: Record<string, string> = {
   protectedDate: "Date has existing activity or an individual removal",
   outsideProgram: "Outside the active program dates",
   legacyAssignment: "Assignment has no compatible template snapshot",
-  changedSchedule: "Previously assigned item moved or changed in the template",
+  changedSchedule: "An assigned day from the template was moved or removed",
 };
 
 const dateKey = /^\d{4}-\d{2}-\d{2}$/;
