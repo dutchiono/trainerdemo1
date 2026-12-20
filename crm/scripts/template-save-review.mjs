@@ -396,6 +396,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await todaySecond.click();
   await athlete.getByText("QA evening row",{exact:true}).first().waitFor();
   await athlete.goto(origin+"/workouts?week=2");
+  const stripDay=athlete.locator(`button[data-training-date="${today}"]`);
+  await stripDay.waitFor();
+  assert.equal(await stripDay.getAttribute("data-workout-status"),"TODAY","A day with a pending second workout is not presented as complete");
   const dayRow=athlete.locator("#training-day-"+((new Date(today+"T12:00:00Z").getUTCDay()+6)%7+1));
   const weekFirst=dayRow.getByRole("link",{name:new RegExp(firstName)});
   const weekSecond=dayRow.getByRole("link",{name:new RegExp(secondName)});

@@ -2,6 +2,8 @@
 
 import type { WeekDaySlot } from "@/lib/client-experience";
 
+const pendingStatuses = ["IN_PROGRESS", "TODAY", "MISSED", "UPCOMING"] as const;
+
 export function WeekStrip({
   slots,
   selectedDay,
@@ -15,6 +17,9 @@ export function WeekStrip({
     <div className="grid grid-cols-7 gap-1 text-center">
       {slots.map((slot) => {
         const selected = selectedDay === slot.dayNumber;
+        const dayStatus = slot.workouts.length <= 1 ? slot.status :
+          pendingStatuses.find((status) => slot.workouts.some((workout) => workout.status === status)) ??
+          (slot.workouts.every((workout) => workout.status === "COMPLETED") ? "COMPLETED" : "SKIPPED");
         const inner = (
           <>
             <span
@@ -26,20 +31,20 @@ export function WeekStrip({
             </span>
             <span
               className={`mt-1.5 grid size-9 place-items-center rounded-full text-sm font-bold transition ${
-                slot.status === "COMPLETED"
+                dayStatus === "COMPLETED"
                   ? "bg-[var(--c-accent)] text-[var(--c-accent-on)]"
-                  : slot.status === "IN_PROGRESS"
+                  : dayStatus === "IN_PROGRESS"
                     ? "border-2 border-[var(--c-accent)] bg-[var(--c-accent-soft)] text-[var(--c-accent-text)]"
-                    : slot.status === "MISSED"
+                    : dayStatus === "MISSED"
                       ? "border border-[var(--c-miss-border)] bg-[var(--c-miss-bg)] text-[var(--c-miss-ink)]"
-                      : slot.status === "TODAY"
+                      : dayStatus === "TODAY"
                         ? "border-2 border-[var(--c-accent)] text-[var(--c-accent)]"
                         : slot.isToday
                           ? "text-[var(--c-accent)]"
                           : "text-[var(--c-ink)]"
               } ${selected ? "ring-2 ring-[var(--c-accent)] ring-offset-2 ring-offset-[var(--c-surface)]" : ""}`}
             >
-              {slot.status === "COMPLETED" ? (
+              {dayStatus === "COMPLETED" ? (
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="size-4">
                   <path d="M5 13l4 4L19 7" />
                 </svg>
@@ -48,7 +53,7 @@ export function WeekStrip({
               )}
             </span>
             <span className="mt-1 h-1.5">
-              {slot.template && slot.status !== "COMPLETED" && slot.status !== "MISSED" && (
+              {slot.template && dayStatus !== "COMPLETED" && dayStatus !== "MISSED" && (
                 <span className="mx-auto block size-1.5 rounded-full bg-[var(--c-accent)] opacity-70" />
               )}
             </span>
@@ -60,6 +65,8 @@ export function WeekStrip({
             <button
               key={slot.dateKey}
               type="button"
+              data-training-date={slot.dateKey}
+              data-workout-status={dayStatus}
               onClick={() => onSelectDay(slot.dayNumber)}
               className="flex flex-col items-center rounded-xl py-1 transition hover:bg-[var(--c-surface-muted)]"
             >
