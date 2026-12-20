@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const API = "/api/client/reminders";
 type State =
   | { kind: "loading" | "hidden" | "install" | "blocked" | "retry" }
-  | { kind: "ready"; registration: ServiceWorkerRegistration; key: Uint8Array<ArrayBuffer>; enabled: boolean };
+  | { kind: "ready"; registration: ServiceWorkerRegistration; key: Uint8Array<ArrayBuffer>; subscription: PushSubscription | null; enabled: boolean; blocked: boolean };
 
 async function deviceEnabled(endpoint: string, signal: AbortSignal) {
   const response = await fetch(API + "/status", {
@@ -48,7 +48,7 @@ async function inspectDevice(signal: AbortSignal): Promise<State> {
   const existing = await ready.pushManager.getSubscription();
   const enabled = existing ? await deviceEnabled(existing.endpoint, signal) : false;
   if (!enabled && Notification.permission === "denied") return { kind: "blocked" };
-  return { kind: "ready", registration: ready, key: decodeApplicationKey(publicKey), enabled };
+  return { kind: "ready", registration: ready, key: decodeApplicationKey(publicKey), subscription: existing, enabled, blocked: Notification.permission === "denied" };
 }
 
 export function ProgramReminderControl() {
@@ -89,7 +89,7 @@ export function ProgramReminderControl() {
     setError("");
     try {
       if (device.enabled) {
-        const existing = await device.registration.pushManager.getSubscription();
+        const existing = device.subscription;
         if (existing) {
           const response = await fetch(API, {
             method: "DELETE",
@@ -100,18 +100,10 @@ export function ProgramReminderControl() {
           // Server has stopped sending even if the browser cannot unregister immediately.
           await existing.unsubscribe().catch(() => false);
         }
-        setDevice({ ...device, enabled: false });
+        setDevice({ ...device, subscription: null, enabled: false });
       } else {
-        // Keep the browser prompt directly inside a user gesture, including on iOS.
-        const permission = await Notification.requestPermission();
-        if (permission !== "granted") {
-          if (permission === "denied") setDevice({ kind: "blocked" });
-          else setError("Reminders stayed off. You can try again whenever you’re ready.");
-          return;
-        }
-
         const manager = device.registration.pushManager;
-        const existing = await manager.getSubscription();
+        const existing = device.subscription;
         const subscribe = () => manager.subscribe({ applicationServerKey: device.key, userVisibleOnly: true });
         const save = (subscription: PushSubscription) => fetch(API, {
           method: "POST",
@@ -121,20 +113,27 @@ export function ProgramReminderControl() {
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           }),
         });
-        let response = await save(existing ?? await subscribe());
+        // Subscribe directly in the tap, before any await, so iOS can prompt.
+        let subscription = existing ?? await subscribe();
+        let response = await save(subscription);
         // A shared device must not transfer a subscription between accounts.
         // Reconnect with a fresh subscription, and only during explicit opt-in.
         if (response.status === 409 && existing && (await response.json()).code === "device_reconnect") {
           if (!await existing.unsubscribe()) throw new Error("Could not reconnect this device");
-          response = await save(await subscribe());
+          subscription = await subscribe();
+          response = await save(subscription);
         }
         if (!response.ok) throw new Error("Could not enable reminders");
-        setDevice({ ...device, enabled: true });
+        setDevice({ ...device, subscription, enabled: true });
       }
     } catch {
-      setError(device.enabled
-        ? "Couldn’t turn off reminders. Try again."
-        : "Couldn’t turn on reminders. Try again.");
+      if (!device.enabled && Notification.permission === "denied") {
+        setDevice({ kind: "blocked" });
+      } else {
+        setError(device.enabled
+          ? "Couldn’t turn off reminders. Try again."
+          : "Couldn’t turn on reminders. Try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -157,7 +156,9 @@ export function ProgramReminderControl() {
                 : device.kind === "retry"
                   ? "Couldn’t check reminders for this device."
                   : device.kind === "ready" && device.enabled
-                    ? "On for this device. We’ll nudge you when a workout, habit, or check-in is due."
+                    ? device.blocked
+                      ? "Reminders are enabled, but this device is blocking notifications."
+                      : "On for this device. We’ll nudge you when a workout, habit, or check-in is due."
                     : "Get a nudge when a workout, habit, or check-in is due."}
           </p>
         </div>

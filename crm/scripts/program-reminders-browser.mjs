@@ -22,6 +22,10 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
         },
         async subscribe(options) {
           if (!options.userVisibleOnly || !options.applicationServerKey.length) throw new Error("Missing subscription configuration");
+          if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error("No direct gesture for subscription");
+          const permission = localStorage.getItem("qa-push-next-permission") ?? "granted";
+          localStorage.setItem("qa-push-permission", permission);
+          if (permission !== "granted") throw new DOMException("Permission denied", "NotAllowedError");
           localStorage.setItem("qa-push-subscription", "1");
           return this.getSubscription();
         },
@@ -31,10 +35,7 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
       Object.defineProperty(window, "Notification", { configurable: true, value: {
         get permission() { return localStorage.getItem("qa-push-permission") ?? "default"; },
         async requestPermission() {
-          if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error("No direct gesture for notification permission");
-          const permission = localStorage.getItem("qa-push-next-permission") ?? "granted";
-          localStorage.setItem("qa-push-permission", permission);
-          return permission;
+          throw new Error("PushManager.subscribe must own the only permission prompt");
         },
       } });
       Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
