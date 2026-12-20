@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { resolveWorkoutLineage } from "@/lib/workout-sync-lineage";
-import { TemplateAdditionError } from "@/lib/template-additions-server";
+import { TemplateAdditionError } from "@/lib/template-change-error";
 
 export type TemplateKind = "HABIT" | "NUTRITION" | "WORKOUT";
 const optionalText = (max: number) => z.string().trim().max(max).optional();

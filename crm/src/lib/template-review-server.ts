@@ -140,7 +140,7 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     const hasLegacy=matches.some(a=>frozenFor(input.kind,a.templateSnapshot)?.id!==program.id);
     const workoutReason=workout ? workoutSyncUnavailable(sourceWorkout,workout) : undefined;
     const saveUnavailableReason = !changes.length ? undefined : hasLegacy
-      ? "An older active plan still reads this template directly. Nothing can be saved until that plan is safe to update."
+      ? "An older active assignment still reads this template directly. Nothing can be saved until that plan is safe to update."
       : matches.length ? workoutReason : undefined;
     if(input.action==="inspect") return {changes,linkedPlanCount:matches.length,earliestDate,baselineToken,saveUnavailableReason};
     if(!secureEqual(input.baselineToken,baselineToken)||Number(issued)>now||now-Number(issued)>15*60_000) fail("The preview expired or the template changed. Open review again.",409);
@@ -153,7 +153,7 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
       const fromDate=date(a.startsOn)>earliestDate?date(a.startsOn):earliestDate;
       const out:AssignmentPlan={id:a.id,fromDate,changes:[],skips:[]};
       if(!changes.length) { plans.push(out); continue; }
-      if(workout && sourceWorkout) {
+      if(workout) {
         const result=await planWorkoutTemplateSync(tx,{a,programId:program.id,current:sourceWorkout,draft:workout,fromDate});
         out.changes=result.changes;
         out.skips=result.skips;

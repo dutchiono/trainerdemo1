@@ -72,3 +72,18 @@ test("historical movement survives direct structural replacement of the same exe
   assert.equal(originalMovementAt("e1", "Push-up", new Date("2026-11-03"), events), "Dumbbell press");
   assert.equal(originalMovementAt("e1", "Push-up", new Date("2026-12-01"), events), "Push-up");
 });
+
+test("verified workout lineage carries loads forward without rewriting historical IDs", () => {
+  const previous = priorWorkoutResults([
+    session(1,[result({exerciseId:"old-e1",load:"80 lb"})],{templateId:"old-version"}),
+    session(2,[result({exerciseId:"old-e1",load:"200 lb"})],{templateId:"separate-workout"}),
+    session(2,[result({exerciseId:"local-e12",load:"30 lb"})],{templateId:"old-version"}),
+  ],"new-version",3,{
+    workouts:{"old-version":"stable-A","new-version":"stable-A","separate-workout":"stable-B"},
+    exercises:{"old-e1":"stable-1","new-e1":"stable-1"},
+    currentExerciseIds:["new-e1","local-e12"],
+  });
+  assert.equal(previousWorkoutForMovement(previous["new-e1"],"Bench press")?.result.load,"80 lb");
+  assert.equal(previousWorkoutForMovement(previous["new-e1"],"Bench press")?.result.exerciseId,"old-e1");
+  assert.equal(previous["local-e12"],undefined);
+});

@@ -81,6 +81,7 @@ jobs:
       NEXTAUTH_SECRET: ci-test-only-not-a-production-auth-secret
       TRAINER_SIGNUP_MODE: invite-only
       TRAINER_WORKOUT_SYNC_ENABLED: '1' # Synthetic database only.
+      PILOT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       NEXT_TELEMETRY_DISABLED: '1'
     defaults:
       run:
@@ -89,6 +90,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
@@ -98,10 +100,19 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npx prisma generate
-      - name: Create schema in the disposable database
+      - name: Rehearse the additive migration in the disposable database
         run: |
+          set -euo pipefail
           test "$DATABASE_URL" = postgresql://qa:qa@127.0.0.1:55461/trainer_walk
-          npx prisma db push --config prisma7.config.ts
+          migration=prisma/migrations/20261220164000_workout_sync_lineage/migration.sql
+          if git cat-file -e "$PILOT_BASE_SHA:crm/$migration"; then
+            npx prisma db push --config prisma7.config.ts
+          else
+            git show "$PILOT_BASE_SHA:crm/prisma/schema.prisma" > "$RUNNER_TEMP/baseline.prisma"
+            npx prisma db push --config prisma7.config.ts --schema "$RUNNER_TEMP/baseline.prisma"
+            npx prisma db execute --config prisma7.config.ts --file "$migration"
+            npx prisma migrate diff --config prisma7.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          fi
       - run: npm run build
       - name: Exercise real coach and athlete flows
         run: |
