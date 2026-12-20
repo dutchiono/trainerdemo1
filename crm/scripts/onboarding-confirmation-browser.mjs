@@ -36,13 +36,15 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
     const before = await auditCount();
     await begin(coach, true);
     await review(coach, "Sample Coach");
+    assert.equal(await auditCount(), before, "Continue must never save onboarding");
+    assert.equal(await submit(coach).isEnabled(), true, "Review must wait for an explicit submit");
 
     const failOnce = async route => {
       if (route.request().method() !== "POST") return route.continue();
       await route.fulfill({ status: 503, json: { error: "Temporary fixture failure. Try again." } });
     };
     await coach.route(endpoint, failOnce);
-    assert.equal(await submit(coach).count(), 1, await coach.locator("form").allTextContents());
+    assert.equal(await submit(coach).count(), 1, (await coach.locator("form").allTextContents()).join("\n"));
     assert.equal((await submit(coach).innerText()).trim(), "Submit onboarding");
     await submit(coach).click();
     await coach.getByRole("alert").filter({ hasText: "Temporary fixture failure" }).waitFor();
