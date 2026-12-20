@@ -36,6 +36,9 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 :is(input, select, textarea):is([class~="border-field-stone"], [class~="border-field-line"]):not([aria-invalid="true"]) {
   border-color: var(--color-field-muted);
 }
+:is(input, select, textarea)[class~="bg-field-forest-inset"]:not([aria-invalid="true"]) {
+  border-color: var(--color-field-stone);
+}
 :where(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--color-field-forest);
   outline-offset: 2px;
