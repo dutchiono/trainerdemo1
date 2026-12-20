@@ -14,7 +14,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
         <LegalLinks className="mt-8 border-t border-field-line pt-4 text-sm" />
         <div className="mt-4 flex flex-wrap gap-4 text-sm font-bold">
           <Link href="/client" className="underline underline-offset-2">Athlete home</Link>
-          <Link href="/login" className="underline underline-offset-2">Coach sign-in</Link>
+          <Link href="/login" className="underline underline-offset-2">Sign in</Link>
         </div>
       </article>
     </main>
