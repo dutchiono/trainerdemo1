@@ -299,6 +299,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   });
   const [oldWorkout] = await workouts(wa.id);
   const [customWorkout] = await workouts(wb.id);
+  const customReps = await prisma.assignedWorkoutExercise.update({
+    where: { id: customWorkout.exercises[0].id }, data: { reps: "14" },
+  });
   const customExercise = await prisma.assignedWorkoutExercise.create({ data: {
     assignedTemplateId: customWorkout.id, movement: "Client custom exercise", sets: "2", reps: "4",
   } });
@@ -313,6 +316,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const session = page.locator("article").filter({ has: page.getByPlaceholder("Session name", { exact: true }) });
   const originalExercise = session.locator("details").filter({ has: page.locator("summary").filter({ hasText: "QA review movement" }) }).first();
   await originalExercise.locator("summary").first().click();
+  await originalExercise.getByPlaceholder("Sets", { exact: true }).fill("3");
   await originalExercise.getByPlaceholder("Reps", { exact: true }).fill("12");
   await session.getByRole("button", { name: "Add exercise", exact: true }).click();
   const exerciseFocus = session.getByRole("combobox", { name: "Exercise focus", exact: true }).last();
@@ -322,7 +326,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await page.getByRole("button", { name: new RegExp(newMovement) }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expectDialog(workoutPath);
-  await reviewApply(null, /Saving will update 1 of 2 active plans/);
+  await reviewApply(null, /Saving will update 2 of 2 active plans/);
   assert.deepEqual(await workouts(wa.id), workoutBefore, "Workout preview does not write to the linked plan");
   assert.deepEqual(await workouts(wb.id), customWorkoutBefore);
   await confirm();
@@ -330,9 +334,22 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const preserved = refreshedWorkouts.find(row => row.id === oldWorkout.id);
   assert.equal(preserved?.exercises.find(exercise => exercise.id === oldWorkout.exercises[0].id)?.reps, "8",
     "Historical workouts retain their original exercise and prescription");
-  assert(refreshedWorkouts.some(row => row.id !== oldWorkout.id && row.exercises.some(exercise => exercise.reps === "12") &&
-    row.exercises.some(exercise => exercise.movement === newMovement)), "Eligible future workout picks up both the changed reps and added movement");
-  assert.deepEqual(await workouts(wb.id), customWorkoutBefore, "Client-specific workout is not replaced");
+  const nextPlain = refreshedWorkouts.find(row => row.id !== oldWorkout.id && row.exercises.some(exercise => exercise.movement === newMovement));
+  assert(nextPlain, "Clean client gets the added exercise on eligible future workouts");
+  const plainEdited = nextPlain.exercises.find(exercise => exercise.movement === "QA review movement");
+  assert.equal(plainEdited?.sets, "3");
+  assert.equal(plainEdited?.reps, "12", "All unmodified prescription fields take the new template values");
+
+  const nextCustom = (await workouts(wb.id)).find(row => row.id !== customWorkout.id && row.exercises.some(exercise => exercise.movement === newMovement));
+  assert(nextCustom, "Client with an override still gets the added exercise");
+  const customEdited = nextCustom.exercises.find(exercise => exercise.movement === "QA review movement");
+  assert.equal(customEdited?.sets, "3", "An untouched field receives the new template value");
+  assert.equal(customEdited?.reps, "14", "Only the field the coach customized retains the client-specific value");
+  const extraOnFuture = nextCustom.exercises.find(exercise => exercise.movement === customExercise.movement);
+  assert.equal(extraOnFuture?.sourceExerciseId, null, "Extra client exercise is not turned into a template exercise");
+  assert.equal(extraOnFuture?.sets, customExercise.sets);
+  assert.equal(extraOnFuture?.reps, customExercise.reps);
+  assert.deepEqual(await prisma.assignedWorkoutExercise.findUniqueOrThrow({ where: { id: customReps.id } }), customReps);
   assert.deepEqual(await prisma.assignedWorkoutExercise.findUniqueOrThrow({ where: { id: customExercise.id } }), customExercise);
-  report("the workout editor syncs eligible future workout exercise edits and additions while preserving historical IDs and a custom client workout");
+  report("both clients receive eligible workout changes while custom reps, extra exercises, and historical prescriptions retain their original values");
 }
