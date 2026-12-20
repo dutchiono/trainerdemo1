@@ -15,7 +15,7 @@
   --color-background: var(--color-field-mist);
   --color-foreground: var(--color-field-forest);
   --color-field-line: color-mix(in srgb, var(--color-field-stone) 66%, var(--color-field-mist));
-  --color-field-surface-muted: color-mix(in srgb, var(--color-field-stone) 22%, var(--color-field-mist));
+  --color-field-surface-muted: color-mix(in srgb, var(--color-field-stone) 15%, var(--color-field-mist));
   --color-field-support-ink: color-mix(in srgb, var(--color-field-muted) 70%, var(--color-field-forest));
   --color-field-forest-raised: color-mix(in srgb, var(--color-field-forest) 88%, var(--color-field-mist));
   --color-field-forest-inset: color-mix(in srgb, var(--color-field-forest) 84%, black);
@@ -39,6 +39,14 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 :is(input, select, textarea)[class~="bg-field-forest-inset"]:not([aria-invalid="true"]) {
   border-color: var(--color-field-stone);
 }
+:is(input, textarea)::placeholder {
+  color: var(--color-field-muted);
+  opacity: 1;
+}
+:is(input, textarea)[class~="bg-field-forest-inset"]::placeholder,
+.client-shell[data-client-theme="dark"] :is(input, textarea)::placeholder {
+  color: var(--color-field-stone);
+}
 :where(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--color-field-forest);
   outline-offset: 2px;
@@ -48,7 +56,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .client-shell {
   --c-bg: var(--color-field-mist);
   --c-surface: #fff;
-  --c-surface-muted: color-mix(in srgb, var(--color-field-stone) 22%, var(--c-bg));
+  --c-surface-muted: color-mix(in srgb, var(--color-field-stone) 15%, var(--c-bg));
   --c-border: color-mix(in srgb, var(--color-field-stone) 66%, var(--c-bg));
   --c-ink: var(--color-field-forest);
   --c-muted: var(--color-field-muted);
