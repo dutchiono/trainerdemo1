@@ -148,7 +148,7 @@ export function CoachTemplateAdditions({ assignmentId, athleteName, kinds }: {
           </button>
         </form>
         <p className="text-xs text-[#6B665E]">
-          {earliestDate ? `Earliest start: ${dateLabel(earliestDate)} (program calendar).` : "Leave blank to start tomorrow in the program calendar."}
+          {earliestDate ? `Earliest start: ${dateLabel(earliestDate)} (program calendar).` : "Leave blank to start tomorrow or when this program starts, whichever is later."}
           {" "}Previewing does not change this assignment.
         </p>
         {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
