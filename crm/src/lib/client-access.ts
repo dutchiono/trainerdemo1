@@ -16,3 +16,9 @@ export function clientAccessOrigin() {
     return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)) ? url.origin : null;
   } catch { return null; }
 }
+
+export function pilotInviteLink(origin: string, token: string) {
+  const url = new URL("/client/register", origin);
+  url.hash = new URLSearchParams({ invite: token }).toString();
+  return url.toString();
+}

@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!parsed.success || !validPassword(parsed.data.password)) return NextResponse.json({ error: "Use a valid link and a password of at least 12 characters (maximum 72 UTF-8 bytes)." }, { status: 400 });
   const data = parsed.data;
   if (data.purpose === "SIGNUP" && requiresAthleteInvite()) {
-    return NextResponse.json({ error: "Use the athlete registration page with your invitation code, or contact your coach." }, { status: 403 });
+    return NextResponse.json({ error: "Open the signup link from your coach to create your athlete account." }, { status: 403 });
   }
   if (data.purpose === "SIGNUP" && (!data.firstName || !data.lastName)) return NextResponse.json({ error: "Enter your first and last name." }, { status: 400 });
   if (data.purpose === "SIGNUP" && data.acceptedTermsVersion !== athleteTermsVersion) return NextResponse.json({ error: "Accept the current Terms of Service to create your account." }, { status: 400 });

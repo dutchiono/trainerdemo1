@@ -6,7 +6,7 @@ import { signIn } from "next-auth/react";
 import { athleteTermsPath, athleteTermsVersion } from "@/lib/athlete-terms";
 import { useRouter } from "next/navigation";
 import { BrandWordmark } from "@/components/BrandLogo";
-import { accessUrlToken } from "@/lib/access-url-token";
+import { accessUrlToken, pilotInviteUrlToken } from "@/lib/access-url-token";
 
 type Mode = "login" | "register" | "forgot" | "verify" | "reset";
 const input = "mt-1 w-full rounded-xl border border-[#C9D0C5] bg-white px-4 py-3 text-[#17231F]";
@@ -20,22 +20,25 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
   const [sent, setSent] = useState(false);
   const [complete, setComplete] = useState(false);
   const needsToken = mode === "reset" || mode === "verify";
+  const isInviteSignup = mode === "register" && inviteRequired;
   const [link, setLink] = useState<{ token: string }>();
   useEffect(() => {
-    if (!needsToken) return;
-    const parsed = accessUrlToken(window.location.href);
+    if (!needsToken && !isInviteSignup) return;
+    const parsed = (isInviteSignup ? pilotInviteUrlToken : accessUrlToken)(window.location.href);
     if (parsed.replacementUrl) window.history.replaceState(window.history.state, "", parsed.replacementUrl);
     // Read browser-only URL information after hydration. In development's
     // second Strict Mode setup, keep the token we already removed from the URL.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLink((previous) => previous ?? { token: parsed.token });
-  }, [needsToken]);
+  }, [needsToken, isInviteSignup]);
   const token = link?.token ?? "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (needsToken && !token) return;
     const form = new FormData(event.currentTarget);
+    const inviteCode = isInviteSignup ? token || String(form.get("inviteCode") ?? "").trim() : undefined;
+    if (isInviteSignup && !inviteCode) { setError("Open the invitation link from your coach to create your account."); return; }
     const isNewAccount = mode === "register" || mode === "verify";
     const acceptedTermsVersion = form.get("acceptTerms") === "yes" && isNewAccount ? athleteTermsVersion : undefined;
     if (isNewAccount && !acceptedTermsVersion) { setError("Accept the Terms of Service to create your account."); return; }
@@ -49,7 +52,7 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
       if (mode === "register") {
         const response = await fetch("/api/client-access/register", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password"), acceptedTermsVersion, inviteCode: inviteRequired ? form.get("inviteCode") : undefined }),
+          body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), password: form.get("password"), acceptedTermsVersion, inviteCode }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not create your account.");
@@ -97,7 +100,15 @@ export function AthleteAccessForm({ mode, inviteRequired = false }: { mode: Mode
               <label className="block text-sm font-semibold">First name<input name="firstName" autoComplete="given-name" required maxLength={80} className={input} /></label>
               <label className="block text-sm font-semibold">Last name<input name="lastName" autoComplete="family-name" required maxLength={80} className={input} /></label>
             </>}
-            {mode === "register" && inviteRequired && <label className="block text-sm font-semibold">Invitation code<input className={input} name="inviteCode" required maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="invite-help" /><small id="invite-help" className="mt-1 block font-normal">Use the code and email supplied by your coach.</small></label>}
+            {isInviteSignup && link && (token
+              ? <p className="text-sm text-[#626B64]" role="status">Invitation link loaded. Use the email your coach invited and choose your own password.</p>
+              : <div className="space-y-2 text-sm text-[#626B64]">
+                  <p>Open the signup link from your coach. If the link is missing or expired, ask for a new one.</p>
+                  <details>
+                    <summary className="cursor-pointer font-semibold">Already have an older invitation code?</summary>
+                    <label className="mt-2 block font-semibold">Invitation code<input className={input} name="inviteCode" maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
+                  </details>
+                </div>)}
             {(mode === "login" || mode === "register" || mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 8 : 12} maxLength={72} className={input} /></label>}
             {(mode === "verify" || mode === "reset") && <label className="block text-sm font-semibold">Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} className={input} /></label>}
             {(mode === "register" || mode === "verify") && (

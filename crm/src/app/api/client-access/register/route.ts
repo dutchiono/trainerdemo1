@@ -16,7 +16,7 @@ const schema = z.object({
 });
 class RegistrationConflict extends Error {}
 class PilotInviteRequired extends Error {}
-const inviteError = () => NextResponse.json({ error: "Enter a valid invitation code for this email, or contact your coach." }, { status: 403 });
+const inviteError = () => NextResponse.json({ error: "Use a valid signup link with the email your coach invited, or ask your coach for a new link." }, { status: 403 });
 
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
