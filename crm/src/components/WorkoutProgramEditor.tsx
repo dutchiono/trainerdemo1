@@ -191,7 +191,7 @@ export function WorkoutProgramEditor({ programId, initial, references, exerciseL
       </article>)}</div>
     </section>
 
-    <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-[#BDB2A1] bg-[#EAE6DD] p-4 shadow-lg">{message && <p role="status" className="mr-auto text-sm font-bold">{message}</p>}<span className="text-sm text-[#524E48]">Review changes before saving. Past workout logs stay unchanged.</span><button type="button" disabled={saving} onClick={save} className="rounded-lg bg-[#2A2926] px-5 py-3 font-black text-white disabled:opacity-60">{saving ? "Reviewing…" : "Save changes"}</button></div>
+    <div className="mb-24 grid min-w-0 gap-3 rounded-xl border border-[#BDB2A1] bg-[#EAE6DD] p-4 shadow-lg md:sticky md:bottom-4 md:z-10 md:mb-0 md:flex md:flex-wrap md:items-center md:justify-end">{message && <p role="status" className="text-sm font-bold md:mr-auto">{message}</p>}<span className="text-sm text-[#524E48]">Review changes before saving. Past workout logs stay unchanged.</span><button type="button" disabled={saving} onClick={save} className="w-full rounded-lg bg-[#2A2926] px-5 py-3 font-black text-white disabled:opacity-60 md:w-auto">{saving ? "Reviewing…" : "Save changes"}</button></div>
   </div>
   {dialog}
   </>;
