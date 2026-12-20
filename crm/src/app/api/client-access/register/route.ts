@@ -19,6 +19,7 @@ class PilotInviteRequired extends Error {}
 const inviteError = () => NextResponse.json({ error: "Use a valid signup link with the email your coach invited, or ask your coach for a new link." }, { status: 403 });
 
 export async function POST(request: Request) {
+  if (!requiresAthleteInvite()) return NextResponse.json({ error: "Verify your own email from the signup page to create an account." }, { status: 403 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter your name, valid email and a password of at least 12 characters (maximum 72 UTF-8 bytes)." }, { status: 400 });
   if (parsed.data.acceptedTermsVersion !== athleteTermsVersion) return NextResponse.json({ error: "Accept the current Terms of Service to create your account." }, { status: 400 });

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function PilotLeadActivationButton({ clientId }: { clientId: string }) {
+export function PilotLeadActivationButton({ clientId, publicSignup = false }: { clientId: string; publicSignup?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,9 +23,9 @@ export function PilotLeadActivationButton({ clientId }: { clientId: string }) {
   }
   return (
     <section className="mb-6 rounded-2xl border border-[#D9D5CC] bg-white p-5">
-      <h2 className="font-black">Pilot invitation accepted</h2>
+      <h2 className="font-black">{publicSignup ? "Athlete signup verified" : "Pilot invitation accepted"}</h2>
       <p className="my-2 text-sm text-[#6B665E]">Activate this athlete to make them available for scheduling and program assignment. This does not charge the athlete, mark anything paid, or change their privacy choices.</p>
-      <button type="button" disabled={busy} onClick={() => void activate()} className="min-h-11 rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white disabled:opacity-60">{busy ? "Activating…" : "Activate pilot athlete"}</button>
+      <button type="button" disabled={busy} onClick={() => void activate()} className="min-h-11 rounded-lg bg-[#2A2926] px-4 py-2 font-bold text-white disabled:opacity-60">{busy ? "Activating…" : publicSignup ? "Activate athlete" : "Activate pilot athlete"}</button>
       {error && <p role="alert" className="mt-2 text-sm text-red-800">{error}</p>}
     </section>
   );

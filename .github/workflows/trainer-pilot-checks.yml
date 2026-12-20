@@ -117,3 +117,5 @@ jobs:
             exit 1
           fi
           node --import tsx scripts/synthetic-pilot-walkthrough.mts
+      - name: Exercise public signup against disposable email and browser
+        run: node --import tsx scripts/synthetic-public-athlete-signup.mjs

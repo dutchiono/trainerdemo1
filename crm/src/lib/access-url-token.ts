@@ -30,3 +30,17 @@ export function pilotInviteUrlToken(href: string) {
   }
   return { token, replacementUrl: hadQuery || values.length ? url.pathname + url.search + url.hash : null };
 }
+
+export function publicSignupUrlToken(href: string) {
+  const url = new URL(href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const values = fragment.getAll("token");
+  const query = url.searchParams.has("token");
+  const token = !query && values.length === 1 && /^[A-Za-z0-9_-]{43}$/.test(values[0]) ? values[0] : "";
+  url.searchParams.delete("token");
+  if (values.length) {
+    fragment.delete("token");
+    url.hash = fragment.toString();
+  }
+  return { token, replacementUrl: query || values.length ? url.pathname + url.search + url.hash : null };
+}
