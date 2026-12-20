@@ -1,3 +1,5 @@
+import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
+export { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
@@ -117,24 +119,6 @@ export function zonedDateKey(value: Date, timeZone: string) {
   }).formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-export function isoDayOfWeek(dateKey: string) {
-  const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay();
-  return day === 0 ? 7 : day; // 1 = Mon .. 7 = Sun
-}
-
-export function mondayOfWeek(dateKey: string) {
-  const d = new Date(`${dateKey}T12:00:00Z`);
-  const diff = isoDayOfWeek(dateKey) - 1;
-  d.setUTCDate(d.getUTCDate() - diff);
-  return d.toISOString().slice(0, 10);
-}
-
-export function addDays(dateKey: string, days: number) {
-  const d = new Date(`${dateKey}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }
 
 export function parseSetLogs(raw: unknown): SetLogItem[] {

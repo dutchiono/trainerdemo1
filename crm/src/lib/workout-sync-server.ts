@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
-import { addDays, mondayOfWeek } from "@/lib/client-experience";
-import { TemplateAdditionError } from "@/lib/template-additions-server";
+import { addDays, mondayOfWeek } from "@/lib/calendar-day-key";
+import { TemplateAdditionError } from "@/lib/template-change-error";
 import { resolveWorkoutLineage } from "@/lib/workout-sync-lineage";
 import { materializeWorkoutCoverage } from "@/lib/workout-sync-coverage";
 import { workoutRevisionKey, type WorkoutMutation } from "@/lib/template-mutations";
