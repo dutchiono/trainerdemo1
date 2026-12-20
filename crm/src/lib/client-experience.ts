@@ -89,6 +89,14 @@ export type ClientSavedSession = {
   results: ClientSavedResult[];
 };
 
+export type ScheduledWorkout = {
+  template: ClientWorkoutTemplate;
+  session: ClientSavedSession | null;
+  sourceDayNumber: number;
+  moveMode: "WHOLE_DAY" | "WORKOUT_ONLY";
+  status: Exclude<WeekDaySlot["status"], "REST">;
+};
+
 export type WeekDaySlot = {
   dayNumber: number; // 1 = Mon .. 7 = Sun
   sourceDayNumber: number | null; // original program day before a client move
@@ -97,6 +105,7 @@ export type WeekDaySlot = {
   threeLetterDay: string; // MON..SUN
   dateKey: string; // YYYY-MM-DD
   dayOfMonth: number;
+  workouts: ScheduledWorkout[];
   isToday: boolean;
   isPast: boolean;
   template: ClientWorkoutTemplate | null;
@@ -167,35 +176,33 @@ export function buildWeekSlots(args: {
       return { targetDayNumber: move ? isoDayOfWeek(move.scheduledFor.toISOString().slice(0, 10)) : sourceDayNumber, mode: move?.mode === "WORKOUT_ONLY" ? "WORKOUT_ONLY" as const : "WHOLE_DAY" as const };
     };
     const scheduled = args.templates.flatMap((item) => item.scheduledDays.map((sourceDayNumber) => ({ item, sourceDayNumber, ...movedDay(sourceDayNumber) })));
-    const match = scheduled.find((item) => item.targetDayNumber === dayNumber) || null;
-    const template = match?.item || null;
-    const session = template
-      ? args.sessions.find((item) => item.templateId === template.id && item.weekNumber === args.weekNumber) || null
-      : null;
-
-    let status: WeekDaySlot["status"] = "REST";
-    if (template) {
-      if (session?.status === "COMPLETED") status = "COMPLETED";
-      else if (session?.status === "IN_PROGRESS") status = "IN_PROGRESS";
-      else if (session?.status === "SKIPPED") status = "SKIPPED";
-      else if (isToday) status = "TODAY";
-      else if (isPast) status = "MISSED";
-      else status = "UPCOMING";
-    }
+    const seen = new Set<string>();
+    const workouts = scheduled.flatMap((item): ScheduledWorkout[] => {
+      if (item.targetDayNumber !== dayNumber || seen.has(item.item.id)) return [];
+      seen.add(item.item.id);
+      const session = args.sessions.find((saved) => saved.templateId === item.item.id && saved.weekNumber === args.weekNumber) || null;
+      const status: ScheduledWorkout["status"] =
+        session?.status === "COMPLETED" || session?.status === "IN_PROGRESS" || session?.status === "SKIPPED"
+          ? session.status : isToday ? "TODAY" : isPast ? "MISSED" : "UPCOMING";
+      return [{template:item.item, session, status, sourceDayNumber:item.sourceDayNumber, moveMode:item.mode}];
+    });
+    // Preserve the original first source day for daily routines/check-ins.
+    const first = workouts[0];
 
     return {
       dayNumber,
-      sourceDayNumber: match?.sourceDayNumber || null,
-      moveMode: match?.mode || "WHOLE_DAY",
+      sourceDayNumber: first?.sourceDayNumber || null,
+      moveMode: first?.moveMode || "WHOLE_DAY",
       shortDay: shortDays[index],
       threeLetterDay: threeLetterDays[index],
       dateKey,
       dayOfMonth,
       isToday,
       isPast,
-      template,
-      session,
-      status,
+      template:first?.template || null,
+      session:first?.session || null,
+      status:first?.status || "REST",
+      workouts,
     };
   });
 }
@@ -334,6 +341,7 @@ export async function getClientWorkspaceData(args: {
     sessions: ClientSavedSession[];
     workoutHistoryIdentity?: WorkoutHistoryIdentity;
     currentWeekSlots: WeekDaySlot[];
+    requestedWeekSlots: WeekDaySlot[];
     routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
     nutritionTargets: NutritionTargets;
     nutritionTargetsByDate: Record<string, NutritionTargets>;
@@ -453,6 +461,11 @@ export async function getClientWorkspaceData(args: {
       dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === currentWeek),
     });
 
+    const requestedWeekSlots = requestedWeek === currentWeek ? currentWeekSlots : buildWeekSlots({
+      startsOn: assignment.startsOn, weekNumber: requestedWeek, todayKey, templates, sessions,
+      dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === requestedWeek),
+    });
+
     const nutritionSource = templateSnapshot?.nutrition || assignment.nutritionProgram;
     const habitSource = templateSnapshot?.habits || assignment.habitProgram;
     const materializedRoutines = assignment.assignedRoutines.map((routine) => ({ ...routine, items: routine.items.map((item) => ({ ...item, type: routine.type })) }));
@@ -501,6 +514,7 @@ export async function getClientWorkspaceData(args: {
       sessions,
       workoutHistoryIdentity,
       currentWeekSlots,
+      requestedWeekSlots,
       habitSchedule,
       routines: sourceRoutines.map((routine) => {
         const overrides = routine.items[0]?.type === "NUTRITION" ? nutritionOverrides : habitOverrides;

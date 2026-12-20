@@ -6,7 +6,7 @@ import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
 import type { DailyItem, DailyEntry, DailyHistoryEntry } from "@/lib/daily-coaching";
 import { feedback } from "@/lib/tactile";
-import type { WeekDaySlot } from "@/lib/client-experience";
+import type { ScheduledWorkout, WeekDaySlot } from "@/lib/client-experience";
 
 type TodayTask = {
   id: string;
@@ -36,7 +36,7 @@ export function ClientTodayView({
   phaseName,
   phaseGoal,
   todaySlot,
-  missedSlots,
+  missedWorkouts,
   tasks,
   latestCoachReply,
   upcomingEvents,
@@ -59,7 +59,7 @@ export function ClientTodayView({
   phaseName: string | null;
   phaseGoal: string | null;
   todaySlot: WeekDaySlot | null;
-  missedSlots: WeekDaySlot[];
+  missedWorkouts: ScheduledWorkout[];
   tasks: TodayTask[];
   latestCoachReply: { reply: string; dateLabel: string } | null;
   upcomingEvents: UpcomingEventItem[];
@@ -75,7 +75,7 @@ export function ClientTodayView({
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const pending = tasks.filter((t) => !t.done);
-  const firstMissed = missedSlots[0] || null;
+  const firstMissed = missedWorkouts[0] || null;
   const template = todaySlot?.template || null;
   const status = todaySlot?.status;
   const weekPct = scheduledThisWeek > 0 ? Math.round((completedThisWeek / scheduledThisWeek) * 100) : 0;
@@ -131,6 +131,22 @@ export function ClientTodayView({
                 </svg>
               </span>
             </Link>
+            {todaySlot && todaySlot.workouts.length > 1 && (
+              <ul aria-label="More workouts today" className="mt-4 space-y-2">
+                {todaySlot.workouts.slice(1).map((workout) => {
+                  const view = workout.status === "COMPLETED" || workout.template.exercises.length === 0;
+                  const action = view ? "View workout" : workout.status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
+                  return <li key={workout.template.id}>
+                    <Link aria-label={`${action}: ${workout.template.name}`}
+                      href={`/workouts/${workout.template.id}?week=${currentWeek}${view ? "" : "&mode=log"}`}
+                      className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] px-4 py-3 text-sm text-[var(--c-ink)]">
+                      <span className="font-semibold">{workout.template.name}</span>
+                      <span className="shrink-0 text-xs text-[var(--c-muted)]">{action}</span>
+                    </Link>
+                  </li>;
+                })}
+              </ul>
+            )}
           </>
         ) : (
           <div className="py-6">
@@ -195,14 +211,14 @@ export function ClientTodayView({
           {firstMissed?.template && (
             <Link
               href={
-                missedSlots.length === 1
+                missedWorkouts.length === 1
                   ? `/workouts/${firstMissed.template.id}?week=${currentWeek}`
                   : "/workouts"
               }
               className="flex items-center justify-between rounded-3xl bg-[var(--c-warn-bg)] px-5 py-4 text-sm text-[var(--c-warn-ink)]"
             >
               <span className="font-medium">
-                {missedSlots.length === 1 ? "1 missed workout" : `${missedSlots.length} missed workouts`} this
+                {missedWorkouts.length === 1 ? "1 missed workout" : `${missedWorkouts.length} missed workouts`} this
                 week
               </span>
               <span className="font-semibold">Catch up</span>
