@@ -20,7 +20,7 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("heading", { name: "Acknowledged by " + name }).waitFor();
   };
-  const submit = page => page.getByRole("button", { name: "Submit onboarding", exact: true });
+  const submit = page => page.locator("form footer button[type=submit]");
   const confirm = async (page, next, href) => {
     const saved = page.getByRole("heading", { name: "Onboarding saved", exact: true });
     await saved.waitFor();
@@ -42,6 +42,8 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
       await route.fulfill({ status: 503, json: { error: "Temporary fixture failure. Try again." } });
     };
     await coach.route(endpoint, failOnce);
+    assert.equal(await submit(coach).count(), 1, await coach.locator("form").allTextContents());
+    assert.equal((await submit(coach).innerText()).trim(), "Submit onboarding");
     await submit(coach).click();
     await coach.getByRole("alert").filter({ hasText: "Temporary fixture failure" }).waitFor();
     assert.equal(await auditCount(), before);

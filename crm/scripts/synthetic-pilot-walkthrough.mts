@@ -279,6 +279,11 @@ try {
   assert.equal((await cp.request.post(activationUrl, { data: {} })).status(), 404);
   pass("owner activates through actual Clients UI with no fixture status promotion; unsafe actor/tenant/origin/lead/replay denied, no billing or consent writes");
   const { verifyOnboardingConfirmation } = await import("./onboarding-confirmation-browser.mjs");
+  await prisma.onboardingTemplate.upsert({
+    where: { organizationId: org.id },
+    update: { content: { billing: { enabled: false } } },
+    create: { organizationId: org.id, content: { billing: { enabled: false } } },
+  });
   await verifyOnboardingConfirmation({ origin, coachContext: cp, athleteContext: ac, clientId: lead.id, prisma });
   pass("coach and athlete onboarding: failed save retains draft; pending submission is single; completion and deliberate edit are distinct");
 
