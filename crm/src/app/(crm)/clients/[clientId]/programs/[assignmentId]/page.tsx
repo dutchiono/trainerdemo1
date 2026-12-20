@@ -119,6 +119,7 @@ export default async function AssignmentPage({
         for (const exercise of template.exercises)
           exercises.set(exercise.id, `${template.name} · ${exercise.movement}`);
   }
+  const canApplyTemplateAdditions = ["OWNER", "ADMIN", "TRAINER"].includes(session.user.role);
   const additionKinds: TemplateAdditionKind[] = [];
   if (assignment.habitProgramId) additionKinds.push("HABIT");
   if (assignment.nutritionProgramId) additionKinds.push("NUTRITION");
@@ -146,7 +147,7 @@ export default async function AssignmentPage({
         title={`${assignment.client.firstName} ${assignment.client.lastName} · Client program`}
         description="Assignment-only changes. The reusable program and athlete baseline stay unchanged."
       />
-      {assignment.status === "ACTIVE" && additionKinds.length > 0 && (
+      {canApplyTemplateAdditions && assignment.status === "ACTIVE" && additionKinds.length > 0 && (
         <CoachTemplateAdditions
           key={assignment.id}
           assignmentId={assignment.id}
