@@ -30,6 +30,10 @@ jobs:
       - run: npx prisma generate
       - name: Test access, calendar, reminders and workout history
         run: npx tsx --test src/lib/client-access.test.ts src/lib/program-phases.test.ts src/lib/routine-schedule.test.ts src/lib/workout-history.test.ts src/lib/template-additions.test.ts src/lib/template-nutrition-targets.test.ts src/lib/template-nutrition-sync.test.ts src/lib/workout-sync-lineage.test.ts src/lib/workout-sync-server.test.ts src/lib/assigned-routine-resolution.test.ts tests/appointment-time.test.mjs tests/calendar-week.test.mjs tests/schedule-reminders.test.mjs
+      - name: Test reminder decisions and the actual PWA worker
+        run: |
+          npx tsx --test src/lib/reminder-push-policy.test.ts
+          node --test tests/program-reminder-worker.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
@@ -104,15 +108,24 @@ jobs:
         run: |
           set -euo pipefail
           test "$DATABASE_URL" = postgresql://qa:qa@127.0.0.1:55461/trainer_walk
-          migration=prisma/migrations/20261220164000_workout_sync_lineage/migration.sql
-          if git cat-file -e "$PILOT_BASE_SHA:crm/$migration"; then
-            npx prisma db push --config prisma7.config.ts
-          else
-            git show "$PILOT_BASE_SHA:crm/prisma/schema.prisma" > "$RUNNER_TEMP/baseline.prisma"
-            npx prisma db push --config prisma7.config.ts --schema "$RUNNER_TEMP/baseline.prisma"
-            npx prisma db execute --config prisma7.config.ts --file "$migration"
-            npx prisma migrate diff --config prisma7.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code
-          fi
+          git show "$PILOT_BASE_SHA:crm/prisma/schema.prisma" > "$RUNNER_TEMP/baseline.prisma"
+          npx prisma db push --config prisma7.config.ts --schema "$RUNNER_TEMP/baseline.prisma"
+          # Only rehearse the reviewed additive forward steps; never reset the baseline to HEAD.
+          migrations=$(git diff --no-renames --name-only "$PILOT_BASE_SHA" HEAD -- ':(top,glob)crm/prisma/migrations/*/migration.sql' | LC_ALL=C sort)
+          while IFS= read -r path; do
+            case "$path" in
+              '') continue ;;
+              crm/prisma/migrations/20261220164000_workout_sync_lineage/migration.sql|crm/prisma/migrations/20261220220000_reminder_push/migration.sql)
+                if git cat-file -e "$PILOT_BASE_SHA:$path" 2>/dev/null; then
+                  echo "An applied migration must not change: $path" >&2; exit 1
+                fi
+                npx prisma db execute --config prisma7.config.ts --file "${path#crm/}" ;;
+              *) echo "Unreviewed migration path: $path" >&2; exit 1 ;;
+            esac
+          done <<< "$migrations"
+          npx prisma migrate diff --config prisma7.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Check reminder delivery decisions on disposable PostgreSQL without external pushes
+        run: node --import tsx scripts/reminder-push-db-fixture.mts
       - run: npm run build
       - name: Exercise real coach and athlete flows
         env:

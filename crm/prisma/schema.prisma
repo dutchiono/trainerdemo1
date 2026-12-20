@@ -208,6 +208,7 @@ model User {
   assignedTasks    Task[]              @relation("TaskAssignee")
   createdTasks     Task[]              @relation("TaskCreator")
   taskMentions     TaskMention[]
+  reminderPushDevices ReminderPushDevice[]
 
   @@index([organizationId, role])
 }
@@ -1172,4 +1173,20 @@ model ClientAccessToken {
   requestedAt DateTime            @default(now())
   @@unique([email, purpose])
   @@index([requestedAt])
+}
+
+// One row per opted-in browser. Reminder content and schedule stay in the coaching program.
+model ReminderPushDevice {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint      String   @unique
+  p256dh        String
+  auth          String
+  timeZone      String
+  lastSentDay   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
 }
