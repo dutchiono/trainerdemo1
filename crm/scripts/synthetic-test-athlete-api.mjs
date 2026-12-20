@@ -71,6 +71,10 @@ export async function verifySyntheticTestAthlete({origin, prisma, coach, trainer
     assert.equal((await post(coach,{action:"archive",id:item.id})).status(),200);
     assert.equal((await post(coach,{action:"open",id:item.id})).status(),404);
     assert.equal((await attach(coach)).status(),403);
+    const reopen=await coach.request.post(origin+"/api/program-assignments/"+assignmentId+"/status",{
+      data:{status:"ACTIVE"},headers:{origin},
+    });
+    assert.equal(reopen.status(),403,"Archived test plan cannot be revived through ordinary assignment status");
     assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:assignmentId}})).status,"CANCELLED");
     assert.deepEqual(await prisma.client.findUnique({where:{id:item.id}}),client,"archiving writes a marker, never deletes or changes client data");
     assert.deepEqual(await prisma.client.findUnique({where:{id:ordinary.id}}),ordinary);
