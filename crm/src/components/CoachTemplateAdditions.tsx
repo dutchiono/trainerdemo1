@@ -79,8 +79,8 @@ export function CoachTemplateAdditions({ assignmentId, athleteName, kinds }: {
     try {
       const data: Preview = await request({ action: "preview", ...(fromDate ? { fromDate } : {}) });
       if (!data || !validDate(data.fromDate) || !validDate(data.earliestDate) || data.fromDate < data.earliestDate ||
-        (fromDate && data.fromDate !== fromDate) || typeof data.previewToken !== "string" || !data.previewToken ||
-        !Array.isArray(data.additions) || !data.additions.every((row) =>
+        (fromDate && data.fromDate !== fromDate) || typeof data.previewToken !== "string" ||
+        !Array.isArray(data.additions) || (data.additions.length > 0 && !data.previewToken) || !data.additions.every((row) =>
           row && typeof row.title === "string" && (row.target === null || typeof row.target === "string") &&
           kinds.includes(row.type) && Array.isArray(row.dates) && row.dates.length > 0 &&
           row.dates.every((date) => validDate(date) && date >= data.fromDate)) ||
