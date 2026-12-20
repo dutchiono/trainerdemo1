@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export async function verifyOnboardingConfirmation({ origin, coachContext, athleteContext, clientId, prisma }) {
+export async function verifyOnboardingConfirmation({ origin, coachContext, athleteContext, clientId, otherClientId, prisma }) {
   const endpoint = origin + "/api/onboarding";
   const auditCount = () => prisma.auditEvent.count({
     where: { action: "onboarding.submitted", entityId: clientId },
@@ -91,6 +91,18 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
 
     await begin(coach);
     await confirm(coach, "View client", "/clients/" + clientId);
+    const picker = coach.getByLabel("Athlete", { exact: true });
+    assert.equal(await picker.inputValue(), clientId);
+    const otherLoaded = coach.waitForResponse(r => r.url() === endpoint + "?clientId=" + otherClientId && r.status() === 200);
+    await picker.selectOption(otherClientId);
+    await otherLoaded;
+    assert.equal(await coach.getByLabel("Type your name to acknowledge").inputValue(), "");
+    assert.equal(await submit(coach).count(), 0);
+    const firstLoaded = coach.waitForResponse(r => r.url() === endpoint + "?clientId=" + clientId && r.status() === 200);
+    await picker.selectOption(clientId);
+    await firstLoaded;
+    await confirm(coach, "View client", "/clients/" + clientId);
+    assert.equal(await auditCount(), before + 1);
     await begin(athlete);
     await confirm(athlete, "Go to dashboard", "/dashboard");
     await athlete.getByRole("button", { name: "Edit onboarding", exact: true }).click();

@@ -272,6 +272,31 @@ export function OnboardingFlow({
 
   if (!clients.length) return <div className="rounded-2xl border border-field-line bg-white p-6">Create or link a client before starting onboarding.</div>;
 
+  function chooseClient(nextId: string) {
+    if (nextId === clientId || submitting.current) return;
+    setLoadedClientId("");
+    setCompletedClientId("");
+    setEditingClientId("");
+    setAgreement(initialAgreement);
+    setGoals(initialGoals());
+    setWeekly(blankWeekly(today));
+    setHistory([]);
+    setBillingContext(null);
+    setError("");
+    setSuccess("");
+    setClientId(nextId);
+    setStep(checkInOnly ? 1 : 0);
+  }
+
+  const clientPicker = (
+    <>
+      <label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label>
+      <select id="onboarding-client" value={clientId} onChange={(event) => chooseClient(event.target.value)} className="mt-1 block w-full max-w-sm rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">
+        {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+      </select>
+    </>
+  );
+
   if (isComplete) {
     const nextHref = lockedClient ? "/dashboard" : `/clients/${encodeURIComponent(clientId)}`;
     return (
@@ -280,6 +305,7 @@ export function OnboardingFlow({
         <p className="mt-2 text-sm text-field-muted">
           {lockedClient ? "Your onboarding agreement is saved." : `The onboarding agreement for ${selectedClient?.name} is saved.`}
         </p>
+        {!lockedClient && <div className="mt-4">{clientPicker}</div>}
         <div className="mt-5 flex flex-wrap gap-3">
           {showBillingStep && <button type="button" onClick={() => { setSuccess(""); setStep(4); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue to plan</button>}
           <Link href={nextHref} className={showBillingStep ? "rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest" : "rounded-lg bg-field-forest px-5 py-2.5 font-black text-white"}>
@@ -297,7 +323,7 @@ export function OnboardingFlow({
   return <form onSubmit={submit} aria-busy={saving || undefined} className="mx-auto max-w-5xl">
     <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
     <div className="mb-5 rounded-2xl border border-field-line bg-white p-4 text-field-forest md:flex md:items-center md:justify-between">
-      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { if (event.target.value === clientId) return; setLoadedClientId(""); setCompletedClientId(""); setEditingClientId(""); setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
+      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : clientPicker}</div>
       <p className="mt-3 text-sm text-field-muted md:mt-0">Nothing is saved until you submit.</p>
     </div>
 
