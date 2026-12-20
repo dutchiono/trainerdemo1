@@ -53,6 +53,12 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   box-shadow: 0 0 0 2px var(--color-field-mist);
 }
 
+:root {
+  --c-miss-bg: #f8ecea;
+  --c-miss-border: #e5c6c1;
+  --c-miss-ink: #993932;
+}
+
 .client-shell {
   --c-bg: var(--color-field-mist);
   --c-surface: #fff;
@@ -66,9 +72,6 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   --c-accent-text: var(--color-field-forest);
   --c-accent-on: var(--color-field-mist);
   --c-nav-bg: var(--color-field-mist);
-  --c-miss-bg: #f8ecea;
-  --c-miss-border: #e5c6c1;
-  --c-miss-ink: #993932;
   --c-warn-bg: #f5efe2;
   --c-warn-border: #dfd0b1;
   --c-warn-ink: #7d5b24;
@@ -179,4 +182,52 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .trainer-nav-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--color-field-stone) var(--color-field-forest);
+}
+
+/* Auth errors use the same semantic colors as athlete status and alerts. */
+.trainer-access-error {
+  border: 1px solid var(--c-miss-border);
+  background: var(--c-miss-bg);
+  color: var(--c-miss-ink);
+}
+
+/* Onboarding's shared coach form uses Field utility colors. Adapt its
+   light surfaces only inside the athlete's dark shell; other routes,
+   public access forms, and coach onboarding retain their own palettes. */
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is([class~="bg-white"], [class~="bg-white/95"]) {
+  background-color: var(--c-surface);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is([class~="bg-field-mist"], [class~="bg-field-mist/95"]) {
+  background-color: var(--c-input-bg);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding [class~="bg-field-surface-muted"] {
+  background-color: var(--c-accent-soft);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding [class~="hover:bg-field-mist"]:hover {
+  background-color: var(--c-surface-muted);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is([class~="border-field-line"], [class~="border-field-stone"]) {
+  border-color: var(--c-border);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is(input, textarea, select):is([class~="border-field-line"], [class~="border-field-stone"]):not([aria-invalid="true"]) {
+  border-color: var(--c-muted);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding [class~="text-field-forest"]:not([class~="bg-field-moss"]) {
+  color: var(--c-ink);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is([class~="text-field-muted"], [class~="text-field-support-ink"]) {
+  color: var(--c-muted);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding [class~="accent-field-forest"] {
+  accent-color: var(--c-accent);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is(button, a)[class~="bg-field-forest"] {
+  background-color: var(--c-accent);
+  color: var(--c-accent-on);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding [class~="bg-red-50"] {
+  background-color: var(--c-miss-bg);
+}
+.client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is([class~="text-red-700"], [class~="text-red-800"]) {
+  color: var(--c-miss-ink);
 }

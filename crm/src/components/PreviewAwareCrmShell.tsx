@@ -56,13 +56,16 @@ export function PreviewAwareCrmShell({
   testPreview: boolean;
 }) {
   const pathname = usePathname();
+  const guideInline = pathname === "/onboarding";
   const showClientShell = isClient || (clientView && !isTrainerOnlyRoute(pathname));
 
   if (showClientShell) {
     return (
       <ClientAppShell isPreview={!isClient} athleteName={athleteName} testPreview={testPreview}>
-        {children}
-        <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} />
+        <div className={guideInline ? "mb-3 flex justify-end" : "contents"}>
+          <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} inline={guideInline} />
+        </div>
+        <div className={guideInline ? "trainer-athlete-onboarding" : "contents"}>{children}</div>
       </ClientAppShell>
     );
   }
@@ -78,9 +81,11 @@ export function PreviewAwareCrmShell({
       />
       <main className="min-w-0 px-4 py-6 md:ml-64 md:px-8 md:py-8 xl:px-10">
         <ViewModeSwitch clientView={false} />
+        <div className={guideInline ? "mb-3 flex justify-end" : "contents"}>
+          <WorkspaceGuide key={`coach:${guideAccountId}`} mode="coach" accountId={guideAccountId} inline={guideInline} />
+        </div>
         {children}
       </main>
-      <WorkspaceGuide key={`coach:${guideAccountId}`} mode="coach" accountId={guideAccountId} />
     </div>
   );
 }

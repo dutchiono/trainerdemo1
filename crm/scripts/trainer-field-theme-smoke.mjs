@@ -50,6 +50,23 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
       assert.notEqual(await style(email, "outline-style"), "none");
       await noOverflow(page);
       await save(page, "sign-in-" + name);
+
+      await page.goto(origin + "/client/forgot");
+      await page.getByRole("heading", { name: "Reset your password" }).waitFor();
+      assert.equal(await style(page.locator("main"), "background-color"), mist);
+      const send = page.getByRole("button", { name: "Send secure email link" });
+      assert.equal(await style(send, "background-color"), forest);
+      await checkContrast(send, forest);
+      assert.equal(await style(page.getByLabel("Email", { exact: true }), "border-top-color"), "rgb(107, 102, 94)");
+      await noOverflow(page);
+      for (const route of ["/client/reset", "/client/verify"]) {
+        await page.goto(origin + route);
+        const invalid = page.getByRole("alert").filter({ hasText: "This link is missing or invalid" });
+        await invalid.waitFor();
+        assert.equal(await style(invalid, "background-color"), "rgb(248, 236, 234)");
+        await checkContrast(invalid, "rgb(248, 236, 234)");
+        await noOverflow(page);
+      }
     } finally { await guest.close(); }
   }
 
@@ -72,6 +89,18 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await style(header, "background-color"), forest);
     await noOverflow(coach);
     await save(coach, "coach-phone");
+    await coach.goto(origin + "/onboarding?step=review");
+    await coach.getByRole("heading", { name: "Client onboarding", exact: true }).waitFor();
+    const help = coach.getByRole("button", { name: "Help: restart coach guide" });
+    assert.equal(await help.innerText(), "Help");
+    assert.equal(await style(help, "position"), "static");
+    assert((await help.boundingBox()).height >= 44);
+    await help.click();
+    await coach.getByRole("dialog", { name: "Build a workout template" }).waitFor();
+    await coach.getByRole("button", { name: "Skip guide" }).click();
+    await coach.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Help: restart coach guide");
+    await noOverflow(coach);
+    await save(coach, "coach-onboarding");
   } finally { await coach.close(); }
 
   const athlete = await athleteContext.newPage();
@@ -97,6 +126,18 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await style(shell, "color"), mist);
     await noOverflow(athlete);
     await save(athlete, "athlete-phone-dark");
+    await athlete.goto(origin + "/onboarding");
+    await athlete.locator('.client-shell[data-client-theme="dark"]').waitFor();
+    const field = athlete.getByLabel("Type your name to acknowledge");
+    await field.waitFor();
+    assert.equal(await style(field, "color"), mist);
+    await checkContrast(field, "rgb(32, 40, 35)");
+    assert.equal(await style(field, "border-top-color"), stone);
+    const athleteHelp = athlete.getByRole("button", { name: "Help: restart athlete guide" });
+    assert.equal(await style(athleteHelp, "position"), "static");
+    assert.equal(await athleteHelp.innerText(), "Help");
+    await noOverflow(athlete);
+    await save(athlete, "athlete-onboarding-dark");
     await athlete.evaluate(() => localStorage.removeItem("trainer-client-theme"));
   } finally { await athlete.close(); }
 }

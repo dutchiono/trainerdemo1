@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CheckInTrends, type CheckInTrendRecord } from "@/components/CheckInTrends";
 import {
   resolveOnboardingProgramServices,
@@ -64,6 +64,12 @@ const goalSuggestions: Record<Horizon, string[]> = {
   FIRST_28_DAYS: ["Complete 4 pain-free workouts", "Practice one new movement", "Record 21 days of supportive habits", "Lose about 8 lb"],
 };
 
+function agreementComplete(agreement: AgreementState) {
+  return agreement.communicationAcknowledged && agreement.checkInScheduleAcknowledged &&
+    agreement.photoConsistencyAcknowledged && agreement.officeHoursAcknowledged &&
+    agreement.replyStructureAcknowledged && agreement.acknowledgedName.trim().length >= 2;
+}
+
 function blankWeekly(today: string): WeeklyState {
   return { weekOf: today, averageWeight: "", weekReflection: "", trainingWins: "", lifeWins: "", habitsSupported: "", habitsSuppressed: "", painLevel: 1, painReflection: "", hungerLevel: 3, waterOunces: "", totalSleepHours: "", selfImage: "", internalDialogue: "", directionReflection: "" };
 }
@@ -107,6 +113,15 @@ export function OnboardingFlow({
   const [billingContext, setBillingContext] = useState<OnboardingBillingContext | null>(null);
   const [breath, setBreath] = useState({ running: false, complete: false, round: 0, phase: "Ready", remaining: 0 });
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const confirmation = useRef<HTMLHeadingElement>(null);
+  const [loadedClientId, setLoadedClientId] = useState("");
+  const [completedClientId, setCompletedClientId] = useState("");
+  const [editingClientId, setEditingClientId] = useState(initialStep === 2 ? clients[0]?.id : "");
+  const isComplete = Boolean(!checkInOnly && clientId && completedClientId === clientId && editingClientId !== clientId && step !== 4);
+  useEffect(() => {
+    if (isComplete) confirmation.current?.focus();
+  }, [isComplete]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [weeklySaving, setWeeklySaving] = useState(false);
@@ -114,8 +129,7 @@ export function OnboardingFlow({
 
   const selectedClient = clients.find((client) => client.id === clientId);
   const optionalEnabled = selectedClient?.optionalDataEnabled === true;
-  const allAgreementChecks = agreement.communicationAcknowledged && agreement.checkInScheduleAcknowledged && agreement.photoConsistencyAcknowledged && agreement.officeHoursAcknowledged && agreement.replyStructureAcknowledged;
-  const canSubmit = allAgreementChecks && agreement.acknowledgedName.trim().length >= 2;
+  const canSubmit = agreementComplete(agreement);
   const prompt = (key: string, fallback: string) => template.checkInPrompts.find((item) => item.key === key) || { title: fallback, hint: "" };
 
   useEffect(() => {
@@ -143,7 +157,7 @@ export function OnboardingFlow({
         if (!response.ok) throw new Error("Could not load onboarding");
         const data = await response.json();
         if (!active) return;
-        setAgreement(data.agreement ? {
+        const savedAgreement: AgreementState = data.agreement ? {
           communicationAcknowledged: data.agreement.communicationAcknowledged,
           checkInScheduleAcknowledged: data.agreement.checkInScheduleAcknowledged,
           photoConsistencyAcknowledged: data.agreement.photoConsistencyAcknowledged,
@@ -151,7 +165,11 @@ export function OnboardingFlow({
           replyStructureAcknowledged: data.agreement.replyStructureAcknowledged,
           acknowledgedName: data.agreement.acknowledgedName,
           questions: data.agreement.questions || "",
-        } : initialAgreement);
+        } : initialAgreement;
+        setAgreement(savedAgreement);
+        if (!checkInOnly && data.agreement?.acknowledgedAt && agreementComplete(savedAgreement)) {
+          setCompletedClientId(clientId);
+        }
         const latestWeek = data.weekly?.weekOf?.slice(0, 10);
         setWeekly(latestWeek === today ? {
           weekOf: today, averageWeight: String(data.weekly.averageWeight ?? ""), weekReflection: data.weekly.weekReflection || "", trainingWins: data.weekly.trainingWins || "", lifeWins: data.weekly.lifeWins || "", habitsSupported: data.weekly.habitsSupported || "", habitsSuppressed: data.weekly.habitsSuppressed || "", painLevel: data.weekly.painLevel || 1, painReflection: data.weekly.painReflection || "", hungerLevel: data.weekly.hungerLevel || 3, waterOunces: String(data.weekly.waterOunces ?? ""), totalSleepHours: String(data.weekly.sleepHours ?? ""), selfImage: data.weekly.selfImage || "", internalDialogue: data.weekly.internalDialogue || "", directionReflection: data.weekly.directionReflection || "",
@@ -159,13 +177,14 @@ export function OnboardingFlow({
         setHistory((data.checkInHistory || []).map((item: { id: string; weekOf: string; averageWeight?: string | number | null; hungerLevel?: number | null; waterOunces?: number | null; sleepHours?: string | number | null; painLevel?: number | null }) => ({ id: item.id, weekOf: item.weekOf, averageWeight: item.averageWeight == null ? null : Number(item.averageWeight), hungerLevel: item.hungerLevel ?? null, waterOunces: item.waterOunces ?? null, sleepHours: item.sleepHours == null ? null : Number(item.sleepHours), painLevel: item.painLevel ?? null })));
         setGoals(data.goals?.length ? data.goals.map((goal: { id: string; horizon: Horizon; title: string; measurement?: string; targetDate?: string }) => ({ id: goal.id, horizon: goal.horizon, title: goal.title, measurement: goal.measurement || "", targetDate: goal.targetDate?.slice(0, 10) || "" })) : initialGoals());
         setBillingContext(data.billingContext || null);
+        setLoadedClientId(clientId);
       } catch (caught) {
         if (active) { setError(caught instanceof Error ? caught.message : "Could not load onboarding"); }
       }
     }
     void loadOnboarding();
     return () => { active = false; };
-  }, [clientId, today]);
+  }, [checkInOnly, clientId, today]);
 
   const showBillingStep = useMemo(() => {
     if (checkInOnly || !template.billing?.enabled) return false;
@@ -219,28 +238,92 @@ export function OnboardingFlow({
   }
 
   async function submit(event: FormEvent) {
-    event.preventDefault(); setError("");
+    event.preventDefault();
+    if (checkInOnly || activeStep !== 3 || submitting.current || isComplete || !clientId || clientId !== loadedClientId) return;
+    setError("");
     if (!canSubmit) return setError("Complete the agreement.");
+    submitting.current = true;
     setSaving(true);
-    const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-      clientId,
-      agreement: optionalEnabled ? agreement : { ...agreement, questions: undefined },
-      goals: !optionalEnabled ? [] : goals.filter((goal) => goal.title.trim()).map((goal, sortOrder) => ({ horizon: goal.horizon, title: goal.title, measurement: goal.measurement, targetDate: goal.targetDate, sortOrder })),
-    }) });
-    const data = await response.json(); setSaving(false);
-    if (!response.ok) return setError(data.error || "Could not submit onboarding");
-    setSuccess(`Onboarding saved for ${selectedClient?.name}.`);
-    if (showBillingStep && step === 3) {
-      setStep(4);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        clientId,
+        agreement: optionalEnabled ? agreement : { ...agreement, questions: undefined },
+        goals: !optionalEnabled ? [] : goals.filter((goal) => goal.title.trim()).map((goal, sortOrder) => ({ horizon: goal.horizon, title: goal.title, measurement: goal.measurement, targetDate: goal.targetDate, sortOrder })),
+      }) });
+      const data = await response.json();
+      if (!response.ok || data.ok !== true) {
+        setError(data.error || "Could not save onboarding. Your changes are still here; please try again.");
+        return;
+      }
+      setCompletedClientId(clientId);
+      setEditingClientId("");
+      if (showBillingStep) {
+        setSuccess("Onboarding saved. Continue with plan setup below.");
+        setStep(4);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } catch {
+      setError("Could not confirm the save. Your changes are still here; please try again.");
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
   }
 
   if (!clients.length) return <div className="rounded-2xl border border-field-line bg-white p-6">Create or link a client before starting onboarding.</div>;
 
-  return <form onSubmit={submit} className="mx-auto max-w-5xl">
+  function chooseClient(nextId: string) {
+    if (nextId === clientId || submitting.current) return;
+    setLoadedClientId("");
+    setCompletedClientId("");
+    setEditingClientId("");
+    setAgreement(initialAgreement);
+    setGoals(initialGoals());
+    setWeekly(blankWeekly(today));
+    setHistory([]);
+    setBillingContext(null);
+    setError("");
+    setSuccess("");
+    setClientId(nextId);
+    setStep(checkInOnly ? 1 : 0);
+  }
+
+  const clientPicker = (
+    <>
+      <label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label>
+      <select id="onboarding-client" value={clientId} onChange={(event) => chooseClient(event.target.value)} className="mt-1 block w-full max-w-sm rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">
+        {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+      </select>
+    </>
+  );
+
+  if (isComplete) {
+    const nextHref = lockedClient ? "/dashboard" : `/clients/${encodeURIComponent(clientId)}`;
+    return (
+      <section aria-labelledby="onboarding-saved" className="mx-auto max-w-3xl rounded-2xl border border-field-line bg-white p-5 text-field-forest sm:p-6">
+        <h2 ref={confirmation} tabIndex={-1} id="onboarding-saved" className="text-2xl font-black">Onboarding saved</h2>
+        <p className="mt-2 text-sm text-field-muted">
+          {lockedClient ? "Your onboarding agreement is saved." : `The onboarding agreement for ${selectedClient?.name} is saved.`}
+        </p>
+        {!lockedClient && <div className="mt-4">{clientPicker}</div>}
+        <div className="mt-5 flex flex-wrap gap-3">
+          {showBillingStep && <button type="button" onClick={() => { setSuccess(""); setStep(4); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue to plan</button>}
+          <Link href={nextHref} className={showBillingStep ? "rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest" : "rounded-lg bg-field-forest px-5 py-2.5 font-black text-white"}>
+            {lockedClient ? "Go to dashboard" : "View client"}
+          </Link>
+          <button type="button" onClick={() => { setSuccess(""); setEditingClientId(clientId); setStep(0); }} className="rounded-lg border border-field-stone px-4 py-2.5 font-bold text-field-forest">
+            Edit onboarding
+          </button>
+          {!lockedClient && <Link href="/clients" className="px-3 py-2.5 font-bold underline">All clients</Link>}
+        </div>
+      </section>
+    );
+  }
+
+  return <form onSubmit={submit} aria-busy={saving || undefined} className="mx-auto max-w-5xl">
+    <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
     <div className="mb-5 rounded-2xl border border-field-line bg-white p-4 text-field-forest md:flex md:items-center md:justify-between">
-      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : <><label htmlFor="onboarding-client" className="text-sm font-bold text-field-support-ink">Athlete</label><select id="onboarding-client" value={clientId} onChange={(event) => { setClientId(event.target.value); setStep(checkInOnly ? 1 : 0); }} className="mt-1 block min-w-64 rounded-lg border border-field-stone bg-white px-3 py-2 font-bold">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></>}</div>
+      <div>{lockedClient ? <><p className="text-sm font-bold text-field-support-ink">Athlete</p><strong className="mt-1 block text-lg">{selectedClient?.name}</strong></> : clientPicker}</div>
       <p className="mt-3 text-sm text-field-muted md:mt-0">Nothing is saved until you submit.</p>
     </div>
 
@@ -318,6 +401,7 @@ export function OnboardingFlow({
 
     {error && <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
     {success && <p role="status" className="mt-6 rounded-xl bg-field-surface-muted p-4 font-bold text-field-forest">{success}</p>}
-    {!checkInOnly && <footer className={`sticky ${lockedClient ? "bottom-[72px] rounded-2xl border border-field-line bg-white/95 px-4 shadow-md" : "bottom-0 border-t border-field-line bg-field-mist/95"} mt-8 flex items-center justify-between gap-3 py-3.5 backdrop-blur`}><button type="button" disabled={currentStepIndex === 0} onClick={() => setStep(visibleSteps[Math.max(0, currentStepIndex - 1)].id)} className="rounded-lg border border-field-stone bg-white px-4 py-2.5 font-bold text-field-forest disabled:opacity-30">Back</button>{activeStep === 3 ? <button type="submit" disabled={saving || !canSubmit} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white disabled:opacity-40">{saving ? "Saving…" : showBillingStep ? "Save & continue to plan" : "Submit onboarding"}</button> : currentStepIndex < visibleSteps.length - 1 ? <button type="button" onClick={() => { setStep(visibleSteps[currentStepIndex + 1].id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue</button> : <Link href="/dashboard" className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Go to dashboard</Link>}</footer>}
+    {!checkInOnly && <footer className={`${lockedClient ? "rounded-2xl border border-field-line bg-white px-4" : "border-t border-field-line bg-field-mist"} mt-8 flex items-center justify-between gap-3 py-3.5 backdrop-blur`}><button type="button" disabled={currentStepIndex === 0} onClick={() => setStep(visibleSteps[Math.max(0, currentStepIndex - 1)].id)} className="rounded-lg border border-field-stone bg-white px-4 py-2.5 font-bold text-field-forest disabled:opacity-30">Back</button>{activeStep === 3 ? <button key="submit-onboarding" type="submit" disabled={saving || clientId !== loadedClientId || !canSubmit} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white disabled:opacity-40">{saving ? "Saving…" : showBillingStep ? "Save & continue to plan" : "Submit onboarding"}</button> : currentStepIndex < visibleSteps.length - 1 ? <button key="continue-onboarding" type="button" onClick={(event) => { event.preventDefault(); setStep(visibleSteps[currentStepIndex + 1].id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Continue</button> : <Link href="/dashboard" className="rounded-lg bg-field-forest px-5 py-2.5 font-black text-white">Go to dashboard</Link>}</footer>}
+    </fieldset>
   </form>;
 }
