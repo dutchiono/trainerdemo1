@@ -54,7 +54,8 @@ export default async function ClientWorkoutDetailPage({
       (item) => item.templateId === template.id && item.weekNumber === weekNumber,
     ) || null;
 
-  const previousResults = priorWorkoutResults(programData.sessions, template.id, weekNumber);
+  const linkedHistory = programData.workoutHistoryIdentity;
+  const previousResults = priorWorkoutResults(programData.sessions, template.id, weekNumber, linkedHistory ? {...linkedHistory,currentExerciseIds:template.exercises.map(e=>e.id)} : undefined);
   const initialActive = query.mode === "log" && savedSession?.status !== "COMPLETED";
 
   return (

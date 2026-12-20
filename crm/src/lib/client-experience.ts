@@ -7,7 +7,7 @@ import { routineRepeat } from "@/lib/routine-schedule";
 import { prisma } from "@/lib/prisma";
 import { programWeek, resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
-import { originalMovementAt } from "@/lib/workout-history";
+import { originalMovementAt, type WorkoutHistoryIdentity } from "@/lib/workout-history";
 
 export type SetLogItem = {
   set: number;
@@ -289,7 +289,7 @@ export async function getClientWorkspaceData(args: {
             orderBy: { createdAt: "asc" },
           } : false,
           overrides: { orderBy: [{ createdAt: "asc" }, { revision: "asc" }] },
-          assignedWorkoutTemplates: { include: { exercises: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
+          assignedWorkoutTemplates: { include: { exercises: { orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
           assignedRoutines: { where: { active: true }, include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
         },
         orderBy: { startsOn: "desc" },
@@ -335,6 +335,7 @@ export async function getClientWorkspaceData(args: {
     currentWeek: number;
     templates: ClientWorkoutTemplate[];
     sessions: ClientSavedSession[];
+    workoutHistoryIdentity?: WorkoutHistoryIdentity;
     currentWeekSlots: WeekDaySlot[];
     routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
     nutritionTargets: Record<string, number | null>;
@@ -355,7 +356,7 @@ export async function getClientWorkspaceData(args: {
       sessionFocus: template.sessionFocus,
       bodyFocus: template.bodyFocus,
       purpose: template.purpose,
-      exercises: template.exercises.map((exercise, idx) => {
+      exercises: template.exercises.filter(e=>!("active" in e)||e.active).map((exercise, idx) => {
         const lib = libraryByName.get(exercise.movement.trim().toLowerCase());
         const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, week);
         const movement = override.movement || exercise.movement;
@@ -398,6 +399,29 @@ export async function getClientWorkspaceData(args: {
         : resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, week).movement
           || originalMovementAt(exerciseId, exercise.movement, loggedAt, assignment.events ?? []);
     };
+
+    let workoutHistoryIdentity: WorkoutHistoryIdentity | undefined;
+    if(args.includeWorkoutHistory&&assignment.assignedWorkoutTemplates.some(r=>r.scheduleDayCoverage!=null)){
+      const rows=assignment.assignedWorkoutTemplates;
+      const templateIds=[...new Set(rows.flatMap(r=>r.sourceTemplateId?[r.sourceTemplateId]:[]))];
+      const exerciseIds=[...new Set(rows.flatMap(r=>r.exercises.flatMap(e=>e.sourceExerciseId?[e.sourceExerciseId]:[])))];
+      const [sources,exercises]=await Promise.all([
+        prisma.workoutTemplate.findMany({where:{id:{in:templateIds},revision:{programId:assignment.programId}},select:{id:true,logicalId:true}}),
+        prisma.workoutTemplateExercise.findMany({where:{id:{in:exerciseIds},workoutTemplate:{revision:{programId:assignment.programId}}},select:{id:true,logicalId:true,workoutTemplate:{select:{id:true,logicalId:true}}}}),
+      ]);
+      const templatesById=new Map(sources.map(r=>[r.id,r.logicalId||r.id]));
+      const exercisesById=new Map(exercises.map(e=>[e.id,{id:e.logicalId||e.id,workoutId:e.workoutTemplate.logicalId||e.workoutTemplate.id}]));
+      workoutHistoryIdentity={workouts:{},exercises:{}};
+      for(const row of rows) {
+        const id=row.sourceTemplateId?templatesById.get(row.sourceTemplateId):undefined;
+        if(!id) continue;
+        workoutHistoryIdentity.workouts[row.id]=id;
+        for(const exercise of row.exercises) {
+          const ref=exercise.sourceExerciseId?exercisesById.get(exercise.sourceExerciseId):undefined;
+          if(ref?.workoutId===id) workoutHistoryIdentity.exercises[exercise.id]=ref.id;
+        }
+      }
+    }
 
     const sessions: ClientSavedSession[] = assignment.workoutSessions.map((workout) => ({
       id: workout.id,
@@ -477,6 +501,7 @@ export async function getClientWorkspaceData(args: {
       currentWeek,
       templates,
       sessions,
+      workoutHistoryIdentity,
       currentWeekSlots,
       habitSchedule,
       routines: sourceRoutines.map((routine) => {
