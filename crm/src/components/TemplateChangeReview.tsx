@@ -8,7 +8,7 @@ type Plan = Assignment & {
   changes: Array<Change & { count: number; dates?: string[] }>;
   skips: Array<{ reason: string; count: number }>;
 };
-type Inspection = { changes: Change[]; assignments: Assignment[]; earliestDate: string; baselineToken: string; applyUnavailableReason?: string };
+type Inspection = { changes: Change[]; assignments: Assignment[]; earliestDate: string; baselineToken: string; applyUnavailableReason?: string; saveUnavailableReason?: string };
 type Preview = { previewToken: string; assignments: Plan[] };
 type Mutation = { kind: "WORKOUT" | "HABIT" | "NUTRITION"; programId: string; mutation: object };
 type Saved = { saved: boolean; applied: number; revisionId?: string };
@@ -16,6 +16,7 @@ type Pending = { trigger: HTMLElement | null; request: Mutation; inspection: Ins
 
 const primary = "rounded-lg bg-[#2A2926] px-4 py-2 text-sm font-black text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-[#BDB2A1] bg-white px-4 py-2 text-sm font-bold disabled:opacity-50";
+const maxPlans = 20;
 const verb = { add: "Add", edit: "Change", remove: "Remove" };
 
 async function requestReview<T>(body: object): Promise<T> {
@@ -40,8 +41,8 @@ export function useTemplateChangeReview(setMessage: (message: string) => void) {
     setMessage("");
     try {
       const inspection = await requestReview<Inspection>({ ...request, action: "inspect" });
+      if (inspection.saveUnavailableReason || (inspection.changes.length && inspection.assignments.length)) { setPending({ trigger, request, inspection, onSaved, onDiscard }); return; }
       if (!inspection.changes.length) { setMessage("No changes to save."); return; }
-      if (inspection.assignments.length) { setPending({ trigger, request, inspection, onSaved, onDiscard }); return; }
       const result = await requestReview<Saved>({ ...request, action: "commit", baselineToken: inspection.baselineToken });
       if (!result.saved) throw new Error("The template was not saved.");
       onSaved(result);
@@ -105,7 +106,7 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
   }
 
   function save(alsoApply: boolean) {
-    if (alsoApply && !preview) return;
+    if (inspection.saveUnavailableReason || (alsoApply && !preview)) return;
     void run(async () => {
       const result = await requestReview<Saved>({
         ...request, action: "commit", baselineToken: inspection.baselineToken,
@@ -129,21 +130,22 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
         <ul className="divide-y divide-[#D9D5CC] rounded-xl border border-[#D9D5CC] bg-white px-3 text-sm">
           {inspection.changes.map((change, index) => <li key={index} className="break-words py-2"><strong>{verb[change.type]}:</strong> {change.label}</li>)}
         </ul>
-        {inspection.applyUnavailableReason && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.applyUnavailableReason}</p>}
+        {(inspection.saveUnavailableReason || inspection.applyUnavailableReason) && <p role="note" className="rounded-lg border border-[#D9D5CC] bg-[#F1EEE7] p-3 text-sm">{inspection.saveUnavailableReason || inspection.applyUnavailableReason}</p>}
         {choosing && <section aria-label="Apply to existing plans" className="space-y-3">
           <fieldset disabled={busy} className="grid gap-3">
             <legend className="mb-2 font-black">Choose client plans</legend>
             <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-[#D9D5CC] bg-white p-3">
               {inspection.assignments.map((assignment) => (
                 <label key={assignment.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={selected.includes(assignment.id)} onChange={(event) => {
+                  <input type="checkbox" checked={selected.includes(assignment.id)} disabled={selected.length >= maxPlans && !selected.includes(assignment.id)} onChange={(event) => {
                     const checked = event.target.checked;
-                    setSelected((items) => checked ? [...items, assignment.id] : items.filter((item) => item !== assignment.id));
+                    setSelected((items) => checked ? (items.length < maxPlans ? [...items, assignment.id] : items) : items.filter((item) => item !== assignment.id));
                     setPreview(null); setError("");
                   }} />{assignment.label}
                 </label>
               ))}
             </div>
+            {inspection.assignments.length > maxPlans && <p className="text-sm text-[#6B665E]">{selected.length >= maxPlans ? "20 plans selected. Uncheck a plan to choose another." : "Choose up to 20 plans at a time."}</p>}
             <label className="grid max-w-xs gap-1 text-sm font-bold">Start date
               <input type="date" required min={inspection.earliestDate} value={fromDate} onChange={(event) => {
                 setFromDate(event.target.value); setPreview(null); setError("");
@@ -172,8 +174,8 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
         <footer className="flex flex-wrap justify-end gap-2 border-t border-[#D9D5CC] pt-4">
           <button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancel</button>
           <button type="button" className={secondary} disabled={busy} onClick={() => { onClose(); pending.onDiscard(); }}>Discard edits</button>
-          <button type="button" className={secondary} disabled={busy} onClick={() => save(false)}>Save template only</button>
-          {!inspection.applyUnavailableReason && (!choosing
+          <button type="button" className={secondary} disabled={busy || Boolean(inspection.saveUnavailableReason)} onClick={() => save(false)}>Save template only</button>
+          {!inspection.saveUnavailableReason && !inspection.applyUnavailableReason && (!choosing
             ? <button type="button" className={primary} disabled={busy} onClick={() => setChoosing(true)}>Save and apply…</button>
             : <button type="button" className={primary} disabled={busy || !applicable} onClick={() => save(true)}>Save and apply changes</button>)}
         </footer>
