@@ -210,13 +210,19 @@ export function AppNavigation({
   userName,
   role,
   alertCount = 0,
+  canManageTestAccounts = false,
 }: {
   isClient: boolean;
   userName: string;
   role: string;
   alertCount?: number;
+  canManageTestAccounts?: boolean;
 }) {
-  const sections = isClient ? clientSections : staffSections;
+  const sections = isClient ? clientSections : canManageTestAccounts
+    ? staffSections.map((section) => section.label === "System"
+      ? { ...section, items: [...section.items, { href: "/test-accounts", label: "Test accounts", icon: icons.clients }] }
+      : section)
+    : staffSections;
   const brand = <BrandWordmark variant="on-dark" subtitle="@delo_lifts" size={38} />;
 
   return (
@@ -228,7 +234,7 @@ export function AppNavigation({
             <summary className="cursor-pointer list-none rounded-lg border border-field-stone/30 px-3 py-2 text-sm font-bold text-field-mist">
               Menu
             </summary>
-            <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-field-stone/25 bg-field-forest p-4 shadow-2xl">
+            <div className="absolute right-0 z-50 mt-2 max-h-[calc(100dvh-5.5rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border border-field-stone/25 bg-field-forest p-4 shadow-2xl">
               <NavigationLinks sections={sections} alertCount={alertCount} />
               <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-4 text-sm font-semibold text-field-mist underline">Sign out</button>
             </div>
