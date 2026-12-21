@@ -38,7 +38,9 @@ export async function requestCoachPushTest(request: Request, deps: Dependencies)
   try {
     const code = await deps.send(data.data.subscription, testNotificationPayload);
     accepted = code >= 200 && code < 300;
-  } catch {}
+  } catch {
+    accepted = false;
+  }
   try {
     await deps.record(actor, reserved.id, accepted ? "accepted" : "failed");
   } catch {
