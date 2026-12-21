@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 
 const API = "/api/client/reminders";
 type State =
-  | { kind: "loading" | "hidden" | "install" | "blocked" | "retry" }
-  | { kind: "ready"; registration: ServiceWorkerRegistration; key: Uint8Array<ArrayBuffer>; subscription: PushSubscription | null; enabled: boolean; blocked: boolean };
+  | { kind: "loading" | "unavailable" | "inactive" | "unsupported" | "install" | "blocked" | "retry" }
+  | { kind: "ready"; registration: ServiceWorkerRegistration; key: Uint8Array<ArrayBuffer> | null; subscription: PushSubscription | null; enabled: boolean; blocked: boolean; inactive: boolean };
 
 async function deviceEnabled(endpoint: string, signal: AbortSignal) {
   const response = await fetch(API + "/status", {
@@ -32,26 +32,53 @@ function needsAppleHomeScreen() {
   return appleMobile && !standalone;
 }
 
-async function inspectDevice(signal: AbortSignal): Promise<State> {
-  const response = await fetch(API, { cache: "no-store", signal });
-  if (!response.ok) return { kind: "hidden" };
-  const { available, publicKey } = await response.json();
-  if (available !== true || typeof publicKey !== "string" || !publicKey) return { kind: "hidden" };
-  if (needsAppleHomeScreen()) return { kind: "install" };
+async function inspectDevice(signal: AbortSignal, active: boolean): Promise<State> {
+  if (needsAppleHomeScreen()) return { kind: active ? "install" : "inactive" };
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    return { kind: "hidden" };
+    return { kind: active ? "unsupported" : "inactive" };
   }
-  // Reuse the existing root worker. This also prepares first-click subscription before
-  // the user gesture expires, rather than registering another worker from the button.
-  const registration = await navigator.serviceWorker.register("/sw.js");
-  const ready = registration.active ? registration : await navigator.serviceWorker.ready;
-  const existing = await ready.pushManager.getSubscription();
+  let key: Uint8Array<ArrayBuffer> | null = null;
+  if (active) {
+    const response = await fetch(API, { cache: "no-store", signal });
+    if (response.ok) {
+      const { available, publicKey } = await response.json();
+      if (available === true && typeof publicKey === "string" && publicKey) key = decodeApplicationKey(publicKey);
+    }
+  }
+  // No enrollment without a tap. For paused or unconfigured accounts, inspect
+  // only an existing registration so they can revoke any prior opt-in.
+  const registration = key
+    ? await navigator.serviceWorker.register("/sw.js")
+    : await navigator.serviceWorker.getRegistration();
+  const ready = registration?.active ? registration : key ? await navigator.serviceWorker.ready : null;
+  const existing = ready ? await ready.pushManager.getSubscription() : null;
   const enabled = existing ? await deviceEnabled(existing.endpoint, signal) : false;
+  if (!enabled && !active) return { kind: "inactive" };
+  if (!enabled && (!key || !ready)) return { kind: "unavailable" };
   if (!enabled && Notification.permission === "denied") return { kind: "blocked" };
-  return { kind: "ready", registration: ready, key: decodeApplicationKey(publicKey), subscription: existing, enabled, blocked: Notification.permission === "denied" };
+  if (!ready) return { kind: "unavailable" };
+  return { kind: "ready", registration: ready, key, subscription: existing, enabled, blocked: Notification.permission === "denied", inactive: !active };
 }
 
-export function ProgramReminderControl() {
+function statusText(device: State): string {
+  switch (device.kind) {
+    case "loading": return "Checking notifications on this device…";
+    case "inactive": return "Program reminders are available when your athlete account is active.";
+    case "unsupported": return "This browser doesn’t support push notifications. Try Chrome on Android or the DeLoCo Home Screen app on iPhone.";
+    case "unavailable": return "Program reminders are currently unavailable. Try again later.";
+    case "install": return "On iPhone or iPad, add DeLoCo to your Home Screen and open it there to turn on reminders.";
+    case "blocked": return "Notifications are blocked. Allow them in this device’s settings to use reminders.";
+    case "retry": return "Couldn’t check reminders for this device.";
+    case "ready":
+      if (!device.enabled) return "Get a nudge when something in your coaching plan is due.";
+      if (device.inactive) return "Your account isn’t active, so reminders are paused. You can still turn them off for this device.";
+      if (!device.key) return "Reminders are unavailable right now. You can still turn them off for this device.";
+      if (device.blocked) return "Reminders are enabled, but this device is blocking notifications.";
+      return "On for this device. We’ll nudge you when something in your coaching plan is due.";
+  }
+}
+
+export function ProgramReminderControl({ active }: { active: boolean }) {
   const [device, setDevice] = useState<State>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +92,7 @@ export function ProgramReminderControl() {
       controller?.abort();
       const check = new AbortController();
       controller = check;
-      void inspectDevice(check.signal).then(
+      void inspectDevice(check.signal, active).then(
         (state) => { if (!check.signal.aborted) setDevice(state); },
         () => { if (!check.signal.aborted) setDevice({ kind: "retry" }); },
       );
@@ -81,7 +108,7 @@ export function ProgramReminderControl() {
       controller?.abort();
       document.removeEventListener("visibilitychange", whenVisible);
     };
-  }, [revision, busy]);
+  }, [revision, busy, active]);
 
   async function toggle() {
     if (device.kind !== "ready" || busy) return;
@@ -102,9 +129,11 @@ export function ProgramReminderControl() {
         }
         setDevice({ ...device, subscription: null, enabled: false });
       } else {
+        if (!active || !device.key) return;
+        const key = device.key;
         const manager = device.registration.pushManager;
         const existing = device.subscription;
-        const subscribe = () => manager.subscribe({ applicationServerKey: device.key, userVisibleOnly: true });
+        const subscribe = () => manager.subscribe({ applicationServerKey: key, userVisibleOnly: true });
         const save = (subscription: PushSubscription) => fetch(API, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -139,27 +168,15 @@ export function ProgramReminderControl() {
     }
   }
 
-  if (device.kind === "loading" || device.kind === "hidden") return null;
-
   const buttonClass = "min-h-11 shrink-0 rounded-full border border-[var(--c-border)] px-4 py-2 text-xs font-semibold text-[var(--c-ink)] disabled:opacity-50";
 
   return (
-    <aside aria-label="Program reminders" className="rounded-3xl border border-[var(--c-border)] bg-[var(--c-surface)] px-5 py-4">
+    <section id="notifications" aria-labelledby="athlete-notifications-heading" className="rounded-3xl border border-[var(--c-border)] bg-[var(--c-surface)] px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-48">
-          <p className="text-sm font-bold text-[var(--c-ink)]">Program reminders</p>
+          <h2 id="athlete-notifications-heading" className="text-sm font-bold text-[var(--c-ink)]">Notifications</h2>
           <p className="mt-1 text-xs leading-relaxed text-[var(--c-muted)]" aria-live="polite">
-            {device.kind === "install"
-              ? "On iPhone or iPad, add DeLoCo to your Home Screen and open it there to turn on reminders."
-              : device.kind === "blocked"
-                ? "Notifications are blocked. Allow them in this device’s settings to use reminders."
-                : device.kind === "retry"
-                  ? "Couldn’t check reminders for this device."
-                  : device.kind === "ready" && device.enabled
-                    ? device.blocked
-                      ? "Reminders are enabled, but this device is blocking notifications."
-                      : "On for this device. We’ll nudge you when a workout, habit, or check-in is due."
-                    : "Get a nudge when a workout, habit, or check-in is due."}
+            {statusText(device)}
           </p>
         </div>
         {device.kind === "ready" && (
@@ -174,6 +191,6 @@ export function ProgramReminderControl() {
         )}
       </div>
       {error && <p className="mt-2 text-xs text-[var(--c-warn-ink)]" role="status">{error}</p>}
-    </aside>
+    </section>
   );
 }
