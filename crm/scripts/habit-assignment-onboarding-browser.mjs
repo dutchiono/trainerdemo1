@@ -66,12 +66,18 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
     await checkSchedule(false);
     console.log("PASS assigned habit is visible on Today and Coaching while onboarding is pending and logging consent is off");
 
+    const loaded = view.waitForResponse(r => r.url() === origin + "/api/onboarding?clientId=" + client.id && r.status() === 200);
     await view.goto(origin + "/onboarding");
+    await loaded;
     await view.getByLabel("Type your name to acknowledge").fill("First-login Habits");
     const boxes = await view.getByRole("checkbox").all();
     assert.equal(boxes.length, 5);
     for (const box of boxes) await box.check();
     await view.getByRole("button", { name: "Continue", exact: true }).click();
+    if (await view.getByRole("heading", { name: "Acknowledged by First-login Habits" }).count() === 0) {
+      const review = view.getByRole("button", { name: /^\d+\. Review$/ });
+      await review.click();
+    }
     await view.getByRole("heading", { name: "Acknowledged by First-login Habits" }).waitFor();
     await view.getByRole("button", { name: "Submit onboarding", exact: true }).click();
     await view.getByRole("heading", { name: "Onboarding saved", exact: true }).waitFor();
