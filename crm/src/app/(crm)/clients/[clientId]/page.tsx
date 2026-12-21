@@ -8,6 +8,8 @@ import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
 import { publicSignupVerifiedAction } from "@/lib/public-athlete-signup";
 import { PilotLeadActivationButton } from "@/components/PilotLeadActivationButton";
 import { mayActivatePilotLead, pilotInviteAcceptedAction, requiresAthleteInvite } from "@/lib/athlete-pilot";
+import { ClientReminderStatus } from "@/components/ReminderInsights";
+import { canViewReminderInsights } from "@/lib/reminder-insights";
 import { DeleteClientButton } from "@/components/DeleteClientButton";
 
 function date(value: Date | null | undefined) {
@@ -166,6 +168,7 @@ export default async function ClientPage({
           </Link>
         </div>
       </div>
+      {canViewReminderInsights(session.user.role) && <ClientReminderStatus actor={session.user} clientId={client.id} />}
 
       {canActivatePilot && <PilotLeadActivationButton clientId={client.id} publicSignup={!requiresAthleteInvite()} />}
       <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
