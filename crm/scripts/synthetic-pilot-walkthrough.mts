@@ -642,12 +642,12 @@ try {
         const weeklyValue = weeklyTargets.locator("dd").filter({ hasText: new RegExp(target + "$") });
         await weeklyValue.waitFor();
         assert.equal(await weeklyValue.count(), 1);
-        assert.equal(await weeklyValue.evaluate((el) => el.lastChild?.textContent?.trim()), target);
+        assert.equal(await weeklyValue.evaluate((el: Element) => el.lastChild?.textContent?.trim()), target);
       }
       if (actualToday.getUTCDay() !== 0) {
         const updatedWeekValue = weeklyTargets.getByTestId("weekly-nutrition-proteinGrams").locator("dd").filter({ hasText: /200 g$/ });
         await updatedWeekValue.waitFor();
-        assert.equal(await updatedWeekValue.evaluate((el) => el.lastChild?.textContent?.trim()), "200 g");
+        assert.equal(await updatedWeekValue.evaluate((el: Element) => el.lastChild?.textContent?.trim()), "200 g");
       }
       assert.equal(await today.getByText("Target: 140 g", { exact: true }).count(), 0);
       assert.equal(await today.getByText("Target: 200 g", { exact: true }).count(), 0);
