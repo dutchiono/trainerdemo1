@@ -8,6 +8,8 @@ import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
 import { publicSignupVerifiedAction } from "@/lib/public-athlete-signup";
 import { PilotLeadActivationButton } from "@/components/PilotLeadActivationButton";
 import { mayActivatePilotLead, pilotInviteAcceptedAction, requiresAthleteInvite } from "@/lib/athlete-pilot";
+import { ClientReminderStatus } from "@/components/ReminderInsights";
+import { canViewReminderInsights } from "@/lib/reminder-insights";
 import { DeleteClientButton } from "@/components/DeleteClientButton";
 
 function date(value: Date | null | undefined) {
@@ -21,13 +23,16 @@ function date(value: Date | null | undefined) {
 
 export default async function ClientPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ clientId: string }>;
+  searchParams: Promise<{ reminders?: string | string[] }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
   const { clientId } = await params;
+  const includeReminderDue = (await searchParams).reminders === "due";
   const client = await prisma.client.findFirst({
     where: { id: clientId, organizationId: session.user.organizationId },
     include: {
@@ -166,6 +171,7 @@ export default async function ClientPage({
           </Link>
         </div>
       </div>
+      {canViewReminderInsights(session.user.role) && <ClientReminderStatus actor={session.user} clientId={client.id} includeDue={includeReminderDue} />}
 
       {canActivatePilot && <PilotLeadActivationButton clientId={client.id} publicSignup={!requiresAthleteInvite()} />}
       <section className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">

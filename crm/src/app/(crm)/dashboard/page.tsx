@@ -139,7 +139,7 @@ export default async function DashboardPage() {
         dailyHistory={dailyHistory}
         dayKey={todayKey}
         canLogDaily={session.user.role === "CLIENT" && Boolean(client.optionalCoachingDataOptInAt)}
-        canEnableProgramReminders={session.user.role === "CLIENT" && client.status === "ACTIVE" && !view.previewClientId}
+        showProgramReminderSettings={session.user.role === "CLIENT" && !view.previewClientId}
         showDailyPrivacyNotice={session.user.role === "CLIENT" && !client.optionalCoachingDataOptInAt}
         currentWeek={programData?.currentWeek || 1}
         durationWeeks={programData?.durationWeeks || 1}

@@ -9,7 +9,8 @@ function worker(tabs = []) {
   const handlers = {};
   const notifications = [];
   const opens = [];
-  vm.runInNewContext(script, { URL, self: {
+  const fetches = [];
+  vm.runInNewContext(script, { URL, fetch: async (url, options) => { fetches.push([url.href, options]); }, self: {
     location: { origin },
     registration: { showNotification: async (title, options) => notifications.push({ title, ...options }) },
     clients: { matchAll: async () => tabs, openWindow: async (url) => opens.push(url) },
@@ -20,7 +21,7 @@ function worker(tabs = []) {
     handlers[name]({ ...extras, waitUntil: (pending) => { promise = pending; } });
     return promise;
   }
-  return { dispatch, notifications, opens, handlers };
+  return { dispatch, notifications, opens, handlers, fetches };
 }
 
 test("program nudges have fixed lock-screen copy and retain offline handlers", async () => {
@@ -52,4 +53,22 @@ test("tap focuses existing Today or opens the fixed same-origin destination", as
   await fresh.dispatch("notificationclick", { notification });
   assert.deepEqual(fresh.opens, [origin + "/dashboard"]);
   assert.equal(closed, 2);
+});
+
+test("appointment uses safe copy and records only an authenticated same-origin tap; own-device test does not track", async () => {
+  const id = "ad019cfc-5483-4d3f-8ee9-a845030f693d";
+  const { dispatch, notifications, opens, fetches } = worker();
+  await dispatch("push", { data: { json: () => ({ type: "trainer-reminder", reminderKind: "appointment", deliveryId: id, title: "hidden" }) } });
+  assert.equal(notifications[0].body, "Open DeLoCo to see what’s coming up.");
+  assert.equal(notifications[0].data.deliveryId, id);
+  assert.equal(fetches.length, 0);
+  await dispatch("notificationclick", { notification: { tag: notifications[0].tag, data: notifications[0].data, close() {} } });
+  assert.deepEqual(opens, [origin + "/dashboard"]);
+  assert.equal(fetches[0][0], origin + "/api/client/reminders/open");
+  assert.equal(fetches[0][1].credentials, "same-origin");
+  assert.equal(fetches[0][1].body, JSON.stringify({ id }));
+  await dispatch("push", { data: { json: () => ({ type: "trainer-reminder-test", url: "https://unrelated.example" }) } });
+  await dispatch("notificationclick", { notification: { tag: notifications[1].tag, close() {} } });
+  assert.equal(fetches.length, 1);
+  assert.equal(opens.length, 1);
 });
