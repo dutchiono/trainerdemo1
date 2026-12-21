@@ -152,6 +152,7 @@ enum ImportIssueSeverity {
 }
 
 model Organization {
+  reminderDeliveries ReminderDelivery[]
   id                   String                 @id @default(cuid())
   name                 String
   slug                 String                 @unique
@@ -184,6 +185,7 @@ model Organization {
 }
 
 model User {
+  reminderDeliveries ReminderDelivery[]
   id               String              @id @default(cuid())
   organizationId   String
   organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1189,4 +1191,25 @@ model ReminderPushDevice {
   updatedAt     DateTime @updatedAt
 
   @@index([userId])
+}
+
+model ReminderDelivery {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId       String
+  dedupeKey      String
+  kind           String
+  status         String       @default("PENDING")
+  targets        Json
+  createdAt      DateTime     @default(now())
+  acceptedAt     DateTime?
+  openedAt       DateTime?
+
+  @@unique([deviceId, dedupeKey])
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }

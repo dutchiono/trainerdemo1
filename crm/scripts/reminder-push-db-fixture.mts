@@ -88,9 +88,14 @@ try {
   await assigned("habit_skipped", true);
   const calls: string[] = [];
   const mockSend: NonNullable<Parameters<typeof dispatchReminderPush>[2]> = async (subscription, payload) => {
-    assert.equal(payload, '{"type":"trainer-reminder"}');
+    const message = JSON.parse(payload ?? "");
+    assert.equal(message.type, "trainer-reminder");
+    assert.match(message.deliveryId, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(Object.keys(message).sort(), ["deliveryId", "reminderKind", "type"]);
+    assert.ok(["program", "appointment"].includes(message.reminderKind));
     calls.push(subscription.endpoint);
     if (subscription.endpoint.endsWith("/expired")) throw { statusCode: 410 };
+    if (subscription.endpoint.endsWith("/appointment_failed")) throw { statusCode: 429 };
     return { statusCode: 201, body: "", headers: {} };
   };
 
@@ -110,6 +115,44 @@ try {
   assert.equal(await prisma.reminderPushDevice.count({ where: { endpoint: { endsWith: "/expired" } } }), 0);
   assert.equal((await dispatchReminderPush(config, date, mockSend)).accepted, 0);
   assert.equal(calls.length, 2);
+  const programRows = await prisma.reminderDelivery.findMany({ where: { organizationId: organization.id, kind: "PROGRAM" }, orderBy: { createdAt: "asc" } });
+  assert.equal(programRows.filter(({ status }) => status === "ACCEPTED").length, 3);
+  assert.equal(programRows.filter(({ status, acceptedAt }) => status === "EXPIRED" && acceptedAt === null).length, 1);
+  assert.ok(programRows.every(({ targets }) => Array.isArray(targets) && targets.length === 1));
+  assert.deepEqual(new Set(programRows.flatMap(({ targets }) => Array.isArray(targets) ? targets.map((t) => (t as { kind: string }).kind) : [])),
+    new Set(["WORKOUT", "HABIT", "CHECK_IN"]));
+
+  const initial = new Date("2026-12-21T15:00:00Z");
+  const start = new Date("2026-12-21T15:24:00Z");
+  const end = new Date("2026-12-21T15:54:00Z");
+  const appointment = await athlete("appointment_due", true, false, true);
+  const failed = await athlete("appointment_failed", true, false, true);
+  const canceled = await athlete("appointment_canceled", true, false, true);
+  const missed = await athlete("appointment_missed", true, false, true);
+  const afterStart = await athlete("appointment_started", true, false, true);
+  async function event(clientId: string, status: "SCHEDULED" | "CANCELLED" | "NO_SHOW", startsAt = start) {
+    return prisma.calendarEvent.create({ data: { organizationId: organization.id, clientId,
+      createdById: coach.id, title: "Synthetic title is not in payload", status, startsAt, endsAt: end } });
+  }
+  const editable = await event(appointment.id, "SCHEDULED");
+  await event(failed.id, "SCHEDULED");
+  await event(canceled.id, "CANCELLED");
+  await event(missed.id, "NO_SHOW");
+  await event(afterStart.id, "SCHEDULED", new Date("2026-12-21T14:59:00Z"));
+  calls.length = 0;
+  const early = await dispatchReminderPush(config, new Date("2026-12-21T14:48:00Z"), mockSend);
+  assert.equal(early.accepted, 1); // The last fixture is still upcoming and inside its window here.
+  calls.length = 0;
+  const pair = await Promise.all([dispatchReminderPush(config, initial, mockSend), dispatchReminderPush(config, initial, mockSend)]);
+  assert.equal(pair.reduce((a, b) => a + b.accepted, 0), 1);
+  assert.equal(pair.reduce((a, b) => a + b.failed, 0), 1);
+  assert.deepEqual(calls.sort(), ["https://fcm.googleapis.com/wp/appointment_due", "https://fcm.googleapis.com/wp/appointment_failed"]);
+  const failure = await prisma.reminderDelivery.findFirstOrThrow({ where: { kind: "APPOINTMENT", status: "FAILED" } });
+  assert.equal(failure.acceptedAt, null);
+  await prisma.calendarEvent.update({ where: { id: editable.id }, data: { startsAt: new Date("2026-12-21T16:24:00Z"), endsAt: new Date("2026-12-21T16:54:00Z") } });
+  assert.equal((await dispatchReminderPush(config, new Date("2026-12-21T15:18:00Z"), mockSend)).accepted, 0);
+  assert.equal((await dispatchReminderPush(config, new Date("2026-12-21T16:00:00Z"), mockSend)).accepted, 1);
+  assert.equal(await prisma.reminderDelivery.count({ where: { organizationId: organization.id, userId: appointment.userId!, kind: "APPOINTMENT", status: "ACCEPTED" } }), 2);
   console.log("Synthetic PostgreSQL dispatch: due/completed workouts, due/skipped habits, due/finished check-ins, closed window, privacy, pause, no opt-in, expiry and same-day concurrent dedupe verified with driver stub.");
 } finally {
   await prisma.program.deleteMany({ where: { organization: { slug } } });

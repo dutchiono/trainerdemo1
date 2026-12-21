@@ -400,6 +400,33 @@ try {
   assert.deepEqual(await checked(closedRunner, 404), { code: "unavailable" });
   pass("real reminder endpoints fail closed, exclude coach and lead sessions, and refuse cross-site opt-in");
 
+  const marker = "24266d27-7ba5-40b0-b833-eab8eb44894f";
+  const unrelated = "24266d27-7ba5-40b0-b833-eab8eb448950";
+  const openUrl = origin + "/api/client/reminders/open";
+  const recent = new Date(Date.now() - 120_000);
+  await prisma.reminderDelivery.createMany({ data: [
+    { id: marker, organizationId: org.id, userId: user.id, deviceId: "fixture-dev", dedupeKey: "fixture-day",
+      kind: "PROGRAM", status: "ACCEPTED", createdAt: recent, acceptedAt: recent, targets: [] },
+    { id: unrelated, organizationId: org.id, userId: otherAthlete.id, deviceId: "other-dev", dedupeKey: "fixture-day",
+      kind: "PROGRAM", status: "ACCEPTED", createdAt: recent, acceptedAt: recent, targets: [] },
+  ] });
+  const clickOptions = { headers: { Origin: origin, "Sec-Fetch-Site": "same-origin" }, data: { id: marker } };
+  try {
+    await checked(await cp.request.post(openUrl, clickOptions), 403);
+    await checked(await ac.request.post(openUrl, { ...clickOptions, headers: { Origin: "https://unrelated.example.test", "Sec-Fetch-Site": "cross-site" } }), 403);
+    await checked(await ac.request.post(openUrl, { ...clickOptions, data: { id: unrelated } }), 200);
+    assert.equal((await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: unrelated } })).openedAt, null);
+    assert.equal((await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: marker } })).openedAt, null);
+    await checked(await ac.request.post(openUrl, clickOptions), 200);
+    const opened = (await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: marker } })).openedAt;
+    assert(opened);
+    await checked(await ac.request.post(openUrl, clickOptions), 200);
+    assert.equal((await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: marker } })).openedAt?.getTime(), opened.getTime());
+  } finally {
+    await prisma.reminderDelivery.deleteMany({ where: { id: { in: [marker, unrelated] } } });
+  }
+  pass("reminder tap telemetry accepts only the first same-origin authenticated delivery-owner tap");
+
   const { verifyProgramReminderBrowser } = await import("./program-reminders-browser.mjs");
   await verifyProgramReminderBrowser({ browser, phone, athleteContext: ac, athleteId: user.id, origin });
   pass("Today program reminders honor Home Screen guidance, opt-in, denial, reload, account-owned status and opt-out");

@@ -86,6 +86,8 @@ test("test payments are never enabled in public enrollment or alongside real Str
 test("athletes reach only the public reminder device methods, never the runner", () => {
   for (const method of ["GET", "POST", "DELETE"]) assert(clientPortalAllowed("/api/client/reminders", method));
   assert(clientPortalAllowed("/api/client/reminders/status", "POST"));
+  assert(clientPortalAllowed("/api/client/reminders/open", "POST"));
+  assert(!clientPortalAllowed("/api/client/reminders/open", "GET"));
   assert(!clientPortalAllowed("/api/client/reminders", "PATCH"));
   assert(!clientPortalAllowed("/api/client/reminders/status", "GET"));
   assert(!clientPortalAllowed("/api/internal/reminder-push", "POST"));

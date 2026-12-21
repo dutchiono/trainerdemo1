@@ -116,7 +116,7 @@ jobs:
           while IFS= read -r path; do
             case "$path" in
               '') continue ;;
-              crm/prisma/migrations/20261220164000_workout_sync_lineage/migration.sql|crm/prisma/migrations/20261220220000_reminder_push/migration.sql)
+              crm/prisma/migrations/20261220164000_workout_sync_lineage/migration.sql|crm/prisma/migrations/20261220220000_reminder_push/migration.sql|crm/prisma/migrations/20261221042500_reminder_delivery/migration.sql)
                 if git cat-file -e "$PILOT_BASE_SHA:$path" 2>/dev/null; then
                   echo "An applied migration must not change: $path" >&2; exit 1
                 fi
