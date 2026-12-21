@@ -73,9 +73,12 @@ export async function loadReminderInsights(actor: Actor, now = new Date()) {
             AND s."completedAt" > "acceptedAt" AND s."completedAt" <= LEAST("acceptedAt" + INTERVAL '7 days', ${now})
         )
         WHEN 'CHECK_IN' THEN EXISTS (
-          SELECT 1 FROM "CheckIn" c WHERE c."clientId" = client_id
+          SELECT 1 FROM "CheckIn" c
+          JOIN "AuditEvent" ae ON ae."entityType" = 'CheckIn' AND ae."entityId" = c."id"
+            AND ae."organizationId" = ${actor.organizationId} AND ae."action" = 'check_in.submitted'
+          WHERE c."clientId" = client_id
             AND to_char(c."weekOf", 'YYYY-MM-DD') = target->>'weekOf'
-            AND c."submittedAt" > "acceptedAt" AND c."submittedAt" <= LEAST("acceptedAt" + INTERVAL '7 days', ${now})
+            AND ae."createdAt" > "acceptedAt" AND ae."createdAt" <= LEAST("acceptedAt" + INTERVAL '7 days', ${now})
         )
         ELSE FALSE END AS completed
       FROM linked
