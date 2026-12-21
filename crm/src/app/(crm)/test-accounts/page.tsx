@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
+import { CoachPushSelfTest } from "@/components/CoachPushSelfTest";
 import { TestAccountsPanel } from "@/components/TestAccountsPanel";
 import { authOptions } from "@/lib/auth";
 import { mayManageTestAthletes } from "@/lib/test-athlete-access";
@@ -16,6 +17,7 @@ export default async function TestAccountsPage() {
     <>
       <PageHeader eyebrow="System" title="Test accounts" description="Try Trainer as an athlete without using a client’s account." />
       <TestAccountsPanel />
+      <CoachPushSelfTest />
     </>
   );
 }
