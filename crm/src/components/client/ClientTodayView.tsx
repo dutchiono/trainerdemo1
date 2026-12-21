@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
-import { ProgramReminderControl } from "@/components/client/ProgramReminderControl";
 import type { DailyItem, DailyEntry, DailyHistoryEntry } from "@/lib/daily-coaching";
 import { feedback } from "@/lib/tactile";
 import type { ScheduledWorkout, WeekDaySlot } from "@/lib/client-experience";
@@ -50,7 +49,7 @@ export function ClientTodayView({
   dayKey,
   canLogDaily,
   showDailyPrivacyNotice,
-  canEnableProgramReminders,
+  showProgramReminderSettings,
 }: {
   firstName: string;
   coachName: string | null;
@@ -74,7 +73,7 @@ export function ClientTodayView({
   dayKey: string;
   canLogDaily: boolean;
   showDailyPrivacyNotice: boolean;
-  canEnableProgramReminders: boolean;
+  showProgramReminderSettings: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const pending = tasks.filter((t) => !t.done);
@@ -196,7 +195,14 @@ export function ClientTodayView({
 
       <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} privacyOff={showDailyPrivacyNotice} />
 
-      {canEnableProgramReminders && <ProgramReminderControl />}
+      {showProgramReminderSettings && (
+        <p className="text-sm text-[var(--c-muted)]">
+          Want a nudge when something is due?{" "}
+          <Link href="/profile#notifications" className="font-bold text-[var(--c-ink)] underline underline-offset-2">
+            Notification settings
+          </Link>
+        </p>
+      )}
 
       {/* Needs attention (only when something is pending) */}
       {(firstMissed?.template || pending.length > 0 || latestCoachReply) && (
