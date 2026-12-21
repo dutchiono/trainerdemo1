@@ -34,7 +34,8 @@ export async function verifyReminderInsightsBrowser({ origin, prisma, organizati
   }
   const assertRow = async (panel, heading, values) => {
     const row = panel.getByRole("rowheader", { name: heading, exact: true }).locator("..");
-    await row.waitFor();
+    await row.or(panel.getByText("Reminder reporting is unavailable.", { exact: false })).waitFor();
+    assert.equal(await panel.getByText("Reminder reporting is unavailable.", { exact: false }).count(), 0, "real report must render; check fixture PostgreSQL logs");
     assert.deepEqual(await row.getByRole("cell").allTextContents(), values);
   };
   try {
@@ -77,6 +78,8 @@ export async function verifyReminderInsightsBrowser({ origin, prisma, organizati
       const detail = page.getByRole("region", { name: "Program reminders", exact: true });
       await detail.getByText("Devices opted in:", { exact: false }).waitFor();
       assert.match(await detail.innerText(), /Devices opted in:\s*1\./);
+      await detail.getByRole("link", { name: "Check what’s due today" }).click();
+      await detail.getByText("Due now:", { exact: false }).waitFor();
       await page.goto(origin + "/clients/" + outside.id);
       assert.equal(await page.getByRole("region", { name: "Program reminders", exact: true }).count(), 0);
     });

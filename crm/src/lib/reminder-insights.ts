@@ -47,39 +47,39 @@ export async function loadReminderInsights(actor: Actor, now = new Date()) {
     ), eligible AS MATERIALIZED (
       SELECT * FROM recent ORDER BY "createdAt" DESC NULLS LAST, "id" DESC LIMIT ${LIMIT}
     ), linked AS (
-      SELECT d."id", d."openedAt", d."acceptedAt", c."id" AS client_id, target, target->>'kind' AS reason
+      SELECT d."id", d."openedAt", d."acceptedAt", c."id" AS client_id, t.target_json, t.target_json->>'kind' AS reason
       FROM eligible d
       CROSS JOIN LATERAL jsonb_array_elements(
         CASE WHEN jsonb_typeof(d."targets") = 'array' THEN d."targets" ELSE '[]'::jsonb END
-      ) target
-      JOIN "Client" c ON c."id" = target->>'clientId' AND c."userId" = d."userId"
+      ) AS t(target_json)
+      JOIN "Client" c ON c."id" = t.target_json->>'clientId' AND c."userId" = d."userId"
         AND c."organizationId" = ${actor.organizationId}
-      WHERE target->>'kind' IN ('HABIT','WORKOUT','CHECK_IN','APPOINTMENT')
+      WHERE t.target_json->>'kind' IN ('HABIT','WORKOUT','CHECK_IN','APPOINTMENT')
     ), evaluated AS MATERIALIZED (
       SELECT "id", reason, CASE reason
         WHEN 'HABIT' THEN EXISTS (
           SELECT 1 FROM "DailyCoachingLog" l
-          WHERE l."clientId" = client_id AND l."assignmentId" IS NOT DISTINCT FROM (target->>'assignmentId')
-            AND l."dayKey" = target->>'dayKey' AND l."itemKey" = target->>'itemKey'
+          WHERE l."clientId" = linked.client_id AND l."assignmentId" IS NOT DISTINCT FROM (linked.target_json->>'assignmentId')
+            AND l."dayKey" = linked.target_json->>'dayKey' AND l."itemKey" = linked.target_json->>'itemKey'
             AND l."kind" = 'HABIT' AND l."status" = 'COMPLETED'
-            AND l."createdAt" > "acceptedAt" AND l."createdAt" <= LEAST("acceptedAt" + INTERVAL '7 days', ${now})
+            AND l."createdAt" > linked."acceptedAt" AND l."createdAt" <= LEAST(linked."acceptedAt" + INTERVAL '7 days', ${now})
         )
         WHEN 'WORKOUT' THEN EXISTS (
           SELECT 1 FROM "WorkoutSession" s
-          JOIN "ProgramAssignment" a ON a."id" = s."programAssignmentId" AND a."clientId" = client_id
-          WHERE a."id" = target->>'assignmentId' AND s."weekNumber"::text = target->>'weekNumber'
-            AND (CASE WHEN target->>'assignedTemplate' = 'true' THEN s."assignedWorkoutTemplateId"
-                      WHEN target->>'assignedTemplate' = 'false' THEN s."workoutTemplateId" END) = target->>'templateId'
+          JOIN "ProgramAssignment" a ON a."id" = s."programAssignmentId" AND a."clientId" = linked.client_id
+          WHERE a."id" = linked.target_json->>'assignmentId' AND s."weekNumber"::text = linked.target_json->>'weekNumber'
+            AND (CASE WHEN linked.target_json->>'assignedTemplate' = 'true' THEN s."assignedWorkoutTemplateId"
+                      WHEN linked.target_json->>'assignedTemplate' = 'false' THEN s."workoutTemplateId" END) = linked.target_json->>'templateId'
             AND s."status" = 'COMPLETED'
-            AND s."completedAt" > "acceptedAt" AND s."completedAt" <= LEAST("acceptedAt" + INTERVAL '7 days', ${now})
+            AND s."completedAt" > linked."acceptedAt" AND s."completedAt" <= LEAST(linked."acceptedAt" + INTERVAL '7 days', ${now})
         )
         WHEN 'CHECK_IN' THEN EXISTS (
           SELECT 1 FROM "CheckIn" c
           JOIN "AuditEvent" ae ON ae."entityType" = 'CheckIn' AND ae."entityId" = c."id"
             AND ae."organizationId" = ${actor.organizationId} AND ae."action" = 'check_in.submitted'
-          WHERE c."clientId" = client_id
-            AND to_char(c."weekOf", 'YYYY-MM-DD') = target->>'weekOf'
-            AND ae."createdAt" > "acceptedAt" AND ae."createdAt" <= LEAST("acceptedAt" + INTERVAL '7 days', ${now})
+          WHERE c."clientId" = linked.client_id
+            AND to_char(c."weekOf", 'YYYY-MM-DD') = linked.target_json->>'weekOf'
+            AND ae."createdAt" > linked."acceptedAt" AND ae."createdAt" <= LEAST(linked."acceptedAt" + INTERVAL '7 days', ${now})
         )
         ELSE FALSE END AS completed
       FROM linked
