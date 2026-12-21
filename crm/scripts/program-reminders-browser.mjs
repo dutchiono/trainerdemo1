@@ -31,8 +31,10 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
         },
       };
       Object.defineProperty(navigator, "standalone", { configurable: true, get: () => localStorage.getItem("qa-no-home-screen") !== "1" });
-      if (localStorage.getItem("qa-no-push") === "1") delete window.PushManager;
-      else Object.defineProperty(window, "PushManager", { configurable: true, value: function PushManager() {} });
+      Object.defineProperty(window, "PushManager", {
+        configurable: true,
+        value: localStorage.getItem("qa-no-push") === "1" ? undefined : function PushManager() {},
+      });
       Object.defineProperty(window, "Notification", { configurable: true, value: {
         get permission() { return localStorage.getItem("qa-push-permission") ?? "default"; },
         async requestPermission() {
@@ -125,8 +127,13 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
     await enable.waitFor();
     assert.equal(optIns, 1, "reload cannot subscribe a different account");
     bound = true;
+    configured = false;
     await page.reload();
+    await panel.getByText(/You can still turn them off for this device/).waitFor();
     await disable.click();
+    await panel.getByText(/currently unavailable/).waitFor();
+    configured = true;
+    await page.reload();
     await enable.waitFor();
     assert.equal(optOuts, 1);
     await page.reload();
