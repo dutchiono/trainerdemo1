@@ -2,7 +2,7 @@ import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 export { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
-import { resolvedNutritionTargets, type NutritionTargets } from "@/lib/template-nutrition-targets";
+import { findNextNutritionChange, resolvedNutritionTargets, type NutritionTargetChange, type NutritionTargets } from "@/lib/template-nutrition-targets";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { resolveAssignedRoutines } from "@/lib/assigned-routine-resolution";
 import { prisma } from "@/lib/prisma";
@@ -215,6 +215,7 @@ export async function getClientWorkspaceData(args: {
   weekNumber?: number;
   includeWorkoutHistory?: boolean;
   includeHabitSchedule?: boolean;
+  includeNextNutritionChange?: boolean;
   now?: Date;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
@@ -346,6 +347,7 @@ export async function getClientWorkspaceData(args: {
     routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
     nutritionTargets: NutritionTargets;
     nutritionTargetsByDate: Record<string, NutritionTargets>;
+    nextNutritionChange?: NutritionTargetChange;
     habitSchedule?: HabitScheduleGroup[];
   } | null = null;
 
@@ -469,6 +471,7 @@ export async function getClientWorkspaceData(args: {
 
     const nutritionSource = templateSnapshot?.nutrition || assignment.nutritionProgram;
     const habitSource = templateSnapshot?.habits || assignment.habitProgram;
+    const nutritionToday = resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, todayKey, currentWeek);
     const sourceRoutines = resolveAssignedRoutines(assignment.assignedRoutines, {
       NUTRITION: nutritionSource?.routines ?? [],
       HABIT: habitSource?.routines ?? [],
@@ -520,7 +523,18 @@ export async function getClientWorkspaceData(args: {
         const overrides = routine.items[0]?.type === "NUTRITION" ? nutritionOverrides : habitOverrides;
         return { ...routine, items: routine.items.map((item) => ({ ...item, title: String(overrides.get(`${item.id}:title`) ?? item.title), target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) };
       }),
-      nutritionTargets: resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, todayKey, currentWeek),
+      nutritionTargets: nutritionToday,
+      nextNutritionChange: args.includeNextNutritionChange ? findNextNutritionChange({
+        defaults: nutritionSource?.nutritionDefaults,
+        personal: client.nutritionPlan,
+        overrides: assignment.overrides,
+        startsOn: assignment.startsOn,
+        endsOn: assignment.endsOn,
+        durationWeeks,
+        weekOffset: assignment.weekOffset,
+        today: todayKey,
+        currentTargets: nutritionToday,
+      }) : undefined,
       nutritionTargetsByDate: Object.fromEntries(currentWeekSlots.map(slot => [slot.dateKey, resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, slot.dateKey, currentWeek)])),
     };
   }

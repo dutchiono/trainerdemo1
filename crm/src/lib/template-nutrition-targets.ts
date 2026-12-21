@@ -44,3 +44,25 @@ export function resolvedNutritionTargets(defaults: unknown, personal: PersonalNu
   const values = readNutritionTargets(defaults);
   return Object.fromEntries(nutritionFields.map(field => [field, effectiveNutritionField({defaults: values, personal, overrides, day, week, field}).value]));
 }
+
+export type NutritionTargetChange = { date: string; targets: NutritionTargets };
+
+/** Find the first different effective date within this assignment, using the same precedence as Today. */
+export function findNextNutritionChange(args: {
+  defaults: unknown; personal: PersonalNutrition | null; overrides: NutritionOverride[];
+  startsOn: Date; endsOn: Date | null; durationWeeks: number; weekOffset: number;
+  today: string; currentTargets: NutritionTargets;
+}): NutritionTargetChange | undefined {
+  const { defaults, personal, startsOn, endsOn, durationWeeks, weekOffset, today, currentTargets } = args;
+  const overrides = args.overrides.filter(row => !row.targetId && (row.category === "NUTRITION" || row.category === nutritionTemplateCategory));
+  if (!overrides.length) return;
+  const start = nutritionDay(startsOn);
+  const startWeekday = (startsOn.getUTCDay() + 6) % 7;
+  const programEnd = nutritionAddDays(start, (Math.min(durationWeeks, 260) - Math.max(0, weekOffset)) * 7 - 1 - startWeekday);
+  const through = endsOn && nutritionDay(endsOn) < programEnd ? nutritionDay(endsOn) : programEnd;
+  for (let day = nutritionAddDays(today, 1); day <= through; day = nutritionAddDays(day, 1)) {
+    const resolved = resolvedNutritionTargets(defaults, personal, overrides, day, nutritionWeek(start, day, weekOffset));
+    const targets = Object.fromEntries(nutritionFields.filter(field => (currentTargets[field] ?? null) !== (resolved[field] ?? null)).map(field => [field, resolved[field] ?? null]));
+    if (Object.keys(targets).length) return { date: day, targets };
+  }
+}
