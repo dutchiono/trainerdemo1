@@ -88,6 +88,11 @@ try {
     await Promise.all([login(iv, insightsAdmin.email), login(ia, insightsAssistant.email)]);
     const { verifyInsightsSql } = await import("./insights-sql-browser.mjs");
     await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, assistantBrowser: ia, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
+    const { verifyReminderInsightsBrowser } = await import("./reminder-insights-browser.mjs");
+    await verifyReminderInsightsBrowser({ origin, prisma, organizationId: org.id, outsideOrganizationId: outsiderOrg.id, adminBrowser: iv, outsideBrowser: oc, trainerBrowser: tc, athleteBrowser: bc });
+    const { verifyCoachPushSelfTestBrowser } = await import("./coach-push-self-test-browser.mjs");
+    await verifyCoachPushSelfTestBrowser({ origin, prisma, browser, phone, ownerBrowser: cp, unauthorizedBrowsers: [iv, ia, oc, tc, bc] });
+    pass("coach self-test UI works with disposable push, rejects other roles, and avoids athlete analytics");
     const firstHabitAthlete = await createUser("first-habit-athlete@example.test", "CLIENT");
     try {
       const { verifyHabitAssignmentOnboarding } = await import("./habit-assignment-onboarding-browser.mjs");
@@ -400,9 +405,45 @@ try {
   assert.deepEqual(await checked(closedRunner, 404), { code: "unavailable" });
   pass("real reminder endpoints fail closed, exclude coach and lead sessions, and refuse cross-site opt-in");
 
+  const marker = "24266d27-7ba5-40b0-b833-eab8eb44894f";
+  const unrelated = "24266d27-7ba5-40b0-b833-eab8eb448950";
+  const openUrl = origin + "/api/client/reminders/open";
+  const recent = new Date(Date.now() - 120_000);
+  await prisma.reminderDelivery.createMany({ data: [
+    { id: marker, organizationId: org.id, userId: user.id, deviceId: "fixture-dev", dedupeKey: "fixture-day",
+      kind: "PROGRAM", status: "ACCEPTED", createdAt: recent, acceptedAt: recent, targets: [] },
+    { id: unrelated, organizationId: org.id, userId: otherAthlete.id, deviceId: "other-dev", dedupeKey: "fixture-day",
+      kind: "PROGRAM", status: "ACCEPTED", createdAt: recent, acceptedAt: recent, targets: [] },
+  ] });
+  const clickOptions = { headers: { Origin: origin, "Sec-Fetch-Site": "same-origin" }, data: { id: marker } };
+  try {
+    await checked(await cp.request.post(openUrl, clickOptions), 403);
+    await checked(await ac.request.post(openUrl, { ...clickOptions, headers: { Origin: "https://unrelated.example.test", "Sec-Fetch-Site": "cross-site" } }), 403);
+    await checked(await ac.request.post(openUrl, { ...clickOptions, data: { id: unrelated } }), 200);
+    assert.equal((await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: unrelated } })).openedAt, null);
+    assert.equal((await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: marker } })).openedAt, null);
+    await checked(await ac.request.post(openUrl, clickOptions), 200);
+    const opened = (await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: marker } })).openedAt;
+    assert(opened);
+    await checked(await ac.request.post(openUrl, clickOptions), 200);
+    assert.equal((await prisma.reminderDelivery.findUniqueOrThrow({ where: { id: marker } })).openedAt?.getTime(), opened.getTime());
+  } finally {
+    await prisma.reminderDelivery.deleteMany({ where: { id: { in: [marker, unrelated] } } });
+  }
+  pass("reminder tap telemetry accepts only the first same-origin authenticated delivery-owner tap");
+
   const { verifyProgramReminderBrowser } = await import("./program-reminders-browser.mjs");
   await verifyProgramReminderBrowser({ browser, phone, athleteContext: ac, athleteId: user.id, origin });
-  pass("Today program reminders honor Home Screen guidance, opt-in, denial, reload, account-owned status and opt-out");
+  const leadNotifications = await bc.newPage();
+  try {
+    await leadNotifications.goto(origin + "/profile#notifications");
+    const panel = leadNotifications.getByRole("region", { name: "Notifications", exact: true });
+    await panel.getByText(/available when your athlete account is active/).waitFor();
+    assert.equal(await panel.getByRole("button", { name: "Enable reminders" }).count(), 0);
+  } finally {
+    await leadNotifications.close();
+  }
+  pass("Today links to Profile notifications; phone setup, opt-in boundaries, device opt-out and inactive account guidance pass");
 
 
   const reviewPage = await cp.newPage();

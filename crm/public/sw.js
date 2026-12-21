@@ -59,7 +59,10 @@ self.addEventListener("fetch", (event) => {
 });
 
 const REMINDER_TAG = "deloco-program-reminder";
+const APPOINTMENT_TAG = "deloco-appointment-reminder:";
+const TEST_TAG = "deloco-test-reminder";
 const TODAY_PATH = "/dashboard";
+const DELIVERY_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 self.addEventListener("push", (event) => {
   let payload;
@@ -68,22 +71,38 @@ self.addEventListener("push", (event) => {
   } catch {
     return;
   }
+  if (payload?.type === "trainer-reminder-test") {
+    event.waitUntil(self.registration.showNotification("DeLoCo Training", {
+      body: "Test notification. This was sent to your device only.",
+      icon: "/icon.svg", tag: TEST_TAG,
+    }));
+    return;
+  }
   if (payload?.type !== "trainer-reminder") return;
 
-  // Fixed, private lock-screen copy. Never display schedule, status, name, or
-  // other data supplied by a push payload.
+  const deliveryId = typeof payload.deliveryId === "string" && DELIVERY_ID.test(payload.deliveryId) ? payload.deliveryId : null;
+  const appointment = deliveryId && payload.reminderKind === "appointment";
+  // Always show fixed copy. The only payload data retained is an opaque event
+  // identifier, never a destination, name, schedule, or coaching detail.
   event.waitUntil(self.registration.showNotification("DeLoCo Training", {
-    body: "Open DeLoCo to see what’s due today.",
+    body: appointment ? "Open DeLoCo to see what’s coming up." : "Open DeLoCo to see what’s due today.",
     icon: "/icon.svg",
-    tag: REMINDER_TAG,
+    tag: appointment ? APPOINTMENT_TAG + deliveryId : REMINDER_TAG,
+    ...(deliveryId ? { data: { deliveryId } } : {}),
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
-  if (event.notification.tag !== REMINDER_TAG) return;
+  const { tag, data } = event.notification;
+  if (tag === TEST_TAG) {
+    event.notification.close();
+    return;
+  }
+  const id = typeof data?.deliveryId === "string" && DELIVERY_ID.test(data.deliveryId) ? data.deliveryId : null;
+  if (tag !== REMINDER_TAG && (!id || tag !== APPOINTMENT_TAG + id)) return;
   event.notification.close();
   const destination = new URL(TODAY_PATH, self.location.origin).href;
-  event.waitUntil((async () => {
+  const open = async () => {
     const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const today = tabs.find(({ url }) => {
       const page = new URL(url);
@@ -97,5 +116,10 @@ self.addEventListener("notificationclick", (event) => {
       }
     }
     return self.clients.openWindow(destination);
-  })());
+  };
+  const mark = id ? fetch(new URL("/api/client/reminders/open", self.location.origin), {
+    method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+  }).catch(() => undefined) : Promise.resolve();
+  event.waitUntil(Promise.all([open(), mark]));
 });

@@ -37,27 +37,34 @@ export function reminderWindow(now: Date, timeZone: string): string | null {
   return hour >= 18 && hour < 21 ? `${parts.year}-${parts.month}-${parts.day}` : null;
 }
 
-export function hasDueReminder(input: {
+type WorkoutCandidate = { status: string; template: { exercises: readonly unknown[] } };
+type RoutineCandidate = { key: string; kind: string };
+
+export function dueReminderItems<W extends WorkoutCandidate, I extends RoutineCandidate>(input: {
   todayKey: string;
   weekMonday: string;
   latestCheckInWeek: string | null;
   assigned: boolean;
   optionalCoachingEnabled: boolean;
-  workouts: readonly { status: string; template: { exercises: readonly unknown[] } }[];
-  items: readonly { key: string; kind: string }[];
+  workouts: readonly W[];
+  items: readonly I[];
   entries: ReadonlyMap<string, string>;
 }) {
   const { todayKey, weekMonday, latestCheckInWeek, assigned, optionalCoachingEnabled, workouts, items, entries } = input;
-  const workoutDue = assigned && workouts.some(({ status, template }) =>
-    (status === "TODAY" || status === "IN_PROGRESS") && template.exercises.length > 0,
-  );
-  const habitDue = assigned && optionalCoachingEnabled && items.some(({ key, kind }) =>
-    kind === "HABIT" && (!entries.has(key) || entries.get(key) === "PENDING"),
-  );
-  // The athlete dashboard already specifies a weekly check-in due Sunday.
-  const checkInDue = optionalCoachingEnabled && new Date(todayKey + "T12:00:00Z").getUTCDay() === 0 &&
-    (!latestCheckInWeek || latestCheckInWeek < weekMonday);
-  return workoutDue || habitDue || checkInDue;
+  return {
+    workouts: assigned ? workouts.filter(({ status, template }) =>
+      (status === "TODAY" || status === "IN_PROGRESS") && template.exercises.length > 0) : [],
+    habits: assigned && optionalCoachingEnabled ? items.filter(({ key, kind }) =>
+      kind === "HABIT" && (!entries.has(key) || entries.get(key) === "PENDING")) : [],
+    // Preserve the existing athlete dashboard's Sunday check-in policy.
+    checkIn: optionalCoachingEnabled && new Date(todayKey + "T12:00:00Z").getUTCDay() === 0 &&
+      (!latestCheckInWeek || latestCheckInWeek < weekMonday),
+  };
+}
+
+export function hasDueReminder(input: Parameters<typeof dueReminderItems>[0]) {
+  const { workouts, habits, checkIn } = dueReminderItems(input);
+  return workouts.length > 0 || habits.length > 0 || checkIn;
 }
 
 export async function smallJson(request: Request): Promise<unknown> {

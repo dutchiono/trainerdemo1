@@ -17,6 +17,7 @@ export default function PrivacyPage() {
           <li><strong>Accounts:</strong> name, email, phone if provided, role, and a password hash are used to set up and protect accounts. Account email may be used for sign-in and password recovery.</li>
           <li><strong>Coaching:</strong> the app stores appointments, assigned programs, workout results, nutrition targets and logs, habits, and check-ins so your coach can review your progress and respond. Some records can contain sensitive information such as weight, sleep, pain, injuries and written reflections. Information can come from you or from your coaching organization.</li>
           <li><strong>Operations:</strong> the workspace records certain account or administrative actions to help operate and troubleshoot the service.</li>
+          <li><strong>Phone reminders, if you enable them:</strong> the workspace uses your device’s push subscription and time zone to send reminders. Authorized coaching staff can see whether the push service accepted a reminder, whether you tapped it, and whether the related coaching work was recorded afterward. A tap is not proof that every notification reached your device.</li>
           <li><strong>Billing, if you use it:</strong> the workspace can store invoice and payment status and payment-provider references. Card details entered in a Stripe payment form go to Stripe.</li>
         </ul>
       </section>
@@ -27,6 +28,7 @@ export default function PrivacyPage() {
       <section>
         <h2>Services and browser storage</h2>
         <p>Hosting and account-email providers help run the workspace. If used, billing, spreadsheet and backup services may handle the information those features need. Opening an exercise video from another site can connect your browser to that video provider, which has its own privacy practices.</p>
+        <p>Reminders use the push service for your browser or device. The notification itself does not show specific coaching details. You can turn reminders off for each device under Profile → Notifications. Turning them off stops future pushes to that device; it does not remove coaching records. Reminder activity in the workspace is normally kept for up to 90 days.</p>
         <p>Sign-in cookies keep you signed in. The browser can also save preferences and unfinished onboarding answers on your device. If you use a shared device, sign out and clear the site’s browser data when you’re done. Clearing browser data does not delete information saved to your account.</p>
       </section>
       <section>
