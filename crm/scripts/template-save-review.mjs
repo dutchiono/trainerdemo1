@@ -147,6 +147,20 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     await todayHabits.getByText("Mindful breathing", { exact: true }).waitFor();
     assert.equal(await todayHabits.getByText("Evening reflection", { exact: true }).count(), 0,
       "Tomorrow’s scheduled addition must not appear as a task for today");
+    // Bring the same assigned occurrence onto today in the disposable calendar.
+    // The athlete route must now offer it, without any template save or reassign.
+    const scheduled = (await assignedItems(a.id)).find(item =>
+      item.title === "Evening reflection" && item.assignedRoutine.dayOffset === offset);
+    assert(scheduled, "The displayed date must come from the saved assignment");
+    const routineId = scheduled.assignedRoutine.id;
+    await prisma.assignedRoutine.update({ where: { id: routineId }, data: { dayOffset: offset - 1 } });
+    try {
+      await habitAthlete.reload();
+      await todayHabits.getByText("Evening reflection", { exact: true }).waitFor();
+      assert.equal(await row.locator("time").count(), 0, "A due habit no longer shows a future-date badge");
+    } finally {
+      await prisma.assignedRoutine.update({ where: { id: routineId }, data: { dayOffset: offset } });
+    }
   } finally {
     await habitAthlete.close();
   }
