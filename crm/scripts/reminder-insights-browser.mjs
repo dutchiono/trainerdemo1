@@ -7,7 +7,7 @@ export async function verifyReminderInsightsBrowser({ origin, prisma, organizati
   const now = Date.now();
   const at = (hours) => new Date(now - hours * 3_600_000);
   const dayKey = at(0).toISOString().slice(0,10);
-  const userIds = [], clientIds = [];
+  const userIds = [], clientIds = [], auditIds = [];
   const createClient = async (org, label) => {
     const u = await prisma.user.create({ data: {
       organizationId: org, email: `reminders-${label}-${suffix}@example.test`, name: label,
@@ -45,19 +45,33 @@ export async function verifyReminderInsightsBrowser({ origin, prisma, organizati
       { kind: "CHECK_IN", clientId: local.id, weekOf: dayKey },
       { kind: "HABIT", clientId: local.id, assignmentId: null, dayKey, itemKey: "new-completion" },
     ] });
+    const secondWeek = new Date(now - 7 * 86_400_000).toISOString().slice(0, 10);
     await record(local, { status: "ACCEPTED", key: "preexisting" });
+    await record(local, { status: "ACCEPTED", key: "first-check-in", also: [
+      { kind: "CHECK_IN", clientId: local.id, weekOf: secondWeek },
+    ] });
     await record(local, { status: "FAILED", key: "failed-attempt" });
     await record(outside, { status: "ACCEPTED", key: "outside-result" });
     await log(local, "new-completion", at(0.25));
     await log(local, "preexisting", at(2));
     await log(local, "failed-attempt", at(0.25));
     await log(outside, "outside-result", at(0.25));
+    // An old check-in can have a new submittedAt after editing. Only the immutable first submission counts.
+    for (const [weekOf, initialAt] of [[dayKey, at(2)], [secondWeek, at(0.25)]]) {
+      const checkIn = await prisma.checkIn.create({ data: {
+        clientId: local.id, submittedAt: at(0.25), weekOf: new Date(weekOf + "T12:00:00Z"),
+      } });
+      const audit = await prisma.auditEvent.create({ data: {
+        organizationId, action: "check_in.submitted", entityType: "CheckIn", entityId: checkIn.id, createdAt: initialAt,
+      } });
+      auditIds.push(audit.id);
+    }
     await withPage(adminBrowser, async (page) => {
       await page.goto(origin + "/insights");
       const panel = page.getByRole("region", { name: "Reminder activity", exact: true });
-      await assertRow(panel, "All reminders", ["2","1","1"]);
-      await assertRow(panel, "Habits", ["2","1","1"]);
-      await assertRow(panel, "Check-ins", ["1","1","0"]);
+      await assertRow(panel, "All reminders", ["3","1","2"]);
+      await assertRow(panel, "Habits", ["3","1","1"]);
+      await assertRow(panel, "Check-ins", ["2","1","1"]);
       await assertRow(panel, "Appointments", ["0","0","Not measured"]);
       await page.goto(origin + "/clients/" + local.id);
       const detail = page.getByRole("region", { name: "Program reminders", exact: true });
@@ -78,6 +92,7 @@ export async function verifyReminderInsightsBrowser({ origin, prisma, organizati
     });
     console.log("PASS reminder reporting: accepted/opened/completed distinctions, unique multi-target totals, preexisting/failed exclusions, per-client visibility and tenant boundaries");
   } finally {
+    await prisma.auditEvent.deleteMany({ where: { id: { in: auditIds } } });
     await prisma.client.deleteMany({ where: { id: { in: clientIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }
