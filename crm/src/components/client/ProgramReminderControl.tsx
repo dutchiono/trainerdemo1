@@ -34,7 +34,7 @@ function needsAppleHomeScreen() {
 
 async function inspectDevice(signal: AbortSignal, active: boolean): Promise<State> {
   if (needsAppleHomeScreen()) return { kind: active ? "install" : "inactive" };
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+  if (!("serviceWorker" in navigator) || typeof window.PushManager !== "function" || !("Notification" in window)) {
     return { kind: active ? "unsupported" : "inactive" };
   }
   let key: Uint8Array<ArrayBuffer> | null = null;
@@ -190,6 +190,9 @@ export function ProgramReminderControl({ active }: { active: boolean }) {
           </button>
         )}
       </div>
+      <p className="mt-2 text-xs leading-relaxed text-[var(--c-muted)]">
+        Reminders don’t show private coaching details on your lock screen. Your coach can see whether a reminder was sent or opened. Completions come from your existing coaching records.
+      </p>
       {error && <p className="mt-2 text-xs text-[var(--c-warn-ink)]" role="status">{error}</p>}
     </section>
   );
