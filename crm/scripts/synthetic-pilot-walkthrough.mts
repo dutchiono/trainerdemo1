@@ -88,6 +88,13 @@ try {
     await Promise.all([login(iv, insightsAdmin.email), login(ia, insightsAssistant.email)]);
     const { verifyInsightsSql } = await import("./insights-sql-browser.mjs");
     await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, assistantBrowser: ia, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
+    const firstHabitAthlete = await createUser("first-habit-athlete@example.test", "CLIENT");
+    try {
+      const { verifyHabitAssignmentOnboarding } = await import("./habit-assignment-onboarding-browser.mjs");
+      await verifyHabitAssignmentOnboarding({ origin, browser, phone, adminContext: iv, otherContext: bc, prisma, organizationId: org.id, adminId: insightsAdmin.id, athlete: firstHabitAthlete, password });
+    } finally {
+      await prisma.user.delete({ where: { id: firstHabitAthlete.id } });
+    }
     pass("Insights SQL: real admin UI, full workspace, assigned trainer scope, unrelated tenant isolation, client denial and bounded reports");
   } finally {
     await Promise.all([iv.close(), ia.close()]);
