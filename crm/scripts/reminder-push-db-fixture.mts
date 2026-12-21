@@ -88,7 +88,7 @@ try {
   await assigned("habit_skipped", true);
   const calls: string[] = [];
   const mockSend: NonNullable<Parameters<typeof dispatchReminderPush>[2]> = async (subscription, payload) => {
-    const message = JSON.parse(payload ?? "");
+    const message = JSON.parse(String(payload ?? ""));
     assert.equal(message.type, "trainer-reminder");
     assert.match(message.deliveryId, /^[0-9a-f-]{36}$/);
     assert.deepEqual(Object.keys(message).sort(), ["deliveryId", "reminderKind", "type"]);
