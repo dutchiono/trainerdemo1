@@ -639,11 +639,15 @@ try {
       const weeklyTargets = targetView.getByRole("region", { name: "Daily nutrition targets", exact: true });
       for (const [, , target] of dailyNutritionValues) {
         await today.getByText("Target: " + target, { exact: true }).waitFor();
-        await weeklyTargets.getByText(target, { exact: true }).waitFor();
-        assert.equal(await weeklyTargets.getByText(target, { exact: true }).count(), 1);
+        const weeklyValue = weeklyTargets.locator("dd").filter({ hasText: new RegExp(target + "$") });
+        await weeklyValue.waitFor();
+        assert.equal(await weeklyValue.count(), 1);
+        assert.equal(await weeklyValue.evaluate((el: Element) => el.lastChild?.textContent?.trim()), target);
       }
       if (actualToday.getUTCDay() !== 0) {
-        await weeklyTargets.getByTestId("weekly-nutrition-proteinGrams").getByText("200 g", { exact: true }).waitFor();
+        const updatedWeekValue = weeklyTargets.getByTestId("weekly-nutrition-proteinGrams").locator("dd").filter({ hasText: /200 g$/ });
+        await updatedWeekValue.waitFor();
+        assert.equal(await updatedWeekValue.evaluate((el: Element) => el.lastChild?.textContent?.trim()), "200 g");
       }
       assert.equal(await today.getByText("Target: 140 g", { exact: true }).count(), 0);
       assert.equal(await today.getByText("Target: 200 g", { exact: true }).count(), 0);

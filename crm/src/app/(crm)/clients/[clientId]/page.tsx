@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
+import { getCoachNutritionSummary } from "@/lib/client-experience";
+import { NutritionTargetSummary } from "@/components/NutritionTargetSummary";
 import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
 import { publicSignupVerifiedAction } from "@/lib/public-athlete-signup";
 import { PilotLeadActivationButton } from "@/components/PilotLeadActivationButton";
@@ -37,6 +39,7 @@ export default async function ClientPage({
     where: { id: clientId, organizationId: session.user.organizationId },
     include: {
       assignedTrainer: { select: { name: true } },
+      organization: { select: { timezone: true } },
       programAssignments: {
         include: {
           program: { select: { id: true, name: true, durationWeeks: true } },
@@ -86,6 +89,12 @@ export default async function ClientPage({
     },
   });
   if (!client) notFound();
+  const effectiveNutrition = await getCoachNutritionSummary({
+    organizationId: session.user.organizationId,
+    clientId: client.id,
+    timezone: client.organization.timezone,
+    personal: client.nutritionPlan,
+  });
   const canActivatePilot = mayActivatePilotLead(session.user.role)
     && client.status === "LEAD" && client.userId
     && Boolean(await prisma.auditEvent.findFirst({
@@ -384,13 +393,20 @@ export default async function ClientPage({
             </div>
           ) : <p className="mt-3 text-sm text-field-muted">No daily entries saved yet.</p>}
         </section>
-        <div id="nutrition" className="xl:col-span-2">
+        <div id="nutrition" className="space-y-3 xl:col-span-2">
+          <NutritionTargetSummary
+            targets={effectiveNutrition.targets}
+            nextChange={effectiveNutrition.nextChange}
+          />
           {!client.optionalCoachingDataOptInAt ? <section className="rounded-2xl border border-field-line bg-white p-5">
             <h2 className="text-xl font-black">Personalized nutrition</h2>
             <p className="mt-1 text-sm text-field-muted">New body measurements and personalized plans are off until the athlete opts in under You → Privacy.</p>
-          </section> : <NutritionPlanEditor
+          </section> : <details className="rounded-2xl border border-field-line bg-white">
+            <summary className="cursor-pointer px-5 py-3 text-sm font-bold">Edit this client’s targets</summary>
+            <NutritionPlanEditor
             clientId={client.id}
             initial={nutritionInitial}
+            effectiveTargets={effectiveNutrition.targets}
             history={client.nutritionHistory.map((item) => ({
               id: item.id,
               createdAt: item.createdAt.toISOString(),
@@ -401,7 +417,8 @@ export default async function ClientPage({
               fatGrams: item.fatGrams,
               weightLb: item.weightLb?.toString() || null,
             }))}
-          />}
+            />
+          </details>}
         </div>
         <section className="border-t border-red-200 pt-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-4">

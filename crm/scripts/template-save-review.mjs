@@ -211,7 +211,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   report("the athlete sees the applied habit");
 
   const { program: nutrition, routine: nutritionRoutine } = await makeRoutineTemplate("NUTRITION", "QA review nutrition");
-  const na = await assign(selected, { nutritionProgramId: nutrition.id });
+  await prisma.program.update({ where: { id: nutrition.id }, data: { nutritionDefaults: { proteinGrams: 161, carbsGrams: 205, fatGrams: 66 } } });
+  const na = await post("/api/workouts/assign", { nutritionProgramId: nutrition.id, clientId: selected.id, startsOn: shift(today, -2) }, 201);
   const nb = await assign(untouched, { nutritionProgramId: nutrition.id });
   const nutritionCard = await editTemplate("/nutrition", nutrition, nutritionRoutine);
   await addViaUI(nutritionCard, "NUTRITION", "After training snack", "1 serving");
@@ -253,6 +254,26 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert(defaultOverrides.every(row => row.value?.target === 189 && row.effectiveOn?.toISOString().slice(0, 10) === effective));
   assert.deepEqual(await assignedItems(na.id), nutritionRows);
 
+  await prisma.client.update({ where: { id: selected.id }, data: { optionalCoachingDataOptInAt: new Date() } });
+  await page.goto(origin + "/clients/" + selected.id + "#nutrition");
+  const coachNutrition = page.getByRole("region", { name: "Today’s nutrition targets", exact: true });
+  await coachNutrition.getByText("161 g", { exact: true }).waitFor();
+  await coachNutrition.getByText("205 g", { exact: true }).waitFor();
+  await coachNutrition.getByText("66 g", { exact: true }).waitFor();
+  const nextTargets = page.getByRole("region", { name: "Next nutrition target change", exact: true });
+  await nextTargets.getByText("189 g", { exact: true }).waitFor();
+  assert.equal(await nextTargets.locator("time").getAttribute("datetime"), effective);
+  await page.getByText("Edit this client’s targets", { exact: true }).click();
+  await page.getByRole("heading", { name: "Personal nutrition settings", exact: true }).waitFor();
+  await page.getByRole("checkbox", { name: "Use these targets instead of template defaults", exact: true }).check();
+  assert.equal(await page.getByLabel("Protein (g)", { exact: true }).inputValue(), "161");
+  assert.equal(await page.getByLabel("Carbs (g)", { exact: true }).inputValue(), "205");
+  assert.equal(await page.getByLabel("Fat (g)", { exact: true }).inputValue(), "66");
+  await athlete.goto(origin + "/coaching?section=nutrition");
+  await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).waitFor();
+  await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/205 g/).waitFor();
+  await athlete.getByTestId("weekly-nutrition-fatGrams").getByText(/66 g/).waitFor();
+  report("coach and athlete show the same effective nutrition targets today, with the reviewed change dated separately");
 
   const unauthorizedChange = { kind: "HABIT", programId: habit.id, mutation: {
     action: "addItem", routineId: habitRoutine.id, type: "HABIT", title: "Wrong plan must not save", target: "1 minute",
