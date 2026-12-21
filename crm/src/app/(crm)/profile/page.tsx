@@ -5,6 +5,7 @@ import { getViewMode } from "@/lib/view-mode";
 import { getClientWorkspaceData } from "@/lib/client-experience";
 import { getStripeStatus } from "@/lib/stripe";
 import { CoachingPrivacySettings } from "@/components/client/CoachingPrivacySettings";
+import { ProgramReminderControl } from "@/components/client/ProgramReminderControl";
 import { ClientProfileView } from "@/components/client/ClientProfileView";
 
 export default async function ProfilePage() {
@@ -20,11 +21,14 @@ export default async function ProfilePage() {
     previewClientId: view.previewClientId,
   });
 
+  const canManageNotifications = session.user.role === "CLIENT" && !view.previewClientId;
+
   if (!client) {
     return (
       <div className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-6">
         <h1 className="text-2xl font-black">You</h1>
         <p className="mt-2 text-sm text-[var(--c-muted)]">No athlete profile linked yet.</p>
+        {canManageNotifications && <div className="mt-4"><ProgramReminderControl active={false} /></div>}
       </div>
     );
   }
@@ -69,6 +73,7 @@ export default async function ProfilePage() {
 
   return (
     <div className="space-y-5">
+    {canManageNotifications && <ProgramReminderControl active={client.status === "ACTIVE"} />}
     {session.user.role === "CLIENT" && <CoachingPrivacySettings initialEnabled={Boolean(client.optionalCoachingDataOptInAt)} />}
     <ClientProfileView
       fullName={fullName}
