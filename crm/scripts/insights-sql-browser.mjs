@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { verifyInsightsDataBrowser } from "./insights-data-browser.mjs";
 
-export async function verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner, trainer, admin, coach, adminBrowser, trainerBrowser, outsideBrowser, athleteBrowser, browser }) {
+export async function verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner, trainer, admin, coach, adminBrowser, assistantBrowser, trainerBrowser, outsideBrowser, athleteBrowser, browser }) {
   const local = await prisma.program.create({ data: { organizationId: org.id, createdById: owner.id, name: "Insights fixture" } });
   const outside = await prisma.program.create({ data: { organizationId: outsiderOrg.id, createdById: outsideOwner.id, name: "Unrelated insights fixture" } });
   const people = [];
@@ -57,6 +58,7 @@ export async function verifyInsightsSql({ origin, prisma, org, outsiderOrg, owne
     } finally {
       await page.close();
     }
+    await verifyInsightsDataBrowser({ origin, prisma, local, outside, people, coach, adminBrowser, trainerBrowser, assistantBrowser, outsideBrowser, athleteBrowser, anonymous });
   } finally {
     await anonymous.close();
     await prisma.program.deleteMany({ where: { id: { in: [local.id, outside.id] } } });

@@ -50,7 +50,7 @@ try {
   const org = await prisma.organization.create({ data: { slug: "trainer-jon", name: "Synthetic Trainer", timezone } });
   const outsiderOrg = await prisma.organization.create({ data: { slug: "synthetic-other", name: "Other Workspace" } });
   const passwordHash = await hash(password, 8);
-  const createUser = (email: string, role: "OWNER" | "ADMIN" | "TRAINER" | "CLIENT", organizationId = org.id) => prisma.user.create({ data: { email, role, organizationId, name: email.split("@")[0], passwordHash } });
+  const createUser = (email: string, role: "OWNER" | "ADMIN" | "TRAINER" | "ASSISTANT" | "CLIENT", organizationId = org.id) => prisma.user.create({ data: { email, role, organizationId, name: email.split("@")[0], passwordHash } });
   const owner = await createUser("coach@example.test", "OWNER");
   const trainer = await createUser("trainer@example.test", "TRAINER");
   const outsider = await createUser("outsider@example.test", "OWNER", outsiderOrg.id);
@@ -82,15 +82,16 @@ try {
   }
   await Promise.all([login(cp, owner.email), login(tc, trainer.email), login(oc, outsider.email), login(bc, otherAthlete.email, "client")]);
   const insightsAdmin = await createUser("insights-admin@example.test", "ADMIN");
-  const iv = await browser.newContext(phone);
+  const insightsAssistant = await createUser("insights-assistant@example.test", "ASSISTANT");
+  const iv = await browser.newContext(phone), ia = await browser.newContext(phone);
   try {
-    await login(iv, insightsAdmin.email);
+    await Promise.all([login(iv, insightsAdmin.email), login(ia, insightsAssistant.email)]);
     const { verifyInsightsSql } = await import("./insights-sql-browser.mjs");
-    await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
+    await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, assistantBrowser: ia, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
     pass("Insights SQL: real admin UI, full workspace, assigned trainer scope, unrelated tenant isolation, client denial and bounded reports");
   } finally {
-    await iv.close();
-    await prisma.user.delete({ where: { id: insightsAdmin.id } });
+    await Promise.all([iv.close(), ia.close()]);
+    await prisma.user.deleteMany({ where: { id: { in: [insightsAdmin.id, insightsAssistant.id] } } });
   }
   const { verifySyntheticTestAthlete } = await import("./synthetic-test-athlete-api.mjs");
   await verifySyntheticTestAthlete({origin, prisma, coach: cp, trainer: tc, outsider: oc, athlete: bc, ordinaryClientId: uninvited.id});
