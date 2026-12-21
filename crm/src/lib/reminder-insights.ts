@@ -125,7 +125,7 @@ export async function loadClientReminderStatus(actor: Actor, clientId: string, n
   }).formatToParts(now).map(({ type, value }) => [type, value]));
   const nextAppointment = await prisma.calendarEvent.findFirst({
     where: { clientId, organizationId: actor.organizationId, status: "SCHEDULED", startsAt: { gt: now },
-      type: { in: client.optionalCoachingDataOptInAt ? ["SESSION", "CONSULTATION", "ROUTINE", "CHECK_IN"] : ["SESSION", "CONSULTATION", "ROUTINE"] } },
+      type: { in: client.optionalCoachingDataOptInAt ? ["SESSION", "CONSULTATION", "CHECK_IN"] : ["SESSION", "CONSULTATION"] } },
     orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: { startsAt: true },
   });
   const day = parts.year + "-" + parts.month + "-" + parts.day;
