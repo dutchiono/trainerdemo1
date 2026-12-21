@@ -72,8 +72,35 @@ export default async function AccessDirectoryPage() {
       <PageHeader
         eyebrow="SYSTEM"
         title="Access directory"
-        description="Open every staff, testing, and athlete page in production or staging."
+        description="Find the Trainer guide and links to staff and athlete pages in production and staging."
       />
+      <section id="reminder-guide" aria-labelledby="trainer-guide-title" className="mb-6 scroll-mt-16 rounded-2xl border border-field-line p-4 sm:p-6">
+        <h2 id="trainer-guide-title" className="text-xl font-black">Trainer quick guide</h2>
+        <p className="mt-1 text-sm text-field-muted">How programs, athlete controls, and reminder reporting fit together.</p>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div>
+            <h3 className="font-bold">Build and assign a program</h3>
+            <p className="mt-1 text-sm">Use <Link href="/programs" className="underline">Workout templates</Link>, <Link href="/habits" className="underline">Habit templates</Link>, or <Link href="/nutrition" className="underline">Nutrition templates</Link> to build the reusable plan. In <Link href="/client-editor" className="underline">Client programs</Link>, choose the athlete, the start date, and the templates. Client-specific changes belong on the assigned plan, not the reusable template.</p>
+            <p className="mt-2 text-sm">Athletes find assigned habits under Coaching → Habits and Today → View today’s plan, not directly on Profile. Pending onboarding doesn’t hide assigned habits. Optional coaching data controls whether the athlete can log them.</p>
+          </div>
+          <div>
+            <h3 className="font-bold">Turn on phone reminders</h3>
+            <p className="mt-1 text-sm">The athlete goes to Profile → Notifications and opts in for that device. On iPhone or iPad, they must first add DeLoCo to the Home Screen and open it from there. Android requires a supported browser and notification permission. A coach preview cannot enroll a client’s device.</p>
+            <p className="mt-2 text-sm">There’s no separate reminder calendar. Due workouts, habits, and weekly check-ins follow the assigned plan and consent. Coaching appointments follow <Link href="/calendar" className="underline">Schedule</Link>; moving or canceling an appointment changes future reminders. Newly assigned habits can be due when their schedule starts, not just because a template changed.</p>
+          </div>
+          {["OWNER","ADMIN"].includes(session.user.role) && <>
+            <div>
+              <h3 className="font-bold">See what happened in Insights</h3>
+              <p className="mt-1 text-sm">Open <Link href="/insights" className="underline">Insights</Link> for workspace-level reminder counts and the coaching Data browser. Sent means the push service accepted the request, not that the phone displayed it. Opened means the athlete tapped the notification. Completed afterward means the related work was recorded later, not that the reminder caused the completion.</p>
+              <p className="mt-2 text-sm">For one athlete, open their record under <Link href="/clients" className="underline">Clients</Link>. Review device enrollment and reminder status without opening their phone settings or changing their permission.</p>
+            </div>
+            <div>
+              <h3 className="font-bold">Test your own phone</h3>
+              <p className="mt-1 text-sm">Use <Link href="/test-accounts" className="underline">Test accounts</Link> to send a test to this device only. Keep the app installed and permission on. Confirm you actually see the test on the phone; acceptance on the admin screen alone is not a delivery check. Tests don’t count as client reminders.</p>
+            </div>
+          </>}
+        </div>
+      </section>
       <div className="grid gap-5 xl:grid-cols-2">
         {sections.map((section) => (
           <section key={section.label} className="overflow-hidden rounded-2xl border border-field-line bg-white">
