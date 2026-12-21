@@ -40,8 +40,8 @@ const statusLabels: Record<string, string> = {
   PENDING: "Claimed; no outcome recorded yet",
 };
 
-export async function ClientReminderStatus({ actor, clientId }: { actor: Actor; clientId: string }) {
-  const data = await loadClientReminderStatus(actor, clientId).catch(() => null);
+export async function ClientReminderStatus({ actor, clientId, includeDue = false }: { actor: Actor; clientId: string; includeDue?: boolean }) {
+  const data = await loadClientReminderStatus(actor, clientId, new Date(), includeDue).catch(() => null);
   return (
     <section aria-labelledby="client-reminder-heading" className={sectionClass}>
       <h2 id="client-reminder-heading" className="text-xl font-black">Program reminders</h2>
@@ -55,6 +55,10 @@ export async function ClientReminderStatus({ actor, clientId }: { actor: Actor; 
           <li><b>Next coaching appointment:</b> {data.nextAppointment ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "long", timeZone: data.timezone }).format(data.nextAppointment) : "None scheduled."}</li>
           <li><b>Latest recorded attempt:</b> {data.latest ? (statusLabels[data.latest.status] ?? "Unknown outcome") : "None recorded."} {data.latest?.openedAt ? "Opened by the athlete." : ""}</li>
         </ul>
+        {data.isActive && !includeDue && <Link href={`/clients/${clientId}?reminders=due#client-reminder-heading`} prefetch={false} className="mt-3 inline-block text-sm font-bold underline">Check what’s due today</Link>}
+        {includeDue && data.isActive && (data.due
+          ? <p className="mt-3 text-sm"><b>Due now:</b> {data.due.workouts} workouts, {data.due.habits} habits, {data.due.checkIns} weekly check-ins. {data.due.workouts + data.due.habits + data.due.checkIns === 0 ? "No unfinished program items match the reminder rules right now." : "Whether a push goes out still depends on device opt-in, the local send window, and whether today’s reminder already went out."}</p>
+          : <p role="status" className="mt-3 text-sm">Couldn’t check due items. Refresh to try again.</p>)}
         <p className="mt-3 text-sm text-field-muted">This is setup and attempt status, not a delivery guarantee or a prediction of the next send.</p>
       </> : <p role="status" className="mt-3 text-sm">Reminder status is unavailable. Try again later.</p>}
     </section>

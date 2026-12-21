@@ -1,4 +1,5 @@
 import "server-only";
+import { programReminderTargets } from "@/lib/reminder-push-dispatch";
 import { prisma } from "@/lib/prisma";
 
 export function canViewReminderInsights(role: string) {
@@ -100,7 +101,7 @@ export async function loadReminderInsights(actor: Actor, now = new Date()) {
   return { rows: (Object.keys(reminderLabels) as Category[]).map(count), limited: (rows[0]?.sampled ?? 0) > LIMIT };
 }
 
-export async function loadClientReminderStatus(actor: Actor, clientId: string, now = new Date()) {
+export async function loadClientReminderStatus(actor: Actor, clientId: string, now = new Date(), includeDue = false) {
   checkActor(actor);
   const client = await prisma.client.findFirst({
     where: { id: clientId, organizationId: actor.organizationId },
@@ -139,8 +140,19 @@ export async function loadClientReminderStatus(actor: Actor, clientId: string, n
       status: "ACTIVE", startsOn: { lte: last }, OR: [{ endsOn: null }, { endsOn: { gte: first } }] },
     select: { id: true },
   }));
+  const due = includeDue && isActive && user
+    ? await programReminderTargets(user.id, actor.organizationId, now).then((targets) => {
+        const counts = { habits: 0, workouts: 0, checkIns: 0 };
+        for (const target of targets) {
+          if (target.kind === "HABIT") counts.habits++;
+          if (target.kind === "WORKOUT") counts.workouts++;
+          if (target.kind === "CHECK_IN") counts.checkIns++;
+        }
+        return counts;
+      }).catch(() => null)
+    : null;
   return {
-    deviceCount, accountLinked: Boolean(user), isActive, hasCurrentPlan,
+    due, deviceCount, accountLinked: Boolean(user), isActive, hasCurrentPlan,
     optionalEnabled: Boolean(client.optionalCoachingDataOptInAt),
     nextAppointment: nextAppointment?.startsAt ?? null, timezone: client.organization.timezone, latest: history[0] ?? null,
   };
