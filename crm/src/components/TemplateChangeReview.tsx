@@ -71,7 +71,9 @@ export function useTemplateChangeReview(setMessage: (message: string) => void) {
       setPending(null);
       pending.onSaved(result);
       const applied = result.applied;
-      setMessage(applied === 0 ? "Template saved. No existing plans changed." : applied === 1 ? "Template saved and 1 plan updated." : `Template saved and ${applied} plans updated.`);
+      const floor = pending.preview?.fromDate;
+      setMessage(applied === 0 ? "Template saved. No existing plans changed." :
+        `Template saved. Changes scheduled for ${applied} ${applied === 1 ? "plan" : "plans"}${floor ? ` on or after ${floor}` : ""}. Today stays unchanged.`);
     }} /> : null,
   };
 }
@@ -132,7 +134,7 @@ function TemplateChangeReview({ pending, onClose, onSaved }: { pending: Pending;
           <p className="text-sm">{affected > 0
             ? `Saving will update ${affected} of ${linked} active ${linked === 1 ? "plan" : "plans"} on or after ${preview.fromDate}.`
             : "Saving this change won’t update any existing plans."}</p>
-          <p className="text-sm text-field-muted">Past logs and client-specific edits stay intact.</p>
+          <p className="text-sm text-field-muted">Today is unchanged. Past logs and client-specific edits stay intact.</p>
           {(preview.changes.length > 0 || preview.skips.length > 0) && <ul className="rounded-lg border border-field-line bg-white p-3 text-sm">
             {preview.changes.map((change, index) => <li key={index} className="mt-1 break-words">
               {verb[change.type]}: {change.label} · {change.count} {change.count === 1 ? "entry" : "entries"}
