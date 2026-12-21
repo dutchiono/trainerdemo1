@@ -402,7 +402,16 @@ try {
 
   const { verifyProgramReminderBrowser } = await import("./program-reminders-browser.mjs");
   await verifyProgramReminderBrowser({ browser, phone, athleteContext: ac, athleteId: user.id, origin });
-  pass("Today program reminders honor Home Screen guidance, opt-in, denial, reload, account-owned status and opt-out");
+  const leadNotifications = await bc.newPage();
+  try {
+    await leadNotifications.goto(origin + "/profile#notifications");
+    const panel = leadNotifications.getByRole("region", { name: "Notifications", exact: true });
+    await panel.getByText(/available when your athlete account is active/).waitFor();
+    assert.equal(await panel.getByRole("button", { name: "Enable reminders" }).count(), 0);
+  } finally {
+    await leadNotifications.close();
+  }
+  pass("Today links to Profile notifications; phone setup, opt-in boundaries, device opt-out and inactive account guidance pass");
 
 
   const reviewPage = await cp.newPage();
