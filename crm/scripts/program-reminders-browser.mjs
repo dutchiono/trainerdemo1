@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 // service worker subscription transport, and server responses are fixture-only here; the
 // backend tests cover account ownership separately, and neither suite sends real push messages.
 export async function verifyProgramReminderBrowser({ browser, phone, athleteContext, athleteId, origin }) {
-  const context = await browser.newContext({ ...phone, timezoneId: "Asia/Tokyo", storageState: await athleteContext.storageState() });
+  const context = await browser.newContext({ ...phone, timezoneId: "Asia/Tokyo", serviceWorkers: "block", storageState: await athleteContext.storageState() });
   try {
     await context.addInitScript((accountId) => {
       // Other walkthrough cases exercise the first-run guide. Don't let the modal
@@ -76,36 +76,47 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
       return route.fulfill({ json: { enabled: bound } });
     });
 
-    const page = await context.newPage();
+    let page = await context.newPage();
     configured = false;
     await page.goto(origin + "/dashboard");
     assert.equal(await page.getByRole("button", { name: "Enable reminders" }).count(), 0);
     await page.getByRole("link", { name: "Notification settings" }).click();
     await page.waitForURL(origin + "/profile#notifications");
-    const panel = page.getByRole("region", { name: "Notifications", exact: true });
+    let panel = page.getByRole("region", { name: "Notifications", exact: true });
+    const enable = () => panel.getByRole("button", { name: "Enable reminders" });
+    const disable = () => panel.getByRole("button", { name: "Turn off reminders" });
+    async function reopenProfile() {
+      // WebKit's page process repeatedly crashed when reloading the same
+      // hash route after mutating mocked browser globals. A fresh tab keeps
+      // the signed-in context and device state, but builds the profile anew.
+      const next = await context.newPage();
+      await next.goto(origin + "/profile#notifications");
+      await page.close();
+      page = next;
+      panel = page.getByRole("region", { name: "Notifications", exact: true });
+    }
     await panel.getByText(/currently unavailable/).waitFor();
     await page.evaluate(() => localStorage.setItem("qa-no-push", "1"));
-    await page.reload();
+    await reopenProfile();
     await panel.getByText(/doesn’t support push notifications/).waitFor();
     assert.equal(await panel.getByRole("button").count(), 0);
     await page.evaluate(() => localStorage.removeItem("qa-no-push"));
     configured = true;
-    await page.reload();
-    const enable = panel.getByRole("button", { name: "Enable reminders" });
-    await enable.waitFor();
+    await reopenProfile();
+    await enable().waitFor();
 
     if (/iPhone|iPad/i.test(phone.userAgent)) {
       await page.evaluate(() => localStorage.setItem("qa-no-home-screen", "1"));
-      await page.reload();
+      await reopenProfile();
       await panel.getByText(/add DeLoCo to your Home Screen/).waitFor();
-      assert.equal(await enable.count(), 0);
+      assert.equal(await enable().count(), 0);
       await page.evaluate(() => localStorage.removeItem("qa-no-home-screen"));
-      await page.reload();
-      await enable.waitFor();
+      await reopenProfile();
+      await enable().waitFor();
     }
 
     await page.evaluate(() => localStorage.setItem("qa-push-next-permission", "denied"));
-    await enable.click();
+    await enable().click();
     await panel.getByText(/Notifications are blocked/).waitFor();
     assert.equal(optIns, 0, "a denied OS prompt must not opt in");
 
@@ -113,31 +124,30 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
       localStorage.removeItem("qa-push-permission");
       localStorage.setItem("qa-push-next-permission", "granted");
     });
-    await page.reload();
-    await enable.click();
-    const disable = panel.getByRole("button", { name: "Turn off reminders" });
-    await disable.waitFor();
+    await reopenProfile();
+    await enable().click();
+    await disable().waitFor();
     assert.equal(optIns, 1);
-    await page.reload();
-    await disable.waitFor();
+    await reopenProfile();
+    await disable().waitFor();
 
     // A browser subscription alone is not evidence of consent for the active account.
     bound = false;
-    await page.reload();
-    await enable.waitFor();
+    await reopenProfile();
+    await enable().waitFor();
     assert.equal(optIns, 1, "reload cannot subscribe a different account");
     bound = true;
     configured = false;
-    await page.reload();
+    await reopenProfile();
     await panel.getByText(/You can still turn them off for this device/).waitFor();
-    await disable.click();
+    await disable().click();
     await panel.getByText(/currently unavailable/).waitFor();
     configured = true;
-    await page.reload();
-    await enable.waitFor();
+    await reopenProfile();
+    await enable().waitFor();
     assert.equal(optOuts, 1);
-    await page.reload();
-    await enable.waitFor();
+    await reopenProfile();
+    await enable().waitFor();
   } finally {
     await context.close();
   }
