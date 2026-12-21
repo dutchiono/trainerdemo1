@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
-import { getClientWorkspaceData } from "@/lib/client-experience";
+import { getCoachNutritionSummary } from "@/lib/client-experience";
 import { NutritionTargetSummary } from "@/components/NutritionTargetSummary";
 import { NutritionPlanEditor } from "@/components/NutritionPlanEditor";
 import { publicSignupVerifiedAction } from "@/lib/public-athlete-signup";
@@ -39,6 +39,7 @@ export default async function ClientPage({
     where: { id: clientId, organizationId: session.user.organizationId },
     include: {
       assignedTrainer: { select: { name: true } },
+      organization: { select: { timezone: true } },
       programAssignments: {
         include: {
           program: { select: { id: true, name: true, durationWeeks: true } },
@@ -88,13 +89,11 @@ export default async function ClientPage({
     },
   });
   if (!client) notFound();
-  // Reuse the athlete workspace's assignment selection, timezone and target resolver.
-  const { programData } = await getClientWorkspaceData({
+  const effectiveNutrition = await getCoachNutritionSummary({
     organizationId: session.user.organizationId,
-    userId: session.user.id,
-    role: session.user.role,
-    previewClientId: client.id,
-    includeNextNutritionChange: true,
+    clientId: client.id,
+    timezone: client.organization.timezone,
+    personal: client.nutritionPlan,
   });
   const canActivatePilot = mayActivatePilotLead(session.user.role)
     && client.status === "LEAD" && client.userId
@@ -396,8 +395,8 @@ export default async function ClientPage({
         </section>
         <div id="nutrition" className="space-y-3 xl:col-span-2">
           <NutritionTargetSummary
-            targets={programData?.nutritionTargets ?? nutrition ?? {}}
-            nextChange={programData?.nextNutritionChange}
+            targets={effectiveNutrition.targets}
+            nextChange={effectiveNutrition.nextChange}
           />
           {!client.optionalCoachingDataOptInAt ? <section className="rounded-2xl border border-field-line bg-white p-5">
             <h2 className="text-xl font-black">Personalized nutrition</h2>
@@ -407,6 +406,7 @@ export default async function ClientPage({
             <NutritionPlanEditor
             clientId={client.id}
             initial={nutritionInitial}
+            effectiveTargets={effectiveNutrition.targets}
             history={client.nutritionHistory.map((item) => ({
               id: item.id,
               createdAt: item.createdAt.toISOString(),

@@ -2,7 +2,7 @@ import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 export { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
-import { findNextNutritionChange, resolvedNutritionTargets, type NutritionTargetChange, type NutritionTargets } from "@/lib/template-nutrition-targets";
+import { findNextNutritionChange, nutritionTemplateCategory, resolvedNutritionTargets, type NutritionTargets, type PersonalNutrition } from "@/lib/template-nutrition-targets";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { resolveAssignedRoutines } from "@/lib/assigned-routine-resolution";
 import { prisma } from "@/lib/prisma";
@@ -207,6 +207,50 @@ export function buildWeekSlots(args: {
   });
 }
 
+
+const currentAssignmentWhere = (today: string) => ({ status: "ACTIVE", startsOn: { lte: new Date(today + "T23:59:59Z") } }) as const;
+const currentAssignmentOrder = { startsOn: "desc" } as const;
+
+/** Coach client detail needs the same macro context as Today, not the full athlete workspace. */
+export async function getCoachNutritionSummary(args: {
+  organizationId: string; clientId: string; timezone: string; personal: PersonalNutrition | null;
+}) {
+  const today = zonedDateKey(new Date(), args.timezone);
+  const assignment = await prisma.programAssignment.findFirst({
+    where: { ...currentAssignmentWhere(today), clientId: args.clientId, client: { organizationId: args.organizationId } },
+    orderBy: currentAssignmentOrder,
+    select: {
+      startsOn: true, endsOn: true, weekOffset: true, templateSnapshot: true,
+      program: { select: { durationWeeks: true } },
+      nutritionProgram: { select: { nutritionDefaults: true } },
+      overrides: {
+        where: { targetId: null, category: { in: ["NUTRITION", nutritionTemplateCategory] } },
+        select: { id: true, category: true, field: true, targetId: true, value: true, action: true, scope: true, weekNumber: true, effectiveOn: true, createdAt: true, revision: true },
+      },
+    },
+  });
+  if (!assignment) return { targets: resolvedNutritionTargets(null, args.personal, [], today, 1) };
+  const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
+  const durationWeeks = nutritionAssignmentDuration(snapshot, assignment.program.durationWeeks);
+  const week = currentAssignmentWeek(assignment, today, durationWeeks);
+  const defaults = nutritionAssignmentDefaults(snapshot, assignment.nutritionProgram);
+  const targets = resolvedNutritionTargets(defaults, args.personal, assignment.overrides, today, week);
+  return {
+    targets,
+    nextChange: findNextNutritionChange({ defaults, personal: args.personal, overrides: assignment.overrides,
+      startsOn: assignment.startsOn, endsOn: assignment.endsOn, weekOffset: assignment.weekOffset,
+      durationWeeks, today, currentTargets: targets }),
+  };
+}
+
+const nutritionAssignmentDuration = (snapshot: ReturnType<typeof parseAssignmentSnapshot>, programWeeks: number | null) =>
+  snapshot?.workout?.durationWeeks || programWeeks || 4;
+const nutritionAssignmentDefaults = (
+  snapshot: ReturnType<typeof parseAssignmentSnapshot>, nutritionProgram: { nutritionDefaults: unknown } | null,
+) => (snapshot?.nutrition || nutritionProgram)?.nutritionDefaults;
+const currentAssignmentWeek = (assignment: { startsOn: Date; weekOffset: number }, today: string, durationWeeks: number) =>
+  programWeek(computeCurrentProgramWeek(assignment.startsOn, today, durationWeeks), assignment.weekOffset, durationWeeks);
+
 export async function getClientWorkspaceData(args: {
   organizationId: string;
   userId: string;
@@ -215,7 +259,6 @@ export async function getClientWorkspaceData(args: {
   weekNumber?: number;
   includeWorkoutHistory?: boolean;
   includeHabitSchedule?: boolean;
-  includeNextNutritionChange?: boolean;
   now?: Date;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
@@ -265,7 +308,7 @@ export async function getClientWorkspaceData(args: {
         take: 6,
       },
       programAssignments: {
-        where: { status: "ACTIVE", startsOn: { lte: new Date(`${todayKey}T23:59:59Z`) } },
+        where: currentAssignmentWhere(todayKey),
         include: {
           program: {
             include: {
@@ -298,7 +341,7 @@ export async function getClientWorkspaceData(args: {
           assignedWorkoutTemplates: { include: { exercises: { orderBy: { sortOrder: "asc" } } }, orderBy: { sortOrder: "asc" } },
           assignedRoutines: { include: { items: { where: { active: true }, orderBy: { sortOrder: "asc" } } }, orderBy: [{ dayOffset: "asc" }, { sortOrder: "asc" }] },
         },
-        orderBy: { startsOn: "desc" },
+        orderBy: currentAssignmentOrder,
         take: 1,
       },
     },
@@ -312,9 +355,9 @@ export async function getClientWorkspaceData(args: {
   const assignment = client.programAssignments[0] || null;
   const templateSnapshot = parseAssignmentSnapshot(assignment?.templateSnapshot);
   const workoutSource = templateSnapshot?.workout || assignment?.program || null;
-  const durationWeeks = workoutSource?.durationWeeks || assignment?.program.durationWeeks || 4;
+  const durationWeeks = nutritionAssignmentDuration(templateSnapshot, assignment?.program.durationWeeks ?? null);
   const currentWeek = assignment
-    ? programWeek(computeCurrentProgramWeek(assignment.startsOn, todayKey, durationWeeks), assignment.weekOffset, durationWeeks)
+    ? currentAssignmentWeek(assignment, todayKey, durationWeeks)
     : 1;
   const requestedWeek = Math.max(1, Math.min(durationWeeks, args.weekNumber || currentWeek));
   const revisions = assignment?.workoutEnabled ? workoutSource?.workoutRevisions || [] : [];
@@ -347,7 +390,6 @@ export async function getClientWorkspaceData(args: {
     routines: { id: string; name: string; dayOffset: number; items: { id: string; type: string; title: string; target: string | null; instructions: string | null }[] }[];
     nutritionTargets: NutritionTargets;
     nutritionTargetsByDate: Record<string, NutritionTargets>;
-    nextNutritionChange?: NutritionTargetChange;
     habitSchedule?: HabitScheduleGroup[];
   } | null = null;
 
@@ -470,8 +512,8 @@ export async function getClientWorkspaceData(args: {
     });
 
     const nutritionSource = templateSnapshot?.nutrition || assignment.nutritionProgram;
+    const nutritionDefaults = nutritionAssignmentDefaults(templateSnapshot, assignment.nutritionProgram);
     const habitSource = templateSnapshot?.habits || assignment.habitProgram;
-    const nutritionToday = resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, todayKey, currentWeek);
     const sourceRoutines = resolveAssignedRoutines(assignment.assignedRoutines, {
       NUTRITION: nutritionSource?.routines ?? [],
       HABIT: habitSource?.routines ?? [],
@@ -523,19 +565,8 @@ export async function getClientWorkspaceData(args: {
         const overrides = routine.items[0]?.type === "NUTRITION" ? nutritionOverrides : habitOverrides;
         return { ...routine, items: routine.items.map((item) => ({ ...item, title: String(overrides.get(`${item.id}:title`) ?? item.title), target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null, instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null })) };
       }),
-      nutritionTargets: nutritionToday,
-      nextNutritionChange: args.includeNextNutritionChange ? findNextNutritionChange({
-        defaults: nutritionSource?.nutritionDefaults,
-        personal: client.nutritionPlan,
-        overrides: assignment.overrides,
-        startsOn: assignment.startsOn,
-        endsOn: assignment.endsOn,
-        durationWeeks,
-        weekOffset: assignment.weekOffset,
-        today: todayKey,
-        currentTargets: nutritionToday,
-      }) : undefined,
-      nutritionTargetsByDate: Object.fromEntries(currentWeekSlots.map(slot => [slot.dateKey, resolvedNutritionTargets(nutritionSource?.nutritionDefaults, client.nutritionPlan, assignment.overrides, slot.dateKey, currentWeek)])),
+      nutritionTargets: resolvedNutritionTargets(nutritionDefaults, client.nutritionPlan, assignment.overrides, todayKey, currentWeek),
+      nutritionTargetsByDate: Object.fromEntries(currentWeekSlots.map(slot => [slot.dateKey, resolvedNutritionTargets(nutritionDefaults, client.nutritionPlan, assignment.overrides, slot.dateKey, currentWeek)])),
     };
   }
 
