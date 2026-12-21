@@ -133,7 +133,23 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.deepEqual(await assignedItems(a.id), oldA, "Preview must not mutate assigned data");
   assert.deepEqual(await assignedItems(b.id), oldB);
   await confirm();
-  await page.getByText("Template saved and 2 plans updated.", { exact: true }).waitFor();
+  await page.getByText("Template saved. Changes scheduled for 2 plans on or after " + effective + ". Today stays unchanged.", { exact: true }).waitFor();
+  const habitAthlete = await openSelectedAthlete();
+  try {
+    await habitAthlete.goto(origin + "/coaching?section=habits");
+    const schedule = habitAthlete.locator("section").filter({ has: habitAthlete.getByRole("heading", { name: "Habit schedule", exact: true }) });
+    const row = schedule.locator("summary").filter({ hasText: "Evening reflection" });
+    await row.waitFor();
+    assert.equal(await row.locator("time").getAttribute("datetime"), effective);
+    const todayHabits = habitAthlete.locator("section").filter({
+      has: habitAthlete.getByRole("heading", { name: "Today’s habits", exact: true }),
+    });
+    await todayHabits.getByText("Mindful breathing", { exact: true }).waitFor();
+    assert.equal(await todayHabits.getByText("Evening reflection", { exact: true }).count(), 0,
+      "Tomorrow’s scheduled addition must not appear as a task for today");
+  } finally {
+    await habitAthlete.close();
+  }
   const after = await assignedItems(a.id);
   const second = after.filter(item => item.title === "Evening reflection");
   assert.deepEqual(second.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),

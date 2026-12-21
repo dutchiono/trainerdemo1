@@ -519,6 +519,9 @@ export async function getClientWorkspaceData(args: {
       HABIT: habitSource?.routines ?? [],
     });
     const habitSchedule = args.includeHabitSchedule ? (() => {
+      const startsOn = assignment.startsOn.toISOString().slice(0, 10);
+      const endsOn = assignment.endsOn?.toISOString().slice(0, 10);
+      const firstMonday = mondayOfWeek(startsOn);
       const overridesByWeek = new Map<number, ReturnType<typeof resolvedOverrides>>();
       return groupHabitSchedule(sourceRoutines.flatMap((routine) => {
         const week = Math.floor(routine.dayOffset / 7) + 1;
@@ -529,16 +532,17 @@ export async function getClientWorkspaceData(args: {
         const otherMove = week !== currentWeek && assignment.workoutEnabled ? assignment.coachingDayMoves.find((move) =>
           move.weekNumber === week && move.sourceDayNumber === sourceDay && move.mode === "WHOLE_DAY") : null;
         const day = currentSlot?.dayNumber ?? (otherMove ? isoDayOfWeek(otherMove.scheduledFor.toISOString().slice(0, 10)) : sourceDay);
+        const date = addDays(firstMonday, (week - 1) * 7 + day - 1);
         const today = week === currentWeek && Boolean(currentWeekSlots.find((slot) => slot.dayNumber === day)?.isToday);
         const overrides = overridesByWeek.get(week) ?? resolvedOverrides(assignment.overrides, "HABIT", week);
         overridesByWeek.set(week, overrides);
         return routine.items.filter((item) => item.type === "HABIT").map((item) => ({
-          week, day, today,
+          week, day, today, date: date >= startsOn && (!endsOn || date <= endsOn) && week <= durationWeeks ? date : "",
           title: String(overrides.get(`${item.id}:title`) ?? item.title),
           target: (overrides.get(`${item.id}:target`) ?? item.target) as string | null,
           instructions: (overrides.get(`${item.id}:instructions`) ?? item.instructions) as string | null,
         }));
-      }), currentWeek);
+      }), todayKey);
     })() : undefined;
     const sourceNames = [assignment.workoutEnabled ? workoutSource?.name : null, nutritionSource?.name, habitSource?.name].filter((item): item is string => Boolean(item));
     programData = {

@@ -99,6 +99,9 @@ export default async function CoachingPage({
       value: value == null ? "Not set" : `${value} ${unit}`,
     })) }];
   }) : [];
+  const habitDateLabel = (date: string) => new Intl.DateTimeFormat("en-US", {
+    weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
+  }).format(new Date(date + "T12:00:00Z"));
   const hasMixedNutritionTargets = weeklyNutrition.some(({ groups }) => groups.length > 1);
 
   const itemsForSlot = (
@@ -324,12 +327,13 @@ export default async function CoachingPage({
       {section === "habits" && (
         <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
           <h2 className="text-base font-black text-[var(--c-ink)]">Habit schedule</h2>
-          <p className="mt-1 text-xs text-[var(--c-muted)]">Open a habit to see its programmed weeks and any target changes.</p>
+          <p className="mt-1 text-xs text-[var(--c-muted)]">Only habits due today appear above. Open a habit to see its scheduled days and target changes.</p>
           <div className="mt-3 divide-y divide-[var(--c-border)]">
             {(programData?.habitSchedule ?? []).map((habit) => (
               <details key={habit.key} className="py-3">
                 <summary className="cursor-pointer text-sm font-bold text-[var(--c-ink)]">
                   {habit.title}{habit.target && <span className="ml-2 font-normal text-[var(--c-muted)]">{habit.target}</span>}
+                  {habit.nextDate && <span className="ml-2 font-normal text-[var(--c-muted)]">Next: <time dateTime={habit.nextDate}>{habitDateLabel(habit.nextDate)}</time></span>}
                 </summary>
                 <ul className="mt-2 space-y-2 pl-4 text-sm text-[var(--c-muted)]">
                   {habit.blocks.map((block) => (
