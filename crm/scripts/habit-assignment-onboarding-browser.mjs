@@ -15,13 +15,12 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
   const onboarding = existing ? null : await prisma.onboardingTemplate.create({ data: { organizationId, content: { billing: { enabled: false } } } });
   const athleteContext = await browser.newContext(phone);
   const coach = await adminContext.newPage();
-  const view = await athleteContext.newPage();
+  let view = await athleteContext.newPage();
   const other = await otherContext.newPage();
   const privacy = view.getByRole("switch", { name: "Optional coaching data" });
-  const plan = view.getByRole("button", { name: /^(View|Start|Resume) today's plan$/ });
   async function openToday(canLog) {
     await view.goto(origin + "/dashboard");
-    await plan.click();
+    await view.getByRole("button", { name: /^(View|Start|Resume) today's plan$/ }).click();
     await view.getByText(habit, { exact: true }).first().waitFor();
     const log = view.getByLabel("Actual or note (optional)", { exact: true });
     if (canLog) await log.waitFor();
@@ -90,6 +89,11 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
     assert.equal(await privacy.getAttribute("aria-checked"), "false");
     await privacy.click();
     await view.getByText("Optional coaching data is on.", { exact: true }).waitFor();
+    // Verify the persisted preference in a fresh tab, independent of the profile refresh.
+    assert((await prisma.client.findUniqueOrThrow({ where: { id: client.id }, select: { optionalCoachingDataOptInAt: true } })).optionalCoachingDataOptInAt);
+    const profile = view;
+    view = await athleteContext.newPage();
+    await profile.close();
     await openToday(true);
     await checkSchedule(true);
     assert.equal(await prisma.dailyCoachingLog.count({ where: { clientId: client.id } }), 0);
