@@ -295,7 +295,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.equal(await nextTargets.locator("time").getAttribute("datetime"), effective);
   await page.getByText("Edit this client’s targets", { exact: true }).click();
   await page.getByRole("heading", { name: "Personal nutrition settings", exact: true }).waitFor();
-  await page.getByRole("checkbox", { name: "Use these targets instead of template defaults", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Edit macro amounts manually", exact: true }).check();
   assert.equal(await page.getByLabel("Protein (g)", { exact: true }).inputValue(), "161");
   assert.equal(await page.getByLabel("Carbs (g)", { exact: true }).inputValue(), "205");
   assert.equal(await page.getByLabel("Fat (g)", { exact: true }).inputValue(), "66");
@@ -304,6 +304,43 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/205 g/).waitFor();
   await athlete.getByTestId("weekly-nutrition-fatGrams").getByText(/66 g/).waitFor();
   report("coach and athlete show the same effective nutrition targets today, with the reviewed change dated separately");
+  // Jon's actual flow: calculated macros are visible, no manual checkbox,
+  // and saving must apply them to the existing client plan, not just history.
+  const manual = page.getByRole("checkbox", { name: "Edit macro amounts manually", exact: true });
+  await manual.uncheck();
+  await page.getByLabel("Weight (lb)", { exact: true }).fill("230");
+  const fields = [["Calories","caloriesTarget","kcal","Calories"],["Protein (g)","proteinGrams","g","Protein"],["Carbs (g)","carbsGrams","g","Carbs"],["Fat (g)","fatGrams","g","Fat"],["Water (oz)","waterOunces","oz","Water"]];
+  const values = {};
+  for (const [label,key] of fields) values[key] = Number(await page.getByLabel(label,{exact:true}).inputValue());
+  const saveResponse = page.waitForResponse(r => r.url() === origin + "/api/nutrition/" + selected.id && r.request().method() === "PUT");
+  await page.getByRole("button",{name:"Save and apply targets",exact:true}).click();
+  const applied = await responseJSON(await saveResponse, 200);
+  assert.equal(applied.matchesEffective,true);
+  await page.getByText("Nutrition targets applied to this athlete.",{exact:true}).waitFor();
+  const saved = await prisma.nutritionPlan.findUniqueOrThrow({where:{clientId:selected.id}});
+  assert.equal(saved.coachOverride,true);
+  for (const [,key,unit] of fields) {
+    assert.equal(saved[key],values[key]);
+    await coachNutrition.getByText(values[key]+" "+unit,{exact:true}).first().waitFor();
+  }
+  await athlete.goto(origin + "/dashboard");
+  await athlete.getByRole("button",{name:/^(Start|View|Resume) today's plan$/}).click();
+  for (const [,key,unit,title] of fields) {
+    const row = athlete.locator("li").filter({has:athlete.getByText(title,{exact:true})});
+    await row.getByText("Target: "+values[key]+" "+unit,{exact:true}).waitFor();
+  }
+  await athlete.goto(origin + "/coaching?section=nutrition");
+  for (const [,key,unit] of fields) await athlete.getByTestId("weekly-nutrition-"+key).getByText(values[key]+" "+unit,{exact:true}).first().waitFor();
+  // A deliberate source switch restores inherited values and keeps shared changes.
+  await page.getByRole("button",{name:"Use template targets",exact:true}).click();
+  await page.getByText("Nutrition saved. This athlete follows template targets where set.",{exact:true}).waitFor();
+  await coachNutrition.getByText("205 g",{exact:true}).waitFor();
+  assert.equal((await prisma.nutritionPlan.findUniqueOrThrow({where:{clientId:selected.id}})).coachOverride,false);
+  await athlete.goto(origin + "/coaching?section=nutrition");
+  await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).waitFor();
+  await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/205 g/).waitFor();
+  report("saving calculator values updates the existing athlete Today and week view; explicit inheritance restores template defaults");
+
 
   const unauthorizedChange = { kind: "HABIT", programId: habit.id, mutation: {
     action: "addItem", routineId: habitRoutine.id, type: "HABIT", title: "Wrong plan must not save", target: "1 minute",
