@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
@@ -114,6 +114,8 @@ export function ClientProfileView({
   invoices,
   subscriptions = [],
   canManageBillingPortal = false,
+  deviceSettings,
+  privacySettings,
 }: {
   fullName: string;
   initials: string;
@@ -128,6 +130,8 @@ export function ClientProfileView({
   invoices: InvoiceItem[];
   subscriptions?: SubscriptionItem[];
   canManageBillingPortal?: boolean;
+  deviceSettings?: ReactNode;
+  privacySettings?: ReactNode;
 }) {
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState("");
@@ -191,6 +195,8 @@ export function ClientProfileView({
           </p>
         </div>
       </section>
+
+      {deviceSettings}
 
       {/* Progress Trends */}
       <section className="space-y-3">
@@ -374,6 +380,8 @@ export function ClientProfileView({
           )}
         </section>
       )}
+
+      {privacySettings}
 
       {/* Account Actions */}
       <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-5 shadow-[var(--c-shadow)] space-y-3">

@@ -6,6 +6,7 @@ import { getClientWorkspaceData } from "@/lib/client-experience";
 import { getStripeStatus } from "@/lib/stripe";
 import { CoachingPrivacySettings } from "@/components/client/CoachingPrivacySettings";
 import { ProgramReminderControl } from "@/components/client/ProgramReminderControl";
+import { PwaInstallControl } from "@/components/PwaRegister";
 import { ClientProfileView } from "@/components/client/ClientProfileView";
 
 export default async function ProfilePage() {
@@ -28,7 +29,7 @@ export default async function ProfilePage() {
       <div className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-6">
         <h1 className="text-2xl font-black">You</h1>
         <p className="mt-2 text-sm text-[var(--c-muted)]">No athlete profile linked yet.</p>
-        {canManageNotifications && <div className="mt-4"><ProgramReminderControl active={false} /></div>}
+        <div className="mt-4 space-y-4"><PwaInstallControl /><ProgramReminderControl active={false} preview={!canManageNotifications} /></div>
       </div>
     );
   }
@@ -73,9 +74,10 @@ export default async function ProfilePage() {
 
   return (
     <div className="space-y-5">
-    {canManageNotifications && <ProgramReminderControl active={client.status === "ACTIVE"} />}
-    {session.user.role === "CLIENT" && <CoachingPrivacySettings initialEnabled={Boolean(client.optionalCoachingDataOptInAt)} />}
+
     <ClientProfileView
+      deviceSettings={<div className="space-y-3"><PwaInstallControl /><ProgramReminderControl active={client.status === "ACTIVE"} preview={!canManageNotifications} /></div>}
+      privacySettings={canManageNotifications && <CoachingPrivacySettings initialEnabled={Boolean(client.optionalCoachingDataOptInAt)} />}
       fullName={fullName}
       initials={initials}
       email={client.email}

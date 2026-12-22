@@ -78,11 +78,16 @@ function statusText(device: State): string {
   }
 }
 
-export function ProgramReminderControl({ active }: { active: boolean }) {
+export function ProgramReminderControl({ active, preview = false }: { active: boolean; preview?: boolean }) {
+  if (preview) return <section id="notifications" aria-label="Notifications" className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4"><h2 className="text-sm font-bold text-[var(--c-ink)]">Notifications</h2><p className="mt-1 text-xs leading-relaxed text-[var(--c-muted)]">You’re in a trainer preview. Sign in with an active athlete account to enable reminders on your device. Trainers can send a private delivery test from Test accounts.</p></section>;
+  return <AthleteReminderControl active={active} />;
+}
+function AthleteReminderControl({ active }: { active: boolean }) {
   const [device, setDevice] = useState<State>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
+  const [test, setTest] = useState("");
 
   useEffect(() => {
     if (busy) return;
@@ -168,6 +173,13 @@ export function ProgramReminderControl({ active }: { active: boolean }) {
     }
   }
 
+  async function testNotification() {
+    if (device.kind !== "ready" || !device.enabled || device.blocked || device.inactive) return;
+    try {
+      await device.registration.showNotification("DeLoCo Training", { body: "Local notification test. This checks your device display, not server delivery.", icon: "/icon.svg", tag: "deloco-test-reminder" });
+      setTest("Test displayed on this device. Check your notification shade.");
+    } catch { setTest("Could not show the test. Check your browser and device notification settings."); }
+  }
   const buttonClass = "min-h-11 shrink-0 rounded-full border border-[var(--c-border)] px-4 py-2 text-xs font-semibold text-[var(--c-ink)] disabled:opacity-50";
 
   return (
@@ -190,6 +202,7 @@ export function ProgramReminderControl({ active }: { active: boolean }) {
           </button>
         )}
       </div>
+      {device.kind === "ready" && device.enabled && !device.blocked && !device.inactive && <div className="mt-3"><button type="button" className={buttonClass} onClick={() => void testNotification()}>Test notification on this device</button><p className="mt-1 text-xs text-[var(--c-muted)]">Checks your device notification display, not server push delivery.</p>{test && <p role="status" className="mt-1 text-xs text-[var(--c-muted)]">{test}</p>}</div>}
       <p className="mt-2 text-xs leading-relaxed text-[var(--c-muted)]">
         Reminders don’t show private coaching details on your lock screen. Your coach can see whether a reminder was sent or opened. Completions come from your existing coaching records.
       </p>

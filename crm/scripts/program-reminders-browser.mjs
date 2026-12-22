@@ -44,7 +44,7 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
       Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
         register: async (path) => {
           if (path !== "/sw.js") throw new Error("Unexpected service worker");
-          return { active: true, pushManager: manager };
+          return { active: true, pushManager: manager, showNotification: async (_title, options) => { localStorage.setItem("qa-local-notification", options.tag); } };
         },
         getRegistration: async () => localStorage.getItem("qa-push-subscription") ? { active: true, pushManager: manager } : undefined,
       } });
@@ -96,6 +96,28 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
       panel = page.getByRole("region", { name: "Notifications", exact: true });
     }
     await panel.getByText(/currently unavailable/).waitFor();
+    const profileHeading = page.getByRole("heading", {name: "You", exact: true});
+    const privacy = page.getByRole("heading", {name: "Optional coaching data", exact: true});
+    assert((await profileHeading.boundingBox()).y < (await panel.boundingBox()).y);
+    assert((await panel.boundingBox()).y < (await privacy.boundingBox()).y);
+    const help = page.getByRole("button",{name:"Help: restart athlete guide"});
+    const tactile = page.getByRole("switch",{name:/Turn sounds and haptics/});
+    await tactile.scrollIntoViewIfNeeded();
+    assert.equal(await help.evaluate(el=>getComputedStyle(el).position),"static");
+    assert((await help.boundingBox()).y >= (await tactile.boundingBox()).y + (await tactile.boundingBox()).height);
+    if (!/iPhone|iPad/i.test(phone.userAgent)) {
+      await page.evaluate(() => {
+        localStorage.setItem("qa-no-home-screen","1");
+        const event=new Event("beforeinstallprompt",{cancelable:true});
+        Object.defineProperties(event,{prompt:{value:async()=>localStorage.setItem("qa-install-clicked","1")},userChoice:{value:Promise.resolve({outcome:"dismissed"})}});
+        window.dispatchEvent(event);
+        window.dispatchEvent(new Event("focus"));
+      });
+      const install = page.getByRole("region",{name:"Install app",exact:true});
+      await install.getByRole("button",{name:"Install DeLoCo",exact:true}).click();
+      assert.equal(await page.evaluate(()=>localStorage.getItem("qa-install-clicked")),"1");
+      await install.getByText(/Install dismissed/).waitFor();
+    }
     await page.evaluate(() => localStorage.setItem("qa-no-push", "1"));
     await reopenProfile();
     await panel.getByText(/doesn’t support push notifications/).waitFor();
@@ -128,6 +150,10 @@ export async function verifyProgramReminderBrowser({ browser, phone, athleteCont
     await enable().click();
     await disable().waitFor();
     assert.equal(optIns, 1);
+    await panel.getByRole("button",{name:"Test notification on this device"}).click();
+    await panel.getByText(/Test displayed on this device/).waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("qa-local-notification")),"deloco-test-reminder");
+    assert.equal(optIns,1,"local test does not subscribe or send remote push");
     await reopenProfile();
     await disable().waitFor();
 
