@@ -324,6 +324,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     await coachNutrition.getByText(values[key]+" "+unit,{exact:true}).first().waitFor();
   }
   await athlete.goto(origin + "/dashboard");
+  const guide = athlete.getByRole("dialog");
+  await guide.getByRole("button", { name: "Skip guide", exact: true }).click();
+  await guide.waitFor({ state: "hidden" });
   await athlete.getByRole("button",{name:/^(Start|View|Resume) today's plan$/}).click();
   for (const [,key,unit,title] of fields) {
     const row = athlete.locator("li").filter({has:athlete.getByText(title,{exact:true})});
