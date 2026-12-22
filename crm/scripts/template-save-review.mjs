@@ -479,9 +479,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await prisma.programAssignment.updateMany({where:{clientId:selected.id,id:{not:active.id}},data:{status:"COMPLETED"}});
   await prisma.programAssignment.update({where:{id:active.id},data:{startsOn:new Date(shift(today,-7)+"T12:00:00Z")}});
   await athlete.goto(origin+"/dashboard");
-  // This disposable athlete has not visited Today; complete normal welcome UI.
+  // The same athlete already dismissed the guide during the nutrition save case.
   const welcome=athlete.locator('dialog[aria-labelledby="workspace-guide-title"][open]');
-  await welcome.getByRole("button",{name:"Skip guide",exact:true}).click();
   await welcome.waitFor({state:"hidden"});
   await athlete.getByRole("heading",{name:firstName,exact:true}).waitFor();
   const todaySecond=athlete.getByRole("link",{name:"Start workout: "+secondName,exact:true});
