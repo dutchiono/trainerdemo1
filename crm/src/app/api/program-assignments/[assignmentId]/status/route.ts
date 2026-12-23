@@ -11,41 +11,39 @@ const schema = z.object({ status: z.enum(["ACTIVE", "COMPLETED", "CANCELLED"]) }
 
 export async function POST(request: Request, { params }: { params: Promise<{ assignmentId: string }> }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user || session.user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const parsed = schema.safeParse(await request.json());
+  if (!session?.user || !["OWNER","ADMIN","TRAINER"].includes(session.user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a valid status" }, { status: 400 });
   const actor = session.user;
   const { assignmentId } = await params;
-  const assignment = await prisma.programAssignment.findFirst({ where: { id: assignmentId, program: { organizationId: session.user.organizationId } }, select: { id: true, clientId: true } });
-  if (!assignment) return NextResponse.json({ error: "Client program not found" }, { status: 404 });
   const endsOn = parsed.data.status === "ACTIVE" ? null : new Date();
-  if (await isMarkedTestAthlete(assignment.clientId)) {
-    const origin = clientAccessOrigin();
-    if (!origin || !validConsentOrigin(request.headers.get("origin"),request.headers.get("sec-fetch-site"),[origin]))
-      return NextResponse.json({error:"This test plan is not available."},{status:403});
-    try {
-      return await prisma.$transaction(async tx=>{
-        if (!await mayManageTestAthletes(actor,tx) ||
-            !(await availableTestAthletes(tx,actor.organizationId,assignment.clientId)).length)
+  const scope = { id: assignmentId, program: { organizationId: actor.organizationId }, client: { organizationId: actor.organizationId, ...(actor.role === "TRAINER" ? { assignedTrainerId: actor.id } : {}) } };
+  try {
+    return await prisma.$transaction(async tx=>{
+      const assignment = await tx.programAssignment.findFirst({where:scope,select:{id:true,clientId:true,status:true}});
+      if (!assignment) return NextResponse.json({error:"Client program not found"},{status:404});
+      // Scope is checked before locking. Lock in the same order as calendar
+      // moves and workout logs, and re-check the scope at write time.
+      await tx.$queryRaw`SELECT "id" FROM "ProgramAssignment" WHERE "id" = ${assignment.id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Client" WHERE "id" = ${assignment.clientId} FOR UPDATE`;
+      const marked=await isMarkedTestAthlete(assignment.clientId,tx);
+      if(marked){
+        const origin=clientAccessOrigin();
+        if(!origin || !validConsentOrigin(request.headers.get("origin"),request.headers.get("sec-fetch-site"),[origin]) ||
+          !await mayManageTestAthletes(actor,tx) || !(await availableTestAthletes(tx,actor.organizationId,assignment.clientId)).length)
           return NextResponse.json({error:"This test plan is not available."},{status:403});
-        const changed=await tx.programAssignment.updateMany({
-          where:{id:assignment.id,clientId:assignment.clientId,...testAssignmentScope(actor.organizationId)},
-          data:{status:parsed.data.status,endsOn},
-        });
-        if (changed.count!==1)return NextResponse.json({error:"This test plan changed."},{status:409});
-        await tx.programAssignmentEvent.create({data:{programAssignmentId:assignment.id,actorId:actor.id,
-          type:`STATUS_${parsed.data.status}`,metadata:{status:parsed.data.status,endsOn:endsOn?.toISOString()||null}}});
-        return NextResponse.json({ok:true});
-      },{isolationLevel:"Serializable"});
-    } catch(error) {
-      if(error&&typeof error==="object"&&"code" in error&&error.code==="P2034")
-        return NextResponse.json({error:"This test plan changed."},{status:409});
-      throw error;
-    }
+      }
+      if (assignment.status===parsed.data.status) return NextResponse.json({ok:true});
+      const changed=await tx.programAssignment.updateMany({
+        where:{...scope,clientId:assignment.clientId,status:assignment.status,...(marked?testAssignmentScope(actor.organizationId):{})},
+        data:{status:parsed.data.status,endsOn},
+      });
+      if(changed.count!==1) return NextResponse.json({error:"This assignment changed. Refresh and try again."},{status:409});
+      await tx.programAssignmentEvent.create({data:{programAssignmentId:assignment.id,actorId:actor.id,type:`STATUS_${parsed.data.status}`,metadata:{status:parsed.data.status,endsOn:endsOn?.toISOString()||null}}});
+      return NextResponse.json({ok:true});
+    },{isolationLevel:"Serializable"});
+  } catch(error) {
+    if(error&&typeof error==="object"&&"code" in error&&error.code==="P2034") return NextResponse.json({error:"This assignment changed. Refresh and try again."},{status:409});
+    throw error;
   }
-  await prisma.$transaction([
-    prisma.programAssignment.update({ where: { id: assignment.id }, data: { status: parsed.data.status, endsOn } }),
-    prisma.programAssignmentEvent.create({ data: { programAssignmentId: assignment.id, actorId: session.user.id, type: `STATUS_${parsed.data.status}`, metadata: { status: parsed.data.status, endsOn: endsOn?.toISOString() || null } } }),
-  ]);
-  return NextResponse.json({ ok: true });
 }
