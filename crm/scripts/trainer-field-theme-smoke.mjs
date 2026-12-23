@@ -14,6 +14,21 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
   const save = (page, slug) => screenshots ? page.screenshot({ path: join(screenshots, engine + "-" + slug + ".png"), animations: "disabled" }) : undefined;
   const style = (locator, property) => locator.evaluate((el, key) => getComputedStyle(el).getPropertyValue(key), property);
   const noOverflow = async (page) => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "page must fit viewport");
+  async function inlineHelp(page, mode) {
+    const help = page.getByRole("button", { name: `Help: restart ${mode} guide` });
+    assert.equal(await help.count(), 1, page.url());
+    assert.equal(await style(help, "position"), "static", page.url());
+    assert.equal(await help.innerText(), "Help");
+    assert((await help.boundingBox()).height >= 44);
+    assert.equal(await page.locator(".workspace-guide-fab").count(), 0);
+    await help.scrollIntoViewIfNeeded();
+    // A real browser hit test, including the sticky preview and fixed nav.
+    assert(await help.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), "Help must be reachable without covering page content: " + page.url());
+    return help;
+  }
   // A route must load the actual hashed stylesheet for this build, not
   // just happen to paint a similar background with fallback HTML.
   const sharedAssets = new Set();
@@ -175,6 +190,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
       const response = await coach.goto(origin + route);
       assert.equal(response?.status(), 200, route);
       assert.equal(new URL(coach.url()).pathname, route);
+      await inlineHelp(coach, "coach");
       await sharedField(coach);
       assert.equal(await style(workspace, "background-color"), mist);
     }
@@ -191,6 +207,22 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await style(shell, "color"), forest);
     await noOverflow(athlete);
     await save(athlete, "athlete-phone-light");
+    for (const viewport of [{ width: 320, height: 640 }, phone.viewport, { width: 768, height: 1024 }]) {
+      await athlete.setViewportSize(viewport);
+      await athlete.goto(origin + "/dashboard");
+      const help = await inlineHelp(athlete, "athlete");
+      const agenda = athlete.getByRole("link", { name: "View agenda" });
+      const agendaBox = await agenda.boundingBox();
+      const helpBox = await help.boundingBox();
+      assert(helpBox.y >= agendaBox.y + agendaBox.height, "Help must follow the appointment link in document flow.");
+      await agenda.click();
+      await athlete.waitForURL("**/coaching?section=training#appointments");
+      await inlineHelp(athlete, "athlete");
+      await athlete.goto(origin + "/check-ins");
+      await inlineHelp(athlete, "athlete");
+      await noOverflow(athlete);
+    }
+    await athlete.setViewportSize(phone.viewport);
     await athlete.goto(origin + "/profile");
     await athlete.locator(".client-shell").waitFor();
     await athlete.evaluate(() => {
@@ -241,6 +273,7 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
         const computed = getComputedStyle(el);
         return computed.backgroundColor === forest && computed.color === mist;
       }, { forest, mist });
+      await inlineHelp(athlete, "athlete");
       await sharedField(athlete);
       assert.equal(await style(shell, "background-color"), forest);
     }

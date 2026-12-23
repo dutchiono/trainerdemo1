@@ -78,15 +78,6 @@ body::before {
   max-height: calc(100dvh - 5.5rem - var(--app-safe-top) - var(--app-safe-bottom));
   width: min(18rem, calc(100vw - 2rem - var(--app-safe-left) - var(--app-safe-right)));
 }
-.workspace-guide-fab {
-  right: calc(1rem + var(--app-safe-right));
-}
-.workspace-guide-fab[data-guide-mode="athlete"] {
-  bottom: calc(6rem + var(--app-safe-bottom));
-}
-.workspace-guide-fab[data-guide-mode="coach"] {
-  bottom: calc(1rem + var(--app-safe-bottom));
-}
 
 h1, h2, h3 { letter-spacing: -0.02em; }
 
