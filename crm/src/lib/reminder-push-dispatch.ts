@@ -10,7 +10,7 @@ type Device = { id: string; userId: string; updatedAt: Date; endpoint: string; p
 type Config = { subject: string; publicKey: string; privateKey: string };
 export type ReminderTarget =
   | { kind: "HABIT"; clientId: string; assignmentId: string | null; dayKey: string; itemKey: string }
-  | { kind: "WORKOUT"; clientId: string; assignmentId: string; weekNumber: number; templateId: string; assignedTemplate: boolean }
+  | { kind: "WORKOUT"; clientId: string; assignmentId: string; weekNumber: number; templateId: string; sourceDayNumber: number; assignedTemplate: boolean }
   | { kind: "CHECK_IN"; clientId: string; weekOf: string }
   | { kind: "APPOINTMENT"; clientId: string; eventId: string; startsAt: string };
 
@@ -44,9 +44,9 @@ export async function programReminderTargets(userId: string, organizationId: str
     })),
   });
   if (pending.checkIn) targets.push({ kind: "CHECK_IN", clientId: client.id, weekOf: currentWeekMonday });
-  if (assignment && programData) for (const { template } of pending.workouts) {
+  if (assignment && programData) for (const { template, sourceDayNumber } of pending.workouts) {
     targets.push({ kind: "WORKOUT", clientId: client.id, assignmentId: assignment.id,
-      weekNumber: programData.currentWeek, templateId: template.id,
+      weekNumber: programData.currentWeek, templateId: template.id, sourceDayNumber,
       assignedTemplate: assignment.assignedWorkoutTemplates.some((row) => row.id === template.id) });
   }
   for (const item of pending.habits) {
