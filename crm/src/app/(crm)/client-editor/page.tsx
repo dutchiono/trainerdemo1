@@ -24,6 +24,7 @@ export default async function ClientEditorPage({
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
   const organizationId = session.user.organizationId;
+  const canManagePrograms = ["OWNER","ADMIN","TRAINER"].includes(session.user.role);
   const { testAccount } = await searchParams;
   let fixture: Awaited<ReturnType<typeof availableTestAthletes>>[number] | null = null;
   if (testAccount !== undefined) {
@@ -126,7 +127,7 @@ export default async function ClientEditorPage({
         </span>
         <Link href="/test-accounts" className="font-semibold text-field-forest underline">Back to test accounts</Link>
       </div>}
-      <ClientProgramForm
+      {canManagePrograms && <ClientProgramForm
         defaultClientId={fixture?.id}
         testAccountId={fixture?.id}
         clients={clients.map((client) => ({
@@ -150,7 +151,7 @@ export default async function ClientEditorPage({
           .filter((program) => program.kind === "HABIT")
           .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         today={addDays(todayKey,-(isoDayOfWeek(todayKey)%7))}
-      />
+      />}
       <div className="overflow-x-auto border-y border-field-line">
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead>
@@ -199,10 +200,10 @@ export default async function ClientEditorPage({
                   <td className="py-3 pr-4">
                     <strong>{display.label}</strong>
                     <small className="block text-field-muted">{display.detail}</small>
-                    <ClientProgramStatusButton
+                    {canManagePrograms && <ClientProgramStatusButton
                       assignmentId={assignment.id}
                       active={assignment.status === "ACTIVE"}
-                    />
+                    />}
                   </td>
                   <td className="py-3 pr-4">
                     <strong>{sources.join(" + ")}</strong>
@@ -236,7 +237,7 @@ export default async function ClientEditorPage({
                     {assignment._count.workoutSessions} logs
                   </td>
                   <td className="py-3 text-right">
-                    {!fixture && <Link href={`/clients/${assignment.client.id}#client-management`} className="mb-2 block font-bold underline">Assign another program / coach</Link>}
+                    {canManagePrograms && !fixture && <Link href={`/clients/${assignment.client.id}#client-management`} className="mb-2 block font-bold underline">Assign another program / coach</Link>}
                     <Link
                       href={`/clients/${assignment.client.id}/programs/${assignment.id}`}
                       className="rounded-lg bg-field-forest px-3 py-2 font-bold text-white"
