@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import webPush from "web-push";
 import { getClientWorkspaceData } from "@/lib/client-experience";
-import { dailyCoachingPlan, latestDailyEntries } from "@/lib/daily-coaching";
+import { dailyCoachingPlan, latestDailyEntries, currentDailyEntry } from "@/lib/daily-coaching";
 import { prisma } from "@/lib/prisma";
 import { dueReminderItems, isPushEndpoint, reminderWindow } from "@/lib/reminder-push-policy";
 import type { Prisma } from "@/generated/prisma/client";
@@ -33,12 +33,15 @@ export async function programReminderTargets(userId: string, organizationId: str
   const rows = unchecked.length ? await prisma.dailyCoachingLog.findMany({
     where: { clientId: client.id, dayKey: todayKey, itemKey: { in: unchecked.map(({ key }) => key) } },
     orderBy: { id: "desc" },
-    select: { itemKey: true, status: true },
+    select: { itemKey: true, status: true, actual:true,assignmentId:true,target:true },
   }) : [];
   const pending = dueReminderItems({
     todayKey, weekMonday: currentWeekMonday, latestCheckInWeek: client.checkIns[0]?.weekOf?.toISOString().slice(0, 10) ?? null,
     assigned, optionalCoachingEnabled: optional, workouts: slot?.workouts ?? [], items: unchecked,
-    entries: new Map(latestDailyEntries(rows).map(({ itemKey, status }) => [itemKey, status])),
+    entries: new Map(latestDailyEntries(rows).flatMap(row => {
+      const item=unchecked.find(candidate=>candidate.key===row.itemKey);
+      return item&&currentDailyEntry(item,row) ? [[row.itemKey,row.status] as const] : [];
+    })),
   });
   if (pending.checkIn) targets.push({ kind: "CHECK_IN", clientId: client.id, weekOf: currentWeekMonday });
   if (assignment && programData) for (const { template } of pending.workouts) {
