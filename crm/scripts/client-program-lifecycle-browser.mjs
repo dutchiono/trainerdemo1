@@ -134,4 +134,6 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await prisma.client.delete({where:{id:fixture.id}});
     await prisma.program.deleteMany({where:{id:{in:ids}}});
   }
+  const {verifyWorkoutRollover}=await import("./workout-rollover-browser.mjs");
+  await verifyWorkoutRollover({origin,prisma,org,admin,adminContext,athlete,athleteContext,timezone,loginAthlete});
 }

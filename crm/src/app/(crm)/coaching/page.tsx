@@ -29,7 +29,7 @@ export default async function CoachingPage({
       : "training"
   ) as "training" | "nutrition" | "habits";
 
-  const { organization, currentWeekMonday, client, programData, todayKey } =
+  const { organization, currentWeekMonday, client, programData, todayKey, workoutCalendar } =
     await getClientWorkspaceData({
       organizationId: session.user.organizationId,
       userId: session.user.id,
@@ -49,13 +49,10 @@ export default async function CoachingPage({
     );
   }
 
-  const currentWeekSlots = programData?.currentWeekSlots || [];
-  const completedCount = currentWeekSlots.filter(
-    (slot) => slot.status === "COMPLETED",
-  ).length;
-  const scheduledCount = currentWeekSlots.filter(
-    (slot) => slot.template,
-  ).length;
+  const currentWeekSlots = programData?.currentWeekSlots ?? workoutCalendar?.currentWeekSlots ?? [];
+  const scheduledWorkouts=currentWeekSlots.flatMap(slot=>slot.workouts);
+  const completedCount=scheduledWorkouts.filter(workout=>workout.status==="COMPLETED").length;
+  const scheduledCount=scheduledWorkouts.length;
 
   const latestCheckIn = client.checkIns[0] || null;
   const latestCheckInWeek =
@@ -162,7 +159,7 @@ export default async function CoachingPage({
                     : "(this week)"}
                 </span>
               </div>
-              {programData?.workoutAssignmentId && (
+              {workoutCalendar && (
                 <Link
                   href="/workouts"
                   className="text-xs font-bold text-[var(--c-accent)]"
@@ -176,7 +173,7 @@ export default async function CoachingPage({
               href="/workouts"
               className="block rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)] transition hover:border-[var(--c-accent)]"
             >
-              {programData?.workoutAssignmentId ? (
+              {workoutCalendar ? (
                 <>
                   <WeekStrip slots={currentWeekSlots} />
                   <div className="mt-3 border-t border-[var(--c-border)] pt-3 text-center text-sm text-[var(--c-muted)]">
