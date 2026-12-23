@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { includesPillar } from "@/lib/effective-assignments";
 import { materializeRoutineSchedule } from "@/lib/routine-schedule";
 import { clientAccessOrigin } from "@/lib/client-access";
 import { validConsentOrigin } from "@/lib/consent-origin";
@@ -33,9 +34,9 @@ const schema = z
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
-  if (!session?.user || session.user.role === "CLIENT")
+  if (!session?.user || !["OWNER","ADMIN","TRAINER"].includes(session.user.role))
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const parsed = schema.safeParse(await request.json());
+  const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return NextResponse.json(
       {
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
       const [client, templates] = await Promise.all([
         tx.client.findFirst({
           where: { id: parsed.data.clientId, organizationId },
-          select: { id: true },
+          select: { id: true,assignedTrainerId:true },
         }),
         tx.program.findMany({
           where: { id: { in: templateIds }, organizationId, status: "ACTIVE" },
@@ -100,6 +101,7 @@ export async function POST(request: Request) {
           !(await availableTestAthletes(tx,organizationId,client.id)).length)
           return NextResponse.json({error:"This test assignment is not available."},{status:403});
       }
+      if (actor.role==="TRAINER" && client.assignedTrainerId!==actor.id) return NextResponse.json({error:"Client or template not found"},{status:404});
       const selectedKinds = [
         [parsed.data.workoutProgramId || parsed.data.programId, "WORKOUT"],
         [parsed.data.nutritionProgramId, "NUTRITION"],
@@ -113,6 +115,9 @@ export async function POST(request: Request) {
         );
       const workoutProgramId =
         parsed.data.workoutProgramId || parsed.data.programId || null;
+      const startsOn = new Date(`${parsed.data.startsOn}T12:00:00Z`);
+      const sameDate = await tx.programAssignment.findMany({where:{clientId:client.id,status:"ACTIVE",startsOn:{gte:new Date(parsed.data.startsOn+"T00:00:00Z"),lte:new Date(parsed.data.startsOn+"T23:59:59Z")}},select:{workoutEnabled:true,nutritionProgramId:true,habitProgramId:true,templateSnapshot:true}});
+      if (sameDate.some(row=>selectedKinds.some(([id,kind])=>id && includesPillar(row,kind)))) return NextResponse.json({error:"A program for one of these pillars already starts on that date. Choose a different effective date or manage the existing assignment."},{status:409});
       const primaryProgramId =
         workoutProgramId ||
         parsed.data.nutritionProgramId ||
@@ -123,6 +128,7 @@ export async function POST(request: Request) {
       const snapshot = JSON.parse(
         JSON.stringify({
           version: 1,
+          weekStartsSunday: true,
           workout: workoutProgramId ? templateById.get(workoutProgramId) : null,
           nutrition: parsed.data.nutritionProgramId
             ? templateById.get(parsed.data.nutritionProgramId)
@@ -141,7 +147,7 @@ export async function POST(request: Request) {
           habitProgramId: parsed.data.habitProgramId || null,
           templateSnapshot: snapshot,
           assignedById: session.user.id,
-          startsOn: new Date(`${parsed.data.startsOn}T12:00:00Z`),
+          startsOn,
           trackKey: parsed.data.trackKey.toUpperCase().replace(/[^A-Z0-9_-]/g, "_"),
           weekOffset: parsed.data.weekOffset,
         },
@@ -204,8 +210,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ id: createdAssignment.id }, { status: 201 });
     }, { isolationLevel: "Serializable", timeout: 30000 });
   } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "P2034")
-      return NextResponse.json({ error: "A template changed while assigning. Try again." }, { status: 409 });
+    if (error && typeof error === "object" && "code" in error && ["P2034","P2002"].includes(String(error.code)))
+      return NextResponse.json({ error: "An assignment or template changed while assigning. Check the effective date and try again." }, { status: 409 });
     throw error;
   }
 }

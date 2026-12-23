@@ -129,7 +129,7 @@ export default async function AssignmentPage({
   const habitSource = snapshot?.habits || assignment.habitProgram;
   const nutritionSource = snapshot?.nutrition || assignment.nutritionProgram;
   const today = zonedDateKey(new Date(), assignment.client.organization.timezone);
-  const effectiveNutrition = nutritionSource ? resolvedNutritionTargets(nutritionSource.nutritionDefaults, assignment.client.nutritionPlan, assignment.overrides, today, nutritionWeek(nutritionDay(assignment.startsOn), today, assignment.weekOffset)) : null;
+  const effectiveNutrition = nutritionSource ? resolvedNutritionTargets(nutritionSource.nutritionDefaults, assignment.client.nutritionPlan, assignment.overrides, today, nutritionWeek(nutritionDay(assignment.startsOn), today, assignment.weekOffset,snapshot?.weekStartsSunday)) : null;
   const habits = (assignment.assignedRoutines.length
     ? assignment.assignedRoutines.filter((routine) => routine.type === "HABIT")
     : habitSource?.routines || []
@@ -145,13 +145,14 @@ export default async function AssignmentPage({
         href={`/clients/${clientId}`}
         className="text-sm font-bold underline"
       >
-        Back to athlete
+        Client profile · Coach and program assignment
       </Link>
       <PageHeader
         eyebrow="ATHLETE PROGRAM"
         title={`${assignment.client.firstName} ${assignment.client.lastName} · Client program`}
         description="Assignment-only changes. The reusable program and athlete baseline stay unchanged."
       />
+      <Link href={`/clients/${clientId}#client-management`} className="mb-5 inline-block rounded-lg bg-field-forest px-4 py-2 font-bold text-white">Assign another program or template</Link>
       {canApplyTemplateAdditions && assignment.status === "ACTIVE" && additionKinds.length > 0 && (
         <CoachTemplateAdditions
           key={assignment.id}

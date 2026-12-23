@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
-import type { DailyItem, DailyEntry, DailyHistoryEntry } from "@/lib/daily-coaching";
+import { dailyPlanKey, type DailyItem, type DailyEntry, type DailyHistoryEntry } from "@/lib/daily-coaching";
 import { feedback } from "@/lib/tactile";
 import type { ScheduledWorkout, WeekDaySlot } from "@/lib/client-experience";
 
@@ -193,7 +193,7 @@ export function ClientTodayView({
         </section>
       )}
 
-      <DailyCoachingSection key={dayKey} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} privacyOff={showDailyPrivacyNotice} />
+      <DailyCoachingSection key={dailyPlanKey(dayKey,dailyPlan.items)} dayKey={dayKey} plan={dailyPlan} initialEntries={dailyEntries} history={dailyHistory} canLog={canLogDaily} privacyOff={showDailyPrivacyNotice} />
 
       {showProgramReminderSettings && (
         <p className="text-sm text-[var(--c-muted)]">

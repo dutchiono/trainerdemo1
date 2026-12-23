@@ -4,6 +4,9 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { lockOptionalCoachingData, optionalDataBlocked } from "@/lib/optional-coaching-data";
 import { prisma } from "@/lib/prisma";
+import { assignmentPillars, effectivePillar, effectiveAssignmentSelect } from "@/lib/effective-assignments";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
+import { zonedDateKey } from "@/lib/client-experience";
 
 const goalSchema = z.object({
   horizon: z.enum(["FIRST_28_DAYS", "MEDIUM_TERM", "LONG_TERM"]),
@@ -36,7 +39,7 @@ async function permittedClient(
       user.role === "CLIENT"
         ? { id: requestedClientId, organizationId: user.organizationId, userId: user.id }
         : { id: requestedClientId, organizationId: user.organizationId },
-    select: { id: true, optionalCoachingDataOptInAt: true },
+    select: { id: true, optionalCoachingDataOptInAt: true, organization:{select:{timezone:true}} },
   });
 }
 
@@ -44,11 +47,13 @@ export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const clientId = new URL(request.url).searchParams.get("clientId");
-  if (!clientId || !(await permittedClient(session.user, clientId))) {
+  const client = clientId ? await permittedClient(session.user,clientId) : null;
+  if (!clientId || !client) {
     return NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
 
-  const [agreement, latestCheckIn, checkInHistory, goals, activeAssignment, subscriptions, openInvoices] =
+  const today=zonedDateKey(new Date(),client.organization.timezone);
+  const [agreement, latestCheckIn, checkInHistory, goals, assignments, subscriptions, openInvoices] =
     await Promise.all([
       prisma.onboardingAgreement.findUnique({ where: { clientId } }),
       prisma.checkIn.findFirst({
@@ -64,10 +69,9 @@ export async function GET(request: Request) {
         where: { clientId, status: "ACTIVE" },
         orderBy: [{ horizon: "asc" }, { sortOrder: "asc" }],
       }),
-      prisma.programAssignment.findFirst({
-        where: { clientId, status: "ACTIVE" },
-        include: { program: { select: { id: true, name: true } } },
-        orderBy: { startsOn: "desc" },
+      prisma.programAssignment.findMany({
+        where: { clientId, startsOn:{lte:new Date(today+"T23:59:59Z")} },
+        select: {...effectiveAssignmentSelect,program:{select:{id:true,name:true,durationWeeks:true}},nutritionProgram:{select:{id:true,name:true,durationWeeks:true}},habitProgram:{select:{id:true,name:true,durationWeeks:true}}},
       }),
       prisma.subscription.findMany({
         where: { clientId, status: { in: ["ACTIVE", "INCOMPLETE", "PAST_DUE"] } },
@@ -82,6 +86,13 @@ export async function GET(request: Request) {
       }),
     ]);
 
+  const sources=assignmentPillars.flatMap(pillar=>{
+    const row=effectivePillar(assignments,pillar,today);
+    if(!row)return [];
+    const snapshot=parseAssignmentSnapshot(row.templateSnapshot);
+    const source=pillar==="WORKOUT"?snapshot?.workout||row.program:pillar==="NUTRITION"?snapshot?.nutrition||row.nutritionProgram:snapshot?.habits||row.habitProgram;
+    return source?[{id:source.id,name:source.name}]:[];
+  });
   return NextResponse.json({
     agreement,
     weekly: latestCheckIn
@@ -98,9 +109,7 @@ export async function GET(request: Request) {
     })),
     goals,
     billingContext: {
-      assignedProgram: activeAssignment
-        ? { id: activeAssignment.program.id, name: activeAssignment.program.name }
-        : null,
+      assignedProgram: sources.length ? { id:sources[0].id,name:sources.map(source=>source.name).join(" + ") } : null,
       activeSubscriptions: subscriptions
         .filter((s) => s.status === "ACTIVE")
         .map((s) => ({

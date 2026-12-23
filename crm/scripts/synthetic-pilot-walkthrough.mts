@@ -89,6 +89,13 @@ try {
     const { verifyCoachAssignmentBrowser } = await import("./coach-assignment-browser.mjs");
     await verifyCoachAssignmentBrowser({ origin, prisma, org, outsiderOrg, owner, trainer, admin: insightsAdmin, assistant: insightsAssistant, athlete: otherAthlete, outsider, ownerBrowser: cp, adminBrowser: iv, trainerBrowser: tc, assistantBrowser: ia, outsideBrowser: oc, athleteBrowser: bc, browser, phone });
     pass("Coach assignment: owner/admin assign, reassign and unassign; roster, reload, audit, conflict and tenant guards; program records unchanged");
+    const lifecycleAthlete = await createUser("lifecycle-athlete@example.test","CLIENT");
+    const lifecycleContext = await browser.newContext(phone);
+    try {
+      const {verifyClientLifecycle} = await import("./client-program-lifecycle-browser.mjs");
+      await verifyClientLifecycle({origin,prisma,org,admin:insightsAdmin,adminContext:iv,athlete:lifecycleAthlete,athleteContext:lifecycleContext,timezone,loginAthlete:()=>login(lifecycleContext,lifecycleAthlete.email,"client")});
+      pass("Existing client lifecycle: direct roster and client-program entry, coach assignment, independent templates, future rollover and correct log lineage");
+    } finally { await lifecycleContext.close(); await prisma.user.delete({where:{id:lifecycleAthlete.id}}); }
     const { verifyInsightsSql } = await import("./insights-sql-browser.mjs");
     await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, assistantBrowser: ia, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
     const { verifyReminderInsightsBrowser } = await import("./reminder-insights-browser.mjs");
@@ -537,7 +544,8 @@ try {
     assert.equal((await cp.request.post(origin + "/api/program-routines", { data: { ...forbiddenRule, week: 13 } })).status(), 400);
 
     const starts = new Date(wall(new Date()).slice(0, 10) + "T12:00:00Z");
-    starts.setUTCDate(starts.getUTCDate() - ((starts.getUTCDay() + 6) % 7) - 6 * 7);
+    // A full twelve-week recurrence starts on Sunday in the new assignment calendar.
+    starts.setUTCDate(starts.getUTCDate() - starts.getUTCDay() - 6 * 7);
     const { id } = await checked(await cp.request.post(origin + "/api/workouts/assign", { data: {
       clientId: recurrenceClient.id, habitProgramId, nutritionProgramId, startsOn: starts.toISOString().slice(0, 10),
     } }), 201);
@@ -647,7 +655,7 @@ try {
         assert.equal(await weeklyValue.count(), 1);
         assert.equal(await weeklyValue.evaluate((el: Element) => el.lastChild?.textContent?.trim()), target);
       }
-      if (actualToday.getUTCDay() !== 0) {
+      if (actualToday.getUTCDay() !== 6) {
         const updatedWeekValue = weeklyTargets.getByTestId("weekly-nutrition-proteinGrams").locator("dd").filter({ hasText: /200 g$/ });
         await updatedWeekValue.waitFor();
         assert.equal(await updatedWeekValue.evaluate((el: Element) => el.lastChild?.textContent?.trim()), "200 g");
@@ -675,7 +683,9 @@ try {
     const firstFuture = new Date(protectedToday + "T12:00:00Z");
     firstFuture.setUTCDate(firstFuture.getUTCDate() + 1);
     const firstFutureKey = firstFuture.toISOString().slice(0, 10);
-    const firstFutureOffset = Math.round((firstFuture.getTime() - starts.getTime()) / (24 * 3600000));
+    const daysFromStart = Math.round((firstFuture.getTime() - starts.getTime()) / (24 * 3600000));
+    const firstFutureOffset = Math.floor(daysFromStart / 7) * 7 + (firstFuture.getUTCDay() + 6) % 7;
+    const assignedDateForOffset = (offset:number) => new Date(starts.getTime() + (Math.floor(offset/7)*7+(offset%7+1)%7)*86400000).toISOString().slice(0,10);
     const frozenBefore = (await prisma.programAssignment.findUniqueOrThrow({ where: { id: String(id) } })).templateSnapshot;
     const morningSource = await prisma.routine.findFirstOrThrow({ where: { programId: habitProgramId, name: "Morning sunlight" } });
     const removedDay = await prisma.assignedRoutine.findFirstOrThrow({ where: { programAssignmentId: String(id), sourceRoutineId: morningSource.id, dayOffset: firstFutureOffset } });
@@ -765,7 +775,7 @@ try {
     await uiControls.getByText(new RegExp("^Added " + uiEntries[0].dates.length + " scheduled items? to this assignment")).waitFor();
     const selected = await prisma.assignedRoutineItem.findMany({ where: { sourceItemId: String(uiItem.id) }, include: { assignedRoutine: true } });
     assert.equal(selected.length, uiEntries[0].dates.length);
-    assert.equal(selected.every((row) => row.assignedRoutine.programAssignmentId === id && row.assignedRoutine.dayOffset >= firstFutureOffset), true);
+    assert.equal(selected.every((row) => row.assignedRoutine.programAssignmentId === id && assignedDateForOffset(row.assignedRoutine.dayOffset) >= firstFutureKey), true);
     assert.deepEqual((await prisma.programAssignment.findUniqueOrThrow({ where: { id: String(id) } })).templateSnapshot, frozenBefore);
     pass("coach UI previews and applies real template additions only to the selected assignment from tomorrow");
 

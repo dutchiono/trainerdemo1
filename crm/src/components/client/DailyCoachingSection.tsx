@@ -3,9 +3,11 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { feedback } from "@/lib/tactile";
-import { validDailyActual, type DailyItem, type DailyEntry, type DailyStatus, type DailyHistoryEntry } from "@/lib/daily-coaching";
+import { validDailyActual, currentDailyEntry, type DailyItem, type DailyEntry, type DailyStatus, type DailyHistoryEntry } from "@/lib/daily-coaching";
 
-function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; entry?: DailyEntry; dayKey: string; canLog: boolean; onSaved: (entry: DailyEntry) => void }) {
+function EntryRow({ item, entry: savedEntry, dayKey, canLog, onSaved }: { item: DailyItem; entry?: DailyEntry; dayKey: string; canLog: boolean; onSaved: (entry: DailyEntry) => void }) {
+  const entry=currentDailyEntry(item,savedEntry);
+  const priorEntry=savedEntry&&!entry?savedEntry:undefined;
   const [actual, setActual] = useState(entry?.actual ?? "");
   const [status, setStatus] = useState<DailyStatus>(entry?.status ?? "PENDING");
   const [saving, setSaving] = useState(false);
@@ -47,6 +49,7 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
         </div>
         <span className="shrink-0 text-xs font-semibold text-[var(--c-muted)]">{entry?.status === "SKIPPED" ? "Skipped" : item.unit ? (entry?.actual != null ? "Logged" : "Not logged") : entry?.status === "COMPLETED" ? "Done" : entry?.actual != null ? "Logged" : "To do"}</span>
       </div>
+      {priorEntry && <p className="mt-2 rounded-lg bg-[var(--c-surface-muted)] p-2 text-xs text-[var(--c-muted)]">Earlier log: {priorEntry.target ? "Target: "+priorEntry.target+" · " : ""}{priorEntry.actual!=null ? "Actual: "+priorEntry.actual+(item.unit?" "+item.unit:"")+" · " : ""}{priorEntry.status==="COMPLETED"?"Done":priorEntry.status==="SKIPPED"?"Skipped":"In progress"}. The current target is not logged yet.</p>}
       {canLog && item.unit ? (
         <form className="mt-3 space-y-2" onSubmit={(event) => { event.preventDefault(); void save("COMPLETED"); }}>
           <div className="flex flex-wrap items-end gap-2">
@@ -69,7 +72,7 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-semibold text-[var(--c-muted)]">
               Status
-              <select value={status} disabled={saving} onChange={(event) => { const next = event.target.value as DailyStatus; setStatus(next); if (next === "SKIPPED") setActual(""); }} className="mt-1 block w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg)] p-3 text-sm text-[var(--c-ink)]">
+              <select aria-label="Status" value={status} disabled={saving} onChange={(event) => { const next = event.target.value as DailyStatus; setStatus(next); if (next === "SKIPPED") setActual(""); }} className="mt-1 block w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg)] p-3 text-sm text-[var(--c-ink)]">
                 <option value="PENDING">In progress / to do</option>
                 <option value="COMPLETED">Done</option>
                 <option value="SKIPPED">Skipped</option>
@@ -91,9 +94,9 @@ export function DailyCoachingSection({ plan, initialEntries, history, dayKey, ca
   const [entries, setEntries] = useState(initialEntries);
   const [visited, setVisited] = useState(Boolean(kindFilter));
   const historyDays = [...new Set(history.map((row) => row.dayKey))];
-  const completed = plan.items.filter((item) => entries[item.key]?.status === "COMPLETED").length;
-  const skipped = plan.items.filter((item) => entries[item.key]?.status === "SKIPPED").length;
-  const started = plan.items.some((item) => entries[item.key] != null);
+  const completed = plan.items.filter((item) => currentDailyEntry(item,entries[item.key])?.status === "COMPLETED").length;
+  const skipped = plan.items.filter((item) => currentDailyEntry(item,entries[item.key])?.status === "SKIPPED").length;
+  const started = plan.items.some((item) => currentDailyEntry(item,entries[item.key]) != null);
   const finished = plan.items.length > 0 && completed + skipped === plan.items.length;
   return (
     <section className="rise-in" style={{ animationDelay: "180ms" }}>
@@ -139,7 +142,7 @@ export function DailyCoachingSection({ plan, initialEntries, history, dayKey, ca
                 {kind === "NUTRITION" && plan.schedule.length > 0 && <ul className="mt-3 space-y-2 text-sm text-[var(--c-ink)]">{plan.schedule.map((item, index) => <li key={index}>{item}</li>)}</ul>}
                 {!items.length && <p className="mt-2 text-sm text-[var(--c-muted)]">No trackable items assigned today.</p>}
                 <ul className="divide-y divide-[var(--c-border)]">
-                  {items.map((item) => <EntryRow key={item.key} item={item} entry={entries[item.key]} dayKey={dayKey} canLog={canLog} onSaved={(entry) => setEntries((previous) => ({ ...previous, [item.key]: entry }))} />)}
+                  {items.map((item) => <EntryRow key={JSON.stringify([item.key,item.assignmentId,item.target])} item={item} entry={entries[item.key]} dayKey={dayKey} canLog={canLog} onSaved={(entry) => setEntries((previous) => ({ ...previous, [item.key]: entry }))} />)}
                 </ul>
                 {!kindFilter && <Link href={kind === "NUTRITION" ? "/coaching?section=nutrition" : "/coaching?section=habits"} className="mt-3 inline-block text-sm font-semibold text-[var(--c-accent)]">View weekly {kind === "NUTRITION" ? "nutrition" : "habits"} ›</Link>}
               </section>

@@ -39,7 +39,7 @@ export default async function ClientWorkoutDetailPage({
   ]);
 
   const { programData } = workspace;
-  if (!programData) redirect("/workouts");
+  if (!programData?.workoutAssignmentId) redirect("/workouts");
 
   const template = programData.templates.find((item) => item.id === templateId);
   if (!template) notFound();
@@ -60,7 +60,7 @@ export default async function ClientWorkoutDetailPage({
 
   return (
     <ClientWorkoutExperience
-      key={`${programData.assignmentId}:${template.id}:${weekNumber}:${query.mode === "log"}`}
+      key={`${programData.workoutAssignmentId}:${template.id}:${weekNumber}:${query.mode === "log"}`}
       assignmentId={programData.assignmentId}
       weekNumber={weekNumber}
       durationWeeks={programData.durationWeeks}

@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { addDays, zonedDateKey } from "@/lib/client-experience";
 import { assignmentWeekStart } from "@/lib/calendar-day-key";
+import { effectiveAssignmentSelect, effectivePillarThrough } from "@/lib/effective-assignments";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { prisma } from "@/lib/prisma";
 import { routineRepeat } from "@/lib/routine-schedule";
@@ -20,7 +21,6 @@ const object = (value: unknown): Record<string, unknown> =>
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const key = (value: Date) => value.toISOString().slice(0, 10);
 const limit = (n: number | null | undefined) => Number.isInteger(n) && Number(n) >= 1 ? Math.min(260, Number(n)) : 0;
-const minDate = (left: string, right: string) => left < right ? left : right;
 const maxDate = (left: string, right: string) => left > right ? left : right;
 
 function token(input: TemplateAdditionInput, fromDate: string, issued: number, fingerprint: string) {
@@ -70,19 +70,20 @@ export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionC
     if (fromDate < earliestDate) throw new TemplateAdditionError(`Choose ${earliestDate} or later. Today and past days are protected.`, 400);
 
     const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
-    const frozen = [snapshot?.workout, snapshot?.nutrition, snapshot?.habits].find((value) => value?.id === assignment.programId);
-    const assignmentWeeks = limit(frozen?.durationWeeks);
     const monday = assignmentWeekStart(startsOn, snapshot?.weekStartsSunday);
-    const originalEnd = addDays(monday, Math.max(1, assignmentWeeks) * 7 - 1);
-    const endsOn = assignment.endsOn ? minDate(key(assignment.endsOn), originalEnd) : originalEnd;
+    const siblings=await tx.programAssignment.findMany({
+      where:{clientId:assignment.clientId,client:{organizationId:input.organizationId}},
+      select:effectiveAssignmentSelect,
+    });
     const sources = [
       { type: "HABIT" as const, id: assignment.habitProgramId, frozen: snapshot?.habits },
       { type: "NUTRITION" as const, id: assignment.nutritionProgramId, frozen: snapshot?.nutrition },
-    ];
+    ].map(source=>({...source,endsOn:effectivePillarThrough(siblings,assignment.id,source.type,fromDate)}));
+    const endsOn = sources.reduce((end, source)=>source.endsOn && source.endsOn>end ? source.endsOn : end,addDays(fromDate,-1));
     const oldRules = sources.flatMap((source) => Array.isArray(source.frozen?.routines) ? source.frozen.routines : []);
     const fallbackWouldChange = !assignment.assignedRoutines.some((row) => row.active) &&
       oldRules.some((row) => !routineRepeat(row.notes) && row.items?.length);
-    const legacy = !snapshot || !assignmentWeeks || assignment.weekOffset !== 0 || fallbackWouldChange || sources.some((source) =>
+    const legacy = !snapshot || assignment.weekOffset !== 0 || fallbackWouldChange || sources.some((source) =>
       source.id && (!source.frozen || source.frozen.id !== source.id || !Array.isArray(source.frozen.routines) || !limit(source.frozen.durationWeeks)));
     if (legacy) {
       if (input.previewToken) throw new TemplateAdditionError("This older or offset program cannot safely receive automatic additions", 409);
@@ -148,8 +149,8 @@ export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionC
       templates: sources.flatMap((source) => {
         if (review && (review.candidate.id !== source.id || review.candidate.kind !== source.type)) return [];
         const program = review?.candidate ?? programs.find((candidate) => candidate.id === source.id && candidate.kind === source.type);
-        const durationWeeks = Math.min(assignmentWeeks, limit(source.frozen?.durationWeeks), limit(program?.durationWeeks));
-        return program && durationWeeks ? [{ type: source.type, rules: program.routines, durationWeeks }] : [];
+        const durationWeeks = Math.min(limit(source.frozen?.durationWeeks), limit(program?.durationWeeks));
+        return program && durationWeeks && source.endsOn ? [{ type: source.type, rules: program.routines, durationWeeks, endsOn: source.endsOn }] : [];
       }),
       onlyItemId: review?.newItemId, fromDate, monday, weekStartsSunday: snapshot?.weekStartsSunday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves, sourceDayVetoes,
     });

@@ -9,7 +9,7 @@ import { feedback } from "@/lib/tactile";
 
 type Routine = { dayOffset: number; items: { id: string; type: string; title: string; target: string | null }[] };
 
-export function ClientCoachingCalendar({ assignmentId, weekNumber, slots, nutritionByDate, routines }: { assignmentId: string; weekNumber: number; slots: WeekDaySlot[]; nutritionByDate: Record<string, NutritionTargets>; routines: Routine[] }) {
+export function ClientCoachingCalendar({ assignmentId, weekNumber, slots, nutritionByDate, routines, routinesByDate }: { assignmentId: string; weekNumber: number; slots: WeekDaySlot[]; nutritionByDate: Record<string, NutritionTargets>; routines: Routine[]; routinesByDate?: Record<string,Routine["items"]> }) {
   const router = useRouter();
   const [selected, setSelected] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -42,7 +42,7 @@ export function ClientCoachingCalendar({ assignmentId, weekNumber, slots, nutrit
       {slots.map((slot) => {
         const movable = Boolean(slot.sourceDayNumber) && !slot.isPast && slot.status !== "COMPLETED";
         const active = selected === slot.sourceDayNumber || dragging === slot.sourceDayNumber;
-        const items = routineItemsForDay(weekNumber, slot.dayNumber, slots, routines);
+        const items = routinesByDate ? routinesByDate[slot.dateKey] ?? [] : routineItemsForDay(weekNumber, slot.dayNumber, slots, routines);
         const calories = nutritionByDate[slot.dateKey]?.caloriesTarget;
         return <button key={slot.dateKey} type="button" disabled={busy || (selected === null && !movable && slot.isPast)} draggable={movable} onDragStart={(event) => { if (!slot.sourceDayNumber) return; setDragging(slot.sourceDayNumber); event.dataTransfer.setData("text/coaching-day", String(slot.sourceDayNumber)); }} onDragOver={(event) => { if (!slot.isPast) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); const source = Number(event.dataTransfer.getData("text/coaching-day")); if (source) void move(source, slot.dateKey); }} onClick={() => choose(slot)} className={`min-h-28 rounded-2xl border p-2 text-left transition ${active ? "border-[var(--c-accent)] bg-[var(--c-accent-soft)] ring-2 ring-[var(--c-accent)]/20" : slot.isToday ? "border-[var(--c-ink)] bg-[var(--c-surface-muted)]" : "border-[var(--c-border)]"} ${slot.isPast ? "opacity-55" : "hover:border-[var(--c-accent)]"}`}>
           <span className="block text-[9px] font-black uppercase text-[var(--c-muted)]">{slot.threeLetterDay}</span><strong className="num mt-0.5 block text-base text-[var(--c-ink)]">{slot.dayOfMonth}</strong>

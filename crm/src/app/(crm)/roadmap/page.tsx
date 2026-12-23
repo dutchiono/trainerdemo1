@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { getViewMode } from "@/lib/view-mode";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
+import { assignmentWeekStart, addDays } from "@/lib/calendar-day-key";
+import { assignmentDay, effectivePillar, pillarEnd } from "@/lib/effective-assignments";
 
 const DAY = 86_400_000;
 
@@ -51,10 +53,14 @@ export default async function RoadmapPage() {
       firstName: true,
       assignedTrainer: { select: { name: true } },
       programAssignments: {
-        where: { status: { not: "CANCELLED" }, workoutEnabled: true },
-        orderBy: { startsOn: "asc" },
+        where: { workoutEnabled: true },
+        orderBy: [{startsOn:"asc"},{createdAt:"asc"},{id:"asc"}],
         select: {
           id: true,
+          createdAt:true,
+          workoutEnabled:true,
+          nutritionProgramId:true,
+          habitProgramId:true,
           status: true,
           startsOn: true,
           endsOn: true,
@@ -99,8 +105,10 @@ export default async function RoadmapPage() {
 
   const todayKey = dateKey(new Date(), organization.timezone);
   const today = new Date(`${todayKey}T12:00:00Z`);
-  const phases = client.programAssignments
-    .flatMap((assignment) => {
+  const assignments=client.programAssignments.filter(a=>!(a.status==="CANCELLED" && a.endsOn && assignmentDay(a.endsOn)<assignmentDay(a.startsOn)));
+  const effective=effectivePillar(assignments,"WORKOUT",todayKey);
+  const phases = assignments
+    .flatMap((assignment,index) => {
       const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
       const allRevisions =
         snapshot?.workout?.workoutRevisions ||
@@ -118,45 +126,27 @@ export default async function RoadmapPage() {
                 track.endWeek >= revision.startWeek,
             )),
       );
-      return revisions.map((revision) => {
-        const startOffsetWeeks = revision.startWeek - 1 - assignment.weekOffset;
-        const startsOn = new Date(
-          assignment.startsOn.getTime() + startOffsetWeeks * 7 * DAY,
-        );
-        const durationWeeks = revision.endWeek - revision.startWeek + 1;
-        const calculatedEnd = new Date(
-          startsOn.getTime() + (durationWeeks * 7 - 1) * DAY,
-        );
-        const end =
-          assignment.endsOn && assignment.endsOn < calculatedEnd
-            ? assignment.endsOn
-            : calculatedEnd;
-        const state =
-          startsOn > today
-            ? "UPCOMING"
-            : end < today || assignment.status === "COMPLETED"
-              ? "COMPLETED"
-              : "CURRENT";
-        const elapsed = Math.max(
-          0,
-          Math.floor((today.getTime() - startsOn.getTime()) / DAY) + 1,
-        );
-        const totalDays = durationWeeks * 7;
-        return {
-          ...assignment,
-          startsOn,
-          durationWeeks,
-          end,
-          revision,
-          state,
-          progress:
-            state === "COMPLETED"
-              ? 100
-              : state === "UPCOMING"
-                ? 0
-                : Math.min(100, Math.round((elapsed / totalDays) * 100)),
-        };
+      const first=assignmentDay(assignment.startsOn);
+      const anchor=assignmentWeekStart(first,snapshot?.weekStartsSunday);
+      const later=assignments[index+1];
+      const endOfPlan=pillarEnd(assignment,"WORKOUT");
+      const nextCutoff=later ? addDays(assignmentDay(later.startsOn),-1) : endOfPlan;
+      const effectiveEnd=nextCutoff<endOfPlan?nextCutoff:endOfPlan;
+      return revisions.flatMap(revision=>{
+        const nominalStart=addDays(anchor,(revision.startWeek-1-assignment.weekOffset)*7);
+        const nominalEnd=addDays(anchor,(revision.endWeek-assignment.weekOffset)*7-1);
+        const startKey=nominalStart<first?first:nominalStart;
+        const endKey=nominalEnd<effectiveEnd?nominalEnd:effectiveEnd;
+        if (endKey<startKey) return [];
+        const startsOn=new Date(startKey+"T12:00:00Z"),end=new Date(endKey+"T12:00:00Z");
+        const totalDays=Math.round((end.valueOf()-startsOn.valueOf())/DAY)+1;
+        const durationWeeks=Math.ceil(totalDays/7);
+        const state=startsOn>today?"UPCOMING":end<today||effective?.id!==assignment.id?"COMPLETED":"CURRENT";
+        const elapsed=Math.max(0,Math.floor((today.valueOf()-startsOn.valueOf())/DAY)+1);
+        return [{...assignment,phaseKey:assignment.id+":"+revision.id,startsOn,durationWeeks,end,revision,state,
+          progress:state==="COMPLETED"?100:state==="UPCOMING"?0:Math.min(100,Math.round(elapsed/totalDays*100))}];
       });
+
     })
     .sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime());
   const visiblePhases = phases.filter(
@@ -171,7 +161,7 @@ export default async function RoadmapPage() {
   function labelFor(phase: (typeof phases)[number]) {
     if (phase.state === "CURRENT") return "Current phase";
     if (phase.state === "COMPLETED") return "Completed phase";
-    const index = upcoming.findIndex((item) => item.id === phase.id);
+    const index = upcoming.findIndex((item) => item.phaseKey === phase.phaseKey);
     return index === 0
       ? "Next phase"
       : index === 1
@@ -260,7 +250,7 @@ export default async function RoadmapPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           {visiblePhases.map((phase) => (
             <article
-              key={phase.id}
+              key={phase.phaseKey}
               className={`relative overflow-hidden rounded-2xl border p-5 ${phase.state === "CURRENT" ? "border-[var(--c-accent)] bg-[var(--c-accent-soft)]" : "border-[var(--c-border)] bg-[var(--c-surface)]"}`}
             >
               <div className="absolute left-0 top-0 h-1 w-full bg-[var(--c-border)]">

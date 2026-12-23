@@ -15,6 +15,12 @@ import { canViewReminderInsights } from "@/lib/reminder-insights";
 import { DeleteClientButton } from "@/components/DeleteClientButton";
 import { CoachAssignmentEditor } from "@/components/CoachAssignmentEditor";
 import { canManageCoachAssignment, coachAssignmentRoles } from "@/lib/coach-assignment";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
+import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
+import { ClientProgramStatusButton } from "@/components/ClientProgramStatusButton";
+import { zonedDateKey, addDays, isoDayOfWeek } from "@/lib/client-experience";
+import { availableTestAthletes, isMarkedTestAthlete, mayManageTestAthletes } from "@/lib/test-athlete-access";
+import { assignmentDay, assignmentPillars, effectivePillar, includesPillar, pillarEnd } from "@/lib/effective-assignments";
 
 function date(value: Date | null | undefined) {
   return value
@@ -45,8 +51,8 @@ export default async function ClientPage({
       programAssignments: {
         include: {
           program: { select: { id: true, name: true, durationWeeks: true } },
-          nutritionProgram: { select: { id: true, name: true } },
-          habitProgram: { select: { id: true, name: true } },
+          nutritionProgram: { select: { id: true, name: true, durationWeeks: true } },
+          habitProgram: { select: { id: true, name: true, durationWeeks: true } },
           _count: { select: { workoutSessions: true } },
         },
         orderBy: { startsOn: "desc" },
@@ -92,6 +98,11 @@ export default async function ClientPage({
   });
   if (!client) notFound();
   const canAssignCoach = canManageCoachAssignment(session.user.role);
+  const marker = await isMarkedTestAthlete(client.id);
+  const today = zonedDateKey(new Date(),client.organization.timezone);
+  const weekSunday = addDays(today, -(isoDayOfWeek(today) % 7));
+  const canAssignPrograms = ["OWNER","ADMIN","TRAINER"].includes(session.user.role) && (!marker || (await mayManageTestAthletes(session.user) && (await availableTestAthletes(prisma,session.user.organizationId,client.id)).length > 0)) && (session.user.role !== "TRAINER" || client.assignedTrainerId === session.user.id);
+  const templates = canAssignPrograms ? await prisma.program.findMany({ where: {organizationId:session.user.organizationId,status:"ACTIVE"}, select: {id:true,name:true,kind:true,workoutRevisions:{where:{active:true},select:{templates:{select:{id:true},take:1}}}},orderBy:{name:"asc"} }) : [];
   const assignedCoachName = client.assignedTrainer?.organizationId === session.user.organizationId ? client.assignedTrainer.name : null;
   const availableCoaches = canAssignCoach ? await prisma.user.findMany({
     where: { organizationId: session.user.organizationId, isActive: true, role: { in: [...coachAssignmentRoles] } },
@@ -181,14 +192,10 @@ export default async function ClientPage({
               Open client view
             </button>
           </form>
-          <Link
-            href={`/workouts?clientId=${client.id}`}
-            className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white"
-          >
-            Assign workout
-          </Link>
+          <Link href="#client-management" className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white">Manage programs</Link>
         </div>
       </div>
+      <div id="client-management" className="scroll-mt-20">
       {canAssignCoach && <CoachAssignmentEditor
         key={client.id}
         clientId={client.id}
@@ -196,6 +203,25 @@ export default async function ClientPage({
         assignedCoachName={assignedCoachName}
         coaches={availableCoaches}
       />}
+      <section id="client-programs" aria-label="Client programs" className="mb-6 rounded-2xl border border-field-line bg-white p-5 scroll-mt-20">
+        <h2 className="text-xl font-black">Client programs</h2>
+        <p className="mt-1 mb-3 text-sm text-field-muted">Assign workout, nutrition and habit templates independently, or choose several together. Schedule a next program without removing previous records.</p>
+        {canAssignPrograms && <ClientProgramForm fixedClient defaultClientId={client.id} testAccountId={marker ? client.id : undefined} clients={[{id:client.id,name:fullName}]} workoutPrograms={templates.filter(p=>p.kind==="WORKOUT" && p.workoutRevisions.some(r=>r.templates.length))} nutritionPrograms={templates.filter(p=>p.kind==="NUTRITION")} habitPrograms={templates.filter(p=>p.kind==="HABIT")} today={weekSunday}/>}
+        <div className="grid gap-2 sm:grid-cols-3">
+          {assignmentPillars.map(pillar=>{
+            const current = effectivePillar(client.programAssignments,pillar,today);
+            const upcoming = client.programAssignments.filter(row=>row.status==="ACTIVE" && assignmentDay(row.startsOn)>today && includesPillar(row,pillar)).sort((a,b)=>a.startsOn.valueOf()-b.startsOn.valueOf())[0];
+            const title = (row: typeof client.programAssignments[number]) => { const snapshot=parseAssignmentSnapshot(row.templateSnapshot); return pillar==="WORKOUT" ? snapshot?.workout?.name || row.program.name : pillar==="NUTRITION" ? snapshot?.nutrition?.name || row.nutritionProgram?.name : snapshot?.habits?.name || row.habitProgram?.name; };
+            return <article key={pillar} className="rounded-lg border border-field-line p-3"><h3 className="font-bold capitalize">{pillar.toLowerCase()}</h3>
+              <p className="mt-1 text-sm">{current ? <Link href={`/clients/${client.id}/programs/${current.id}`} className="font-bold underline">{title(current)}</Link> : "Not assigned"}</p>
+              {current && <><p className="text-xs text-field-muted">Through {upcoming && assignmentDay(upcoming.startsOn) <= pillarEnd(current,pillar) ? addDays(assignmentDay(upcoming.startsOn),-1) : pillarEnd(current,pillar)}</p><Link href={`/clients/${client.id}/programs/${current.id}`} className="mt-2 inline-block text-sm font-bold underline">Customize {pillar.toLowerCase()}</Link></>}
+              {upcoming && <p className="mt-2 text-xs text-field-muted">Next: <Link href={`/clients/${client.id}/programs/${upcoming.id}`} className="font-bold underline">{title(upcoming)}</Link> · {assignmentDay(upcoming.startsOn)}</p>}
+            </article>;
+          })}
+        </div>
+        <a href="#program-history" className="mt-3 inline-block text-sm font-bold underline">Program history and customization</a>
+      </section>
+      </div>
       {canViewReminderInsights(session.user.role) && <ClientReminderStatus actor={session.user} clientId={client.id} includeDue={includeReminderDue} />}
 
       {canActivatePilot && <PilotLeadActivationButton clientId={client.id} publicSignup={!requiresAthleteInvite()} />}
@@ -225,8 +251,8 @@ export default async function ClientPage({
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-field-line bg-white p-5">
-          <h2 className="text-xl font-black">Client programs</h2>
+        <section id="program-history" className="rounded-2xl border border-field-line bg-white p-5 scroll-mt-20">
+          <h2 className="text-xl font-black">Program history and customization</h2>
           {client.programAssignments.length ? (
             <div className="mt-3 divide-y divide-[#E4E1D9]">
               {client.programAssignments.map((assignment) => (
@@ -238,8 +264,8 @@ export default async function ClientPage({
                           assignment.workoutEnabled
                             ? assignment.program.name
                             : null,
-                          assignment.nutritionProgram?.name,
-                          assignment.habitProgram?.name,
+                          parseAssignmentSnapshot(assignment.templateSnapshot)?.nutrition?.name || assignment.nutritionProgram?.name,
+                          parseAssignmentSnapshot(assignment.templateSnapshot)?.habits?.name || assignment.habitProgram?.name,
                         ]
                           .filter(Boolean)
                           .join(" + ")}
@@ -248,11 +274,12 @@ export default async function ClientPage({
                         {assignment.status} · {date(assignment.startsOn)}
                         {assignment.endsOn
                           ? ` – ${date(assignment.endsOn)}`
-                          : " – current"}{" "}
+                          : assignmentDay(assignment.startsOn) > today ? " – upcoming" : " – assigned"}{" "}
                         · {assignment._count.workoutSessions} logged workouts
                       </span>
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap gap-3">
+                      {canAssignPrograms && <ClientProgramStatusButton assignmentId={assignment.id} active={assignment.status==="ACTIVE"}/>}
                       <Link
                         href={`/clients/${client.id}/programs/${assignment.id}`}
                         className="font-bold text-field-forest underline"

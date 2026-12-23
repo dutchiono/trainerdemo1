@@ -6,7 +6,7 @@ import { getViewMode } from "@/lib/view-mode";
 import { habitDaysLabel } from "@/lib/habit-schedule";
 import { getClientWorkspaceData } from "@/lib/client-experience";
 import { nutritionFields } from "@/lib/template-nutrition-targets";
-import { dailyCoachingPlan, latestDailyEntries, routineItemsForDay } from "@/lib/daily-coaching";
+import { dailyCoachingPlan, latestDailyEntries, dailyPlanKey } from "@/lib/daily-coaching";
 import { prisma } from "@/lib/prisma";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
 import { WeekStrip } from "@/components/client/WeekStrip";
@@ -74,9 +74,9 @@ export default async function CoachingPage({
   const dayRows = logKind ? await prisma.dailyCoachingLog.findMany({
     where: { clientId: client.id, dayKey: todayKey, kind: logKind },
     orderBy: { id: "desc" },
-    select: { itemKey: true, status: true, actual: true },
+    select: { itemKey: true, status: true, actual: true, assignmentId:true, target:true },
   }) : [];
-  const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
+  const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual, assignmentId, target }) => [itemKey, { status, actual, assignmentId, target }]));
   const weeklyNutrition = section === "nutrition" ? nutritionFields.flatMap((field, index) => {
     const [title, unit] = [["Calories", "kcal"], ["Protein", "g"], ["Carbs", "g"], ["Fat", "g"], ["Water", "oz"]][index];
     const weeklySlots = programData?.currentWeekSlots ?? [];
@@ -109,7 +109,7 @@ export default async function CoachingPage({
     type: "NUTRITION" | "HABIT",
   ) => {
     if (!programData) return [];
-    return routineItemsForDay(programData.currentWeek, slot.dayNumber, currentWeekSlots, programData.routines)
+    return (programData.routinesByDate[slot.dateKey] ?? [])
       .filter((item) => item.type === type);
   };
 
@@ -157,12 +157,12 @@ export default async function CoachingPage({
                   Training
                 </h2>
                 <span className="text-xs font-medium text-[var(--c-muted)]">
-                  {programData
+                  {programData?.workoutAssignmentId
                     ? `(week ${programData.currentWeek} of ${programData.durationWeeks})`
                     : "(this week)"}
                 </span>
               </div>
-              {programData && (
+              {programData?.workoutAssignmentId && (
                 <Link
                   href="/workouts"
                   className="text-xs font-bold text-[var(--c-accent)]"
@@ -176,7 +176,7 @@ export default async function CoachingPage({
               href="/workouts"
               className="block rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)] transition hover:border-[var(--c-accent)]"
             >
-              {programData ? (
+              {programData?.workoutAssignmentId ? (
                 <>
                   <WeekStrip slots={currentWeekSlots} />
                   <div className="mt-3 border-t border-[var(--c-border)] pt-3 text-center text-sm text-[var(--c-muted)]">
@@ -195,12 +195,13 @@ export default async function CoachingPage({
             </Link>
           </section>
 
-          {programData && (
+          {programData?.workoutAssignmentId && (
             <ClientCoachingCalendar
-              assignmentId={programData.assignmentId}
+              assignmentId={programData.workoutAssignmentId}
               weekNumber={programData.currentWeek}
               slots={programData.currentWeekSlots}
               nutritionByDate={programData.nutritionTargetsByDate}
+              routinesByDate={programData.routinesByDate}
               routines={programData.routines.map((routine) => ({
                 dayOffset: routine.dayOffset,
                 items: routine.items,
@@ -250,8 +251,7 @@ export default async function CoachingPage({
       )}
 
       {logKind && dailyPlan && (
-        <DailyCoachingSection
-          key={todayKey + ":" + logKind}
+        <DailyCoachingSection key={logKind+":"+dailyPlanKey(todayKey,dailyPlan.items)}
           dayKey={todayKey}
           kindFilter={logKind}
           plan={dailyPlan}

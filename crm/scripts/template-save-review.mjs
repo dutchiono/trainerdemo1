@@ -28,9 +28,18 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   };
   const start = shift(today, -3);
   const effective = shift(today, 1);
-  const startDayOfWeek = new Date(start + "T12:00:00Z").getUTCDay();
-  const startOffset = (startDayOfWeek + 6) % 7;
-  const offset = startOffset + 4; // Trainer projects program day offsets from the Monday containing start.
+  // New assignments start calendar weeks on Sunday but keep ISO day codes
+  // (Mon=0 through Sun=6) in their stored offsets. Compute expected fixture
+  // dates independently so Sunday/Monday transitions do not fake a due task.
+  const weekday = day => new Date(day + "T12:00:00Z").getUTCDay();
+  const sunday = day => shift(day,-weekday(day));
+  const offsetForDate = (starts,day) => Math.round((Date.parse(sunday(day)+"T12:00:00Z")-Date.parse(sunday(starts)+"T12:00:00Z"))/(7*86400000))*7+(weekday(day)+6)%7;
+  const dateForOffset = (starts,offset) => shift(sunday(starts),Math.floor(offset/7)*7+(offset%7+1)%7);
+  const futureOffsets=(starts,first)=>Array.from({length:28},(_,i)=>i).filter(i=>dateForOffset(starts,i)>=first && dateForOffset(starts,i)>=starts);
+  const startOffset = offsetForDate(start,start);
+  const offset = offsetForDate(start,effective);
+  const nextOffset = offsetForDate(start,shift(effective,1));
+  const loggedOffset = offsetForDate(start,shift(effective,2));
   const assign = (client, ids) => post("/api/workouts/assign", { ...ids, clientId: client.id, startsOn: start }, 201);
   const dialog = page.getByRole("dialog", { name: "Review template changes", exact: true });
   const expectDialog = async (where) => {
@@ -153,7 +162,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
       item.title === "Evening reflection" && item.assignedRoutine.dayOffset === offset);
     assert(scheduled, "The displayed date must come from the saved assignment");
     const routineId = scheduled.assignedRoutine.id;
-    await prisma.assignedRoutine.update({ where: { id: routineId }, data: { dayOffset: offset - 1 } });
+    await prisma.assignedRoutine.update({ where: { id: routineId }, data: { dayOffset: offsetForDate(start,today) } });
     try {
       await habitAthlete.reload();
       await todayHabits.getByText("Evening reflection", { exact: true }).waitFor();
@@ -167,13 +176,13 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const after = await assignedItems(a.id);
   const second = after.filter(item => item.title === "Evening reflection");
   assert.deepEqual(second.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
-    Array.from({ length: 28 - offset }, (_, i) => offset + i));
+    futureOffsets(start,effective));
   assert(second.every(item => item.target === "3 minutes" && item.active));
   assert.deepEqual(after.filter(item => item.sourceItemId === original.id), oldA, "Adding a task must not rewrite original scheduled rows");
   const afterB = await assignedItems(b.id);
   assert.deepEqual(afterB.filter(item => item.sourceItemId === original.id), oldB, "Existing rows for the other client do not get replaced");
   assert.deepEqual(afterB.filter(item => item.title === "Evening reflection").map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
-    Array.from({ length: 28 - offset }, (_, i) => offset + i), "Both linked clients receive the new habit");
+    futureOffsets(start,effective), "Both linked clients receive the new habit");
   report("template editor: unassigned habit save, cancel, discard, and one Save to update both linked plans at phone width");
 
   const originalActive = (dayOffset) => prisma.assignedRoutineItem.findFirstOrThrow({
@@ -185,7 +194,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
     clientId: selected.id, dayKey: start, itemKey: "fixture-history", assignmentId: a.id,
     kind: "HABIT", title: "Mindful breathing", target: "4 minutes", actual: "4 minutes", status: "COMPLETED",
   } });
-  const loggedFuture = await originalActive(offset + 2);
+  const loggedFuture = await originalActive(loggedOffset);
   const laterLog = await prisma.dailyCoachingLog.create({ data: {
     clientId: selected.id, dayKey: shift(effective, 2), itemKey: 'assigned:' + loggedFuture.id,
     assignmentId: a.id, kind: 'HABIT', title: loggedFuture.title, target: '4 minutes', actual: '4 minutes', status: 'COMPLETED',
@@ -202,28 +211,28 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await editItem.getByRole("button", { name: "Save item", exact: true }).click();
   await expectDialog("/habits");
   await reviewApply("Mindful breathing", /Saving will update 2 of 2 active plans/);
-  assert.equal((await originalActive(offset + 1)).target, "4 minutes");
+  assert.equal((await originalActive(nextOffset)).target, "4 minutes");
   await confirm();
-  assert.equal((await originalActive(offset + 1)).target, "7 minutes");
+  assert.equal((await originalActive(nextOffset)).target, "7 minutes");
   await sourceArticle().getByText("7 minutes", { exact: true }).waitFor();
-  assert.deepEqual(await originalActive(offset + 2), loggedFuture, "A date already logged is protected even if later than the effective date");
+  assert.deepEqual(await originalActive(loggedOffset), loggedFuture, "A date already logged is protected even if later than the effective date");
   assert.equal((await originalActive(offset)).target, "Coach override", "Specific coach edits take precedence");
   assert.deepEqual(await originalActive(startOffset), originalPast, "Past rows must remain byte-identical");
 
   await sourceArticle().getByRole("button", { name: "Remove", exact: true }).click();
   await expectDialog("/habits");
   await reviewApply("Mindful breathing", /Saving will update 2 of 2 active plans/);
-  assert.equal((await originalActive(offset + 1)).active, true);
+  assert.equal((await originalActive(nextOffset)).active, true);
   await confirm();
   const remainingOriginalRows = (await assignedItems(a.id)).filter(item => item.sourceItemId === original.id);
-  assert(!remainingOriginalRows.some(item => item.assignedRoutine.dayOffset === offset + 1 && item.active));
+  assert(!remainingOriginalRows.some(item => item.assignedRoutine.dayOffset === nextOffset && item.active));
   assert.equal((await originalActive(offset)).target, "Coach override");
   assert.equal((await originalActive(offset)).active, true);
   assert.deepEqual(await prisma.assignedRoutineItem.findUniqueOrThrow({ where: { id: extra.id } }), extra, "Custom client habit survives template edits and removal");
   assert.deepEqual(await originalActive(startOffset), originalPast);
   assert((await assignedItems(b.id)).some(item => item.title === "Evening reflection" && item.active));
   assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: log.id } }), log);
-  assert.deepEqual(await originalActive(offset + 2), loggedFuture);
+  assert.deepEqual(await originalActive(loggedOffset), loggedFuture);
   assert.deepEqual(await prisma.dailyCoachingLog.findUniqueOrThrow({ where: { id: laterLog.id } }), laterLog);
   report("template target edits and removals affect only eligible future rows and preserve coach overrides and past history");
 
@@ -243,7 +252,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const { program: nutrition, routine: nutritionRoutine } = await makeRoutineTemplate("NUTRITION", "QA review nutrition");
   await prisma.program.update({ where: { id: nutrition.id }, data: { nutritionDefaults: { proteinGrams: 161, carbsGrams: 205, fatGrams: 66 } } });
   const nutritionStart = shift(today, -2);
-  const nutritionOffset = (new Date(nutritionStart + "T12:00:00Z").getUTCDay() + 6) % 7 + 3;
+  const nutritionLoggedOffset = offsetForDate(nutritionStart,shift(effective,2));
   const na = await post("/api/workouts/assign", { nutritionProgramId: nutrition.id, clientId: selected.id, startsOn: nutritionStart }, 201);
   const nb = await assign(untouched, { nutritionProgramId: nutrition.id });
   const nutritionCard = await editTemplate("/nutrition", nutrition, nutritionRoutine);
@@ -255,10 +264,10 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const nutritionRows = await assignedItems(na.id);
   // Reconciliation preserves any day this athlete has already logged, even on another linked schedule.
   assert.deepEqual(nutritionRows.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
-    Array.from({ length: 28 - nutritionOffset }, (_, i) => nutritionOffset + i).filter(day => day !== nutritionOffset + 2));
-  assert(nutritionRows.every(item => item.title === "After training snack" && item.assignedRoutine.dayOffset >= nutritionOffset));
+    futureOffsets(nutritionStart,effective).filter(day => day !== nutritionLoggedOffset));
+  assert(nutritionRows.every(item => item.title === "After training snack" && dateForOffset(nutritionStart,item.assignedRoutine.dayOffset) >= effective));
   assert.deepEqual((await assignedItems(nb.id)).map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
-    Array.from({ length: 28 - offset }, (_, i) => offset + i));
+    futureOffsets(start,effective));
   report("nutrition updates both linked plans using the same one-Save flow");
 
   const snapshot = () => prisma.programAssignment.findUniqueOrThrow({ where: { id: na.id }, select: { templateSnapshot: true } });
@@ -532,6 +541,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   // The athlete has already logged the first workout in the same week.
   await prisma.workoutSession.create({data:{programAssignmentId:active.id,assignedWorkoutTemplateId:firstSession.id,weekNumber:2,status:"COMPLETED",completedAt:new Date()}});
   await prisma.programAssignment.updateMany({where:{clientId:selected.id,id:{not:active.id}},data:{status:"COMPLETED"}});
+  // Keep the synthetic chronology honest: the previously completed workout
+  // plan ended before this deliberately backdated replacement began.
+  await prisma.programAssignment.update({where:{id:wa.id},data:{startsOn:new Date(shift(today,-14)+"T12:00:00Z"),endsOn:new Date(shift(today,-8)+"T12:00:00Z")}});
   await prisma.programAssignment.update({where:{id:active.id},data:{startsOn:new Date(shift(today,-7)+"T12:00:00Z")}});
   await athlete.goto(origin+"/dashboard");
   // The same athlete already dismissed the guide during the nutrition save case.

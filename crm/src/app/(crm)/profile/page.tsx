@@ -8,6 +8,7 @@ import { CoachingPrivacySettings } from "@/components/client/CoachingPrivacySett
 import { ProgramReminderControl } from "@/components/client/ProgramReminderControl";
 import { PwaInstallControl } from "@/components/PwaRegister";
 import { ClientProfileView } from "@/components/client/ClientProfileView";
+import { clientWorkoutHistory } from "@/lib/client-workout-history";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -34,27 +35,15 @@ export default async function ProfilePage() {
     );
   }
 
-  const templateMap = new Map(programData?.templates.map((t) => [t.id, t]) || []);
-  const workoutHistory = (programData?.sessions || []).slice(0, 10).map((s) => {
-    const template = templateMap.get(s.templateId);
-    const dateValue = s.completedAt || s.startedAt;
-    return {
-      id: s.id,
-      templateId: s.templateId,
-      templateName: template?.name || "Workout",
-      weekNumber: s.weekNumber,
-      status: s.status,
-      dateLabel: dateValue
-        ? new Date(dateValue).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            timeZone: organization.timezone,
-          })
-        : "Logged",
-      completedExercises: s.results.filter((r) => r.completed).length,
-      totalExercises: template?.exercises.length || s.results.length,
-      painLevel: s.painLevel,
-    };
+  const workoutHistory = (await clientWorkoutHistory(client.id,10)).map(s=>{
+    const templateId=s.assignedWorkoutTemplateId || s.workoutTemplateId || "";
+    const template=s.assignedWorkoutTemplate || s.workoutTemplate;
+    const dateValue=s.completedAt || s.startedAt;
+    const historical=s.programAssignmentId!==programData?.workoutAssignmentId || !templateId;
+    return { id:s.id,templateId,templateName:template?.name || "Workout",weekNumber:s.weekNumber,status:s.status,
+      href: historical ? `/workouts?history=${s.id}#workout-history-${s.id}` : `/workouts/${templateId}?week=${s.weekNumber}`,
+      dateLabel:dateValue?dateValue.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:organization.timezone}):"Logged",
+      completedExercises:s.results.filter(r=>r.completed).length,totalExercises:template?._count.exercises || s.results.length,painLevel:s.painLevel };
   });
 
   const trends = client.checkIns
