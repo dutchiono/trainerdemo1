@@ -1109,7 +1109,7 @@ export function ClientWorkoutExperience({
           </Link>
 
           <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-field-mist">
-            Week {weekNumber} of {durationWeeks} · {template.dayLabel}
+            Week {weekNumber} of {durationWeeks} · {template.dayLabel}{sourceDayNumber ? ` · Original day: ${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][sourceDayNumber-1]}` : ""}
           </span>
         </div>
 

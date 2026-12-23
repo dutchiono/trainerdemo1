@@ -39,6 +39,7 @@ export async function verifyWorkoutOccurrences({origin,prisma,org,owner,athlete,
    const one=await save;assert.equal(one.status(),200,await one.text());const first=await one.json();
    const firstRow=await prisma.workoutSession.findUniqueOrThrow({where:{id:first.id},include:{results:true}});assert.equal(firstRow.sourceDayNumber,1);assert.equal(firstRow.status,"COMPLETED");
    assert.notEqual(firstRow.id,legacy.id);
+   await page.getByRole("button",{name:"Review / Edit Workout Log",exact:true}).waitFor();
    await page.goto(origin+"/workouts?week=1");
    assert.match(await monday.innerText(),/Completed/);assert(!/Completed/.test(await thursday.innerText()));
    await thursday.click();
@@ -54,6 +55,7 @@ export async function verifyWorkoutOccurrences({origin,prisma,org,owner,athlete,
    assert.equal(rows.length,3);assert.equal(rows.find(r=>r.id===second.id)?.sourceDayNumber,4);
    assert.deepEqual(rows.find(r=>r.id===legacy.id),legacy,"ambiguous historic row and exercise result stay intact");
    assert.deepEqual(rows.find(r=>r.id===first.id),firstRow,"later occurrence leaves first result untouched");
+   await page.getByRole("button",{name:"Review / Edit Workout Log",exact:true}).waitFor();
    await page.goto(origin+"/workouts?week=1");assert.match(await monday.innerText(),/Completed/);assert.match(await thursday.innerText(),/Completed/);
    console.log("PASS repeated workout: actual browser logs for two source weekdays, moved day retained, old client request denied, historical row and earlier log unchanged");
   }finally{await page.close();}

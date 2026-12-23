@@ -42,6 +42,9 @@ const schema = z.object({
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Emergency forward-fix gate: keep the occurrence-aware reader available.
+  // Never revert to the unkeyed reader/writer after keyed sessions exist.
+  if (process.env.TRAINER_WORKOUT_OCCURRENCE_WRITES_DISABLED === "1") return NextResponse.json({ error: "Workout logging is temporarily paused. Your existing workout logs are safe." }, { status: 503 });
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the workout log" }, { status: 400 });
   const assignment = await prisma.programAssignment.findFirst({
