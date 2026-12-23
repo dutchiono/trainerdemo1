@@ -62,11 +62,12 @@ export function WorkspaceGuide({ mode, accountId, autoStart = true, inline = fal
         ref={trigger}
         aria-label={inline ? `Help: restart ${mode} guide` : `Restart ${mode} guide`}
         aria-haspopup="dialog"
+        data-guide-mode={mode}
         title={`Restart ${mode} guide`}
         onClick={start}
         className={inline
           ? "inline-flex min-h-11 items-center justify-center rounded-full border border-field-muted bg-field-mist px-4 text-sm font-bold text-field-forest"
-          : `fixed right-4 z-40 grid size-12 place-items-center rounded-full border border-white/40 bg-field-forest text-xl font-black text-field-mist shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-field-forest ${mode === "athlete" ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}
+          : `workspace-guide-fab fixed z-40 grid size-12 place-items-center rounded-full border border-white/40 bg-field-forest text-xl font-black text-field-mist shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-field-forest`}
       >
         {inline ? "Help" : "?"}
       </button>

@@ -10,6 +10,12 @@ export async function verifyTestAccountsBrowser({ page, prisma, origin, expected
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/habits");
   const menu = page.getByText("Menu", { exact: true });
+  await page.evaluate(() => {
+    for (const [name,value] of Object.entries({top:"54px",right:"10px",bottom:"34px",left:"10px"}))
+      document.documentElement.style.setProperty("--app-safe-"+name,value);
+  });
+  const box = await menu.boundingBox();
+  assert(box && box.y >= 54, "Trainer menu is below the status bar");
   await menu.click();
   const mobileHeader = page.locator(".trainer-shell > header:visible");
   const lastLink = mobileHeader.locator("nav a").last();
@@ -70,7 +76,26 @@ export async function verifyTestAccountsBrowser({ page, prisma, origin, expected
   assert.equal(session.user.id, initialSession.user.id);
   assert.equal(session.user.role, initialSession.user.role);
 
-  await page.getByRole("button", { name: "Exit test view", exact: true }).click();
+  await page.getByRole("navigation", { name: "Athlete navigation" }).getByRole("link", { name: "You", exact: true }).click();
+  await page.waitForURL("**/profile");
+  const previewBar = page.locator(".client-preview-bar");
+  await previewBar.waitFor();
+  const exit = page.getByRole("button", { name: "Exit test view", exact: true });
+  await page.evaluate(() => {
+    for (const [name,value] of Object.entries({top:"54px",right:"10px",bottom:"34px",left:"10px"}))
+      document.documentElement.style.setProperty("--app-safe-"+name,value);
+    window.scrollTo(0, 0);
+  });
+  const before = await previewBar.boundingBox();
+  assert(before && before.y >= 53 && before.y <= 55, "Preview starts below the simulated iPhone status area");
+  const exitBox = await exit.boundingBox();
+  assert(exitBox && exitBox.y >= 54, "Return to trainer control starts below the status bar");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForFunction(() => scrollY > 100);
+  const after = await previewBar.boundingBox();
+  assert(after && after.y >= 53 && after.y <= 55, "Preview control remains in the safe area while scrolling");
+  await exit.click();
+  console.log("PASS safe-area preview: initial and scrolled sticky header, actual return to trainer button");
   await page.waitForURL("**/test-accounts");
   await page.getByRole("heading", { name: "Test accounts", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Exit test view", exact: true }).count(), 0);
