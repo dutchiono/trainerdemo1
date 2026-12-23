@@ -10,7 +10,7 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   const { assignmentId, clientId, startsOn, endsOn, durationWeeks, weekOffset, weekStartsSunday, fromDate, frozen, previous, next } = input;
   const start = nutritionDay(startsOn);
   const effective = fromDate > start ? fromDate : start;
-  const programEnd = assignmentEndDate(start, Math.min(260, durationWeeks ?? 0), weekStartsSunday);
+  const programEnd = assignmentEndDate(start, Math.min(260, durationWeeks ?? 0) - weekOffset, weekStartsSunday);
   const through = endsOn && nutritionDay(endsOn) < programEnd ? nutritionDay(endsOn) : programEnd;
   const before = readNutritionTargets(previous), after = readNutritionTargets(next);
   const fields = nutritionFields.filter(field => (before[field] ?? null) !== (after[field] ?? null));
@@ -18,7 +18,7 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   const changes: { type: "edit"; label: string; count: number; dates: string[] }[] = [];
   const skips: { reason: string; count: number }[] = [];
   if (!fields.length) return { rows, changes, skips };
-  if (!durationWeeks || weekOffset !== 0 || effective > through) return { rows, changes, skips: [{ reason: "Outside this assignment’s dates or a custom offset plan", count: fields.length }] };
+  if (!durationWeeks || !Number.isInteger(weekOffset) || weekOffset < 0 || weekOffset >= Math.min(260, durationWeeks) || effective > through) return { rows, changes, skips: [{ reason: "Outside this assignment’s dates", count: fields.length }] };
   const [overrides, personal, logs] = await Promise.all([
     tx.programAssignmentOverride.findMany({where: {programAssignmentId: assignmentId, category: {in: ["NUTRITION", nutritionTemplateCategory]}, targetId: null}}),
     tx.nutritionPlan.findUnique({where: {clientId}, select: {coachOverride: true, caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, waterOunces: true, weightLb: true, heightIn: true, age: true, sex: true, activityLevel: true, goal: true}}),

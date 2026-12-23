@@ -102,7 +102,7 @@ export default async function ClientPage({
   const today = zonedDateKey(new Date(),client.organization.timezone);
   const weekSunday = addDays(today, -(isoDayOfWeek(today) % 7));
   const canAssignPrograms = ["OWNER","ADMIN","TRAINER"].includes(session.user.role) && (!marker || (await mayManageTestAthletes(session.user) && (await availableTestAthletes(prisma,session.user.organizationId,client.id)).length > 0)) && (session.user.role !== "TRAINER" || client.assignedTrainerId === session.user.id);
-  const templates = canAssignPrograms ? await prisma.program.findMany({ where: {organizationId:session.user.organizationId,status:"ACTIVE"}, select: {id:true,name:true,kind:true,workoutRevisions:{where:{active:true},select:{templates:{select:{id:true},take:1}}}},orderBy:{name:"asc"} }) : [];
+  const templates = canAssignPrograms ? await prisma.program.findMany({ where: {organizationId:session.user.organizationId,status:"ACTIVE"}, select: {id:true,name:true,kind:true,durationWeeks:true,workoutRevisions:{where:{active:true},select:{templates:{select:{id:true},take:1}}}},orderBy:{name:"asc"} }) : [];
   const assignedCoachName = client.assignedTrainer?.organizationId === session.user.organizationId ? client.assignedTrainer.name : null;
   const availableCoaches = canAssignCoach ? await prisma.user.findMany({
     where: { organizationId: session.user.organizationId, isActive: true, role: { in: [...coachAssignmentRoles] } },

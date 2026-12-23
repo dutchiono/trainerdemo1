@@ -573,4 +573,6 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const stillLogged=await prisma.workoutSession.findMany({where:{programAssignmentId:active.id}});
   assert.deepEqual(stillLogged.map(x=>[x.assignedWorkoutTemplateId,x.status]),[[firstSession.id,"COMPLETED"]]);
   report("a real synced same-day workout is visible and separately selectable in Today and Week; opening it never duplicates the completed workout");
+  const { verifyOffsetTemplateSync } = await import("./offset-template-sync-browser.mjs");
+  await verifyOffsetTemplateSync({ page, prisma, origin, organizationId, timezone, report });
 }

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
-import { assignmentDayDate, assignmentEndDate } from "@/lib/calendar-day-key";
+import { addDays, assignmentDayDate, assignmentEndDate } from "@/lib/calendar-day-key";
 import { TemplateAdditionError } from "@/lib/template-change-error";
 import { resolveWorkoutLineage } from "@/lib/workout-sync-lineage";
 import { materializeWorkoutCoverage } from "@/lib/workout-sync-coverage";
@@ -43,11 +43,12 @@ export async function planWorkoutTemplateSync(tx:Prisma.TransactionClient,{a,pro
   if(unavailable) return stop(unavailable);
   const snapshot=parseAssignmentSnapshot(a.templateSnapshot);
   const limit=snapshot?.workout?.id===programId ? Math.min(260,snapshot.workout.durationWeeks||0,draft.durationWeeks) : 0;
-  if(!limit || a.weekOffset!==0) return stop("Older or offset workout plan cannot be updated safely");
+  if(!limit || !Number.isInteger(a.weekOffset) || a.weekOffset<0 || a.weekOffset>=limit) return stop("Outside this assignment’s program weeks");
   if(a.trackKey!==draft.trackKey && draft.trackKey!=="STANDARD") return stop("This plan uses a different workout track");
-  const first=key(a.startsOn), horizon=assignmentEndDate(first,limit,snapshot?.weekStartsSunday);
+  const first=key(a.startsOn), horizon=assignmentEndDate(first,limit-a.weekOffset,snapshot?.weekStartsSunday);
   const last=a.endsOn&&key(a.endsOn)<horizon?key(a.endsOn):horizon;
-  const date=(week:number,day:number)=>assignmentDayDate(first,week,day,snapshot?.weekStartsSunday);
+  const anchor=addDays(first,-a.weekOffset*7);
+  const date=(week:number,day:number)=>assignmentDayDate(anchor,week,day,snapshot?.weekStartsSunday);
   if(last<fromDate) return stop("Outside this assignment’s dates");
   const lineage=resolveWorkoutLineage(current?.templates??[],draft.workouts,workoutRevisionKey(programId,draft));
   if(!lineage) throw new TemplateAdditionError("These workout items no longer match this phase. Reload before saving.",409);
@@ -148,7 +149,7 @@ export async function planWorkoutTemplateSync(tx:Prisma.TransactionClient,{a,pro
     if(!old&&linked.length){skip("This workout is already assigned or was previously removed");continue;}
     const versions=new Map<string,{coverage:Coverage;exercises?:MergedExercise[]}>();
     const nextIds=lineage[draft.workouts.findIndex((_x,i)=>lineage[i].id===id)]?.exercises??[];
-    for(let week=1;week<=limit;week++) {
+    for(let week=1+a.weekOffset;week<=limit;week++) {
       const prior=current&&old&&week>=current.startWeek&&week<=current.endWeek?sorted(old.scheduledDays):[];
       const future=next&&week>=draft.startWeek&&week<=draft.endWeek?sorted(next.scheduledDays):[];
       if(!prior.length&&!future.length) continue;

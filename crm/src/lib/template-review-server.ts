@@ -299,9 +299,10 @@ async function planExistingRoutineUpdates(tx:Prisma.TransactionClient,input:Exis
   const snapshot=parseAssignmentSnapshot(a.templateSnapshot);
   const frozen=frozenFor(kind,a.templateSnapshot);
   const weeks=Math.min(frozen?.durationWeeks||0,program.durationWeeks||0,260);
-  if(!weeks||a.weekOffset!==0) return {...plan,skips:[{reason:"Older or offset plan cannot be updated safely",count:1}]};
+  if(!weeks||!Number.isInteger(a.weekOffset)||a.weekOffset<0||a.weekOffset>=weeks) return {...plan,skips:[{reason:"Outside this assignment’s program weeks",count:1}]};
   const startsOn=date(a.startsOn);
-  const monday=assignmentWeekStart(startsOn,snapshot?.weekStartsSunday);
+  // Assigned rows retain full source-week offsets even when starting mid-program.
+  const monday=assignmentWeekStart(addDays(startsOn,-a.weekOffset*7),snapshot?.weekStartsSunday);
   const horizon=addDays(monday,Math.min(260,frozen!.durationWeeks!)*7-1);
   const endsOn=a.endsOn&&date(a.endsOn)<horizon?date(a.endsOn):horizon;
   if(fromDate>endsOn) return {...plan,skips:[{reason:"Outside this assignment’s dates",count:1}]};
