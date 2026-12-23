@@ -1,3 +1,5 @@
+import { nutritionFallback, nutritionFields, type PersonalNutrition } from "./template-nutrition-targets";
+
 export type DailyStatus = "PENDING" | "COMPLETED" | "SKIPPED";
 export type DailyItem = {
   key: string;
@@ -26,8 +28,8 @@ export function routineItemsForDay<T>(week: number, day: number, slots: RoutineS
   }).flatMap((routine) => routine.items);
 }
 
-export function dailyCoachingPlan(plan: Plan | null, nutrition: (Targets & { schedule?: unknown }) | null) {
-  const targets = { ...nutrition, ...plan?.nutritionTargets };
+export function dailyCoachingPlan(plan: Plan | null, nutrition: (PersonalNutrition & { schedule?: unknown }) | null) {
+  const targets = { ...Object.fromEntries(nutritionFields.map(field => [field, nutritionFallback(nutrition, field)])), ...plan?.nutritionTargets };
   const schedule = Array.isArray(nutrition?.schedule) ? nutrition.schedule.filter((item): item is string => typeof item === "string") : [];
   const items: DailyItem[] = [];
   const metrics = [

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { dailyCoachingPlan } from "./daily-coaching";
 import { nutritionWeek, resolvedNutritionTargets, type NutritionOverride } from "./template-nutrition-targets";
 
 const row = (patch: Partial<NutritionOverride>): NutritionOverride => ({
@@ -66,4 +67,14 @@ test("legacy personal rows remain personal and calculated fallback applies witho
   assert.deepEqual(resolvedNutritionTargets(template, saved, [], "2026-12-25", 1), expected);
   assert.deepEqual(resolvedNutritionTargets(null, saved, [], "2026-12-25", 1), expected);
   assert.deepEqual(resolvedNutritionTargets(null, { ...saved, coachOverride: false }, [], "2026-12-25", 1), expected);
+});
+
+test("Today falls back consistently for a personalized athlete without an assigned program", () => {
+  const personal = { coachOverride: true, carbsGrams: 0, proteinGrams: null,
+    weightLb: 230, heightIn: 69, age: 35, sex: "MALE", activityLevel: "LIGHT", goal: "FAT_LOSS" };
+  const plan = dailyCoachingPlan(null, personal);
+  assert.equal(plan.items.find(item => item.key === "metric:carbsGrams")?.target, "0 g");
+  assert.equal(plan.items.find(item => item.key === "metric:proteinGrams")?.target, "230 g");
+  assert.equal(plan.items.find(item => item.key === "metric:waterOunces")?.target, "138 oz");
+  assert.equal(plan.items.length, 5);
 });
