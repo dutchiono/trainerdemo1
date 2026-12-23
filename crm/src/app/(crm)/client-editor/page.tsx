@@ -13,7 +13,7 @@ import {
   zonedDateKey,
   addDays, isoDayOfWeek,
 } from "@/lib/client-experience";
-import { pillarWeek, pillarDuration, assignmentDay } from "@/lib/effective-assignments";
+import { pillarWeek, pillarDuration, assignmentDisplayState } from "@/lib/effective-assignments";
 
 export default async function ClientEditorPage({
   searchParams,
@@ -181,6 +181,7 @@ export default async function ClientEditorPage({
               ].filter(Boolean);
               const currentWeek = Math.max(1,pillarWeek(assignment,todayKey));
               const duration = Math.max(...([assignment.workoutEnabled ? "WORKOUT" : null, assignment.nutritionProgramId ? "NUTRITION" : null, assignment.habitProgramId ? "HABIT" : null] as const).flatMap(kind=>kind ? [pillarDuration(assignment,kind)] : []),1);
+              const display = assignmentDisplayState(assignment,assignments.filter(row=>row.clientId===assignment.clientId),todayKey);
               return (
                 <tr
                   key={assignment.id}
@@ -195,12 +196,8 @@ export default async function ClientEditorPage({
                     </Link>}
                   </td>
                   <td className="py-3 pr-4">
-                    <strong>{assignment.status}</strong>
-                    <small className="block text-field-muted">
-                      {assignment.endsOn
-                        ? `Ended ${assignment.endsOn.toLocaleDateString()}`
-                        : assignmentDay(assignment.startsOn)>todayKey ? "Upcoming" : "Assigned"}
-                    </small>
+                    <strong>{display.label}</strong>
+                    <small className="block text-field-muted">{display.detail}</small>
                     <ClientProgramStatusButton
                       assignmentId={assignment.id}
                       active={assignment.status === "ACTIVE"}

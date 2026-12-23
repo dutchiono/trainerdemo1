@@ -64,3 +64,21 @@ export function effectivePillarThrough<T extends AssignmentIdentity>(rows: T[], 
   const end = pillarEnd(active,pillar);
   return next && addDays(next,-1) < end ? addDays(next,-1) : end;
 }
+
+/** Presentation state must reflect real date ownership; ACTIVE is a stored
+ * lifecycle flag and alone does not mean that an athlete sees this program. */
+export function assignmentDisplayState<T extends AssignmentIdentity>(row: T, siblings: T[], today: string) {
+  const labels = {WORKOUT:"Workout",NUTRITION:"Nutrition",HABIT:"Habit"} as const;
+  const states = assignmentPillars.filter(pillar=>includesPillar(row,pillar)).map(pillar=>{
+    const state = row.status === "COMPLETED" ? "Completed"
+      : row.status === "CANCELLED" ? "Cancelled"
+      : pillarEnd(row,pillar) < assignmentDay(row.startsOn) ? "Ended"
+      : assignmentDay(row.startsOn)>today ? "Upcoming"
+      : effectivePillar(siblings,pillar,today)?.id===row.id ? "Current"
+      : latestPillar(siblings,pillar,today)?.id!==row.id ? "Replaced" : "Ended";
+    return {pillar,state};
+  });
+  const label = row.status === "COMPLETED" ? "Completed" : row.status === "CANCELLED" ? "Cancelled"
+    : states.some(x=>x.state==="Current") ? "Current" : states.some(x=>x.state==="Upcoming") ? "Upcoming" : "Past program";
+  return { label, detail: states.map(x=>labels[x.pillar]+": "+x.state.toLowerCase()).join(" · ") };
+}

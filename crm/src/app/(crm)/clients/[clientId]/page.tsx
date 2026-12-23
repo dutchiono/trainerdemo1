@@ -20,7 +20,7 @@ import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
 import { ClientProgramStatusButton } from "@/components/ClientProgramStatusButton";
 import { zonedDateKey, addDays, isoDayOfWeek } from "@/lib/client-experience";
 import { availableTestAthletes, isMarkedTestAthlete, mayManageTestAthletes } from "@/lib/test-athlete-access";
-import { assignmentDay, assignmentPillars, effectivePillar, includesPillar, pillarEnd } from "@/lib/effective-assignments";
+import { assignmentDay, assignmentPillars, effectivePillar, includesPillar, pillarEnd, assignmentDisplayState } from "@/lib/effective-assignments";
 
 function date(value: Date | null | undefined) {
   return value
@@ -271,10 +271,9 @@ export default async function ClientPage({
                           .join(" + ")}
                       </strong>
                       <span className="text-sm text-field-muted">
-                        {assignment.status} · {date(assignment.startsOn)}
-                        {assignment.endsOn
-                          ? ` – ${date(assignment.endsOn)}`
-                          : assignmentDay(assignment.startsOn) > today ? " – upcoming" : " – assigned"}{" "}
+                        <strong>{assignmentDisplayState(assignment,client.programAssignments,today).label}</strong> · {date(assignment.startsOn)}
+                        {assignment.endsOn ? ` – ${date(assignment.endsOn)}` : ""}{" "}
+                        <span>· {assignmentDisplayState(assignment,client.programAssignments,today).detail}</span>{" "}
                         · {assignment._count.workoutSessions} logged workouts
                       </span>
                     </div>
