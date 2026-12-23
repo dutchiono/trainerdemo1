@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { originalMovementAt, type WorkoutHistoryIdentity } from "@/lib/workout-history";
-import { assignmentDay, assignmentPillars, effectivePillar, pillarDuration, pillarWeek, sundayBasedAssignment, includesPillar, type AssignmentIdentity } from "@/lib/effective-assignments";
+import { assignmentDay, assignmentPillars, effectivePillar, pillarDuration, pillarWeek, sundayBasedAssignment, includesPillar, effectiveAssignmentSelect, type AssignmentIdentity } from "@/lib/effective-assignments";
 
 export type SetLogItem = {
   set: number;
@@ -211,13 +211,6 @@ export function buildWeekSlots(args: {
 }
 
 
-const assignmentIdentitySelect = {
-  id: true, startsOn: true, endsOn: true, status: true, createdAt: true, weekOffset: true,
-  workoutEnabled: true, nutritionProgramId: true, habitProgramId: true, templateSnapshot: true,
-  program: { select: { durationWeeks: true } },
-  nutritionProgram: { select: { durationWeeks: true } },
-  habitProgram: { select: { durationWeeks: true } },
-} satisfies Prisma.ProgramAssignmentSelect;
 const currentAssignmentOrder = [{ startsOn: "desc" }, { createdAt: "desc" }, { id: "desc" }] as const;
 function nutritionOwner<T extends AssignmentIdentity>(rows: T[], day: string, today = day) {
   const nutrition = effectivePillar(rows,"NUTRITION",day,today);
@@ -228,7 +221,7 @@ function nutritionOwner<T extends AssignmentIdentity>(rows: T[], day: string, to
 }
 
 const coachNutritionAssignmentSelect = {
-      ...assignmentIdentitySelect,
+      ...effectiveAssignmentSelect,
       clientId: true,
       nutritionProgram: { select: { nutritionDefaults: true, durationWeeks: true } },
       overrides: {
@@ -328,7 +321,7 @@ export async function getClientWorkspaceData(args: {
 
   const clientWhere = { organizationId: args.organizationId, ...(args.role === "CLIENT" ? { userId: args.userId } : { id: args.previewClientId || "" }) };
   // Read identities first; only load full sessions and overrides for relevant assignments.
-  const assignmentIdentities = await prisma.programAssignment.findMany({ where: { client: clientWhere }, select: assignmentIdentitySelect, orderBy: [...currentAssignmentOrder] });
+  const assignmentIdentities = await prisma.programAssignment.findMany({ where: { client: clientWhere }, select: effectiveAssignmentSelect, orderBy: [...currentAssignmentOrder] });
   const relevantIds = new Set<string>();
   for (let day = addDays(currentWeekMonday,-1); day <= addDays(currentWeekMonday, 6); day = addDays(day, 1)) {
     for (const pillar of assignmentPillars) {

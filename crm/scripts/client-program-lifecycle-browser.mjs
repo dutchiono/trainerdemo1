@@ -104,6 +104,14 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     assert.equal(after.programData.nutritionAssignmentId,nutritionId);
     const ended=await asOf(plus(next,28));assert.equal(ended.programData?.workoutAssignmentId??null,null);
     assert.equal(await prisma.dailyCoachingLog.count({where:{clientId:fixture.id,dayKey:today}}),logs.length);
+    const archived=await prisma.programAssignment.create({data:{clientId:fixture.id,programId:firstWorkout,assignedById:admin.id,startsOn:new Date(plus(prior,-35)+"T12:00:00Z"),endsOn:new Date(plus(prior,-7)+"T12:00:00Z"),status:"COMPLETED"}});
+    const archivedTemplate=await prisma.assignedWorkoutTemplate.create({data:{programAssignmentId:archived.id,phaseName:"History",endWeek:1,name:"Lifecycle archived session",dayLabel:"Monday",scheduledDays:[1],sessionFocus:"Fixture",exercises:{create:{movement:"Lifecycle archived movement"}}}});
+    const archivedSession=await prisma.workoutSession.create({data:{programAssignmentId:archived.id,assignedWorkoutTemplateId:archivedTemplate.id,status:"COMPLETED",weekNumber:1,completedAt:new Date(plus(prior,-30)+"T17:00:00Z")}});
+    await view.goto(origin+"/profile");
+    await view.getByRole("link",{name:/Lifecycle archived session/}).click();
+    await view.locator("#workout-history-"+archivedSession.id+"[open]").waitFor();
+    await view.goto(origin+"/roadmap");
+    await view.getByRole("heading",{name:"Your phase calendar"}).waitFor();
   } finally {
     await Promise.all([coach.close(),view.close()]);
     await prisma.auditEvent.deleteMany({where:{organizationId:org.id,OR:[{entityId:fixture.id},{entityId:{in:(await prisma.programAssignment.findMany({where:{clientId:fixture.id},select:{id:true}})).map(row=>row.id)}}]}});

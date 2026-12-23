@@ -11,6 +11,7 @@ import { feedback, setTactileEnabled, tactileEnabled } from "@/lib/tactile";
 type WorkoutHistoryItem = {
   id: string;
   templateId: string;
+  href?: string;
   templateName: string;
   weekNumber: number;
   status: string;
@@ -228,7 +229,7 @@ export function ClientProfileView({
             {workoutHistory.map((item) => (
               <Link
                 key={item.id}
-                href={`/workouts/${item.templateId}?week=${item.weekNumber}`}
+                href={item.href || `/workouts/${item.templateId}?week=${item.weekNumber}`}
                 className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0 hover:opacity-85"
               >
                 <div className="min-w-0">

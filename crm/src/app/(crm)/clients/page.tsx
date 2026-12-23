@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { markedTestAthleteIds } from "@/lib/test-athlete-roster";
 import { PageHeader } from "@/components/PageHeader";
 import { ClientForm } from "@/components/ClientForm";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { effectivePillar } from "@/lib/effective-assignments";
 import { zonedDateKey } from "@/lib/client-experience";
 
@@ -70,7 +71,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <td className="py-4 pr-4 font-semibold">{client.assignedTrainer?.name || "Unassigned"}</td>
             <td className="py-4 pr-4"><strong className="block">{packageName}</strong>{client.subscriptions[0] && <small className="text-field-muted">${(client.subscriptions[0].amountCents / 100).toFixed(2)} / {client.subscriptions[0].interval}</small>}</td>
             <td className="py-4 pr-4">{assignment ? <><Link href={`/clients/${client.id}/programs/${assignment.id}`} className="font-bold text-field-forest underline">{assignment.program.name}</Link><small className="mt-1 block text-field-muted">{assignment.program.workoutRevisions[0]?.phaseName || "Active program"}</small></> : <Link href={`/clients/${client.id}#client-management`} className="font-bold underline">Assign workout</Link>}</td>
-            <td className="py-4 pr-4">{nutrition.length ? <ul className="space-y-1">{nutrition.map((item, index) => <li key={`${item.title}-${index}`}><strong>{item.title}</strong>{item.target && <small className="block text-field-muted">{item.target}</small>}</li>)}</ul> : nutritionAssignment ? <Link href={`/clients/${client.id}/programs/${nutritionAssignment.id}`} className="font-bold underline">{nutritionAssignment.nutritionProgram?.name}</Link> : <Link href={`/clients/${client.id}#client-management`} className="font-bold underline">Assign nutrition</Link>}</td>
+            <td className="py-4 pr-4">{nutrition.length ? <ul className="space-y-1">{nutrition.map((item, index) => <li key={`${item.title}-${index}`}><strong>{item.title}</strong>{item.target && <small className="block text-field-muted">{item.target}</small>}</li>)}</ul> : nutritionAssignment ? <Link href={`/clients/${client.id}/programs/${nutritionAssignment.id}`} className="font-bold underline">{parseAssignmentSnapshot(nutritionAssignment.templateSnapshot)?.nutrition?.name || nutritionAssignment.nutritionProgram?.name || "Nutrition plan"}</Link> : <Link href={`/clients/${client.id}#client-management`} className="font-bold underline">Assign nutrition</Link>}</td>
             <td className="py-4 pr-4">{invoice ? <><strong className="block">{invoice.status}</strong><small className="text-field-muted">${(invoice.totalCents / 100).toFixed(2)} total · ${(invoice.amountPaidCents / 100).toFixed(2)} paid</small></> : <span className="text-field-muted">No invoices</span>}</td>
             <td className="py-4 pr-4"><strong>{client._count.checkIns}</strong></td>
           </tr>;

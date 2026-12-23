@@ -1,3 +1,4 @@
+import { assignmentPillars, effectivePillar, effectiveAssignmentSelect } from "@/lib/effective-assignments";
 import "server-only";
 import { programReminderTargets } from "@/lib/reminder-push-dispatch";
 import { prisma } from "@/lib/prisma";
@@ -133,13 +134,11 @@ export async function loadClientReminderStatus(actor: Actor, clientId: string, n
     orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: { startsAt: true },
   });
   const day = parts.year + "-" + parts.month + "-" + parts.day;
-  const first = new Date(day + "T00:00:00.000Z");
-  const last = new Date(day + "T23:59:59.999Z");
-  const hasCurrentPlan = Boolean(await prisma.programAssignment.findFirst({
-    where: { clientId, client: { organizationId: actor.organizationId }, program: { organizationId: actor.organizationId },
-      status: "ACTIVE", startsOn: { lte: last }, OR: [{ endsOn: null }, { endsOn: { gte: first } }] },
-    select: { id: true },
-  }));
+  const assignments = await prisma.programAssignment.findMany({
+    where: { clientId, client: { organizationId: actor.organizationId }, program: { organizationId: actor.organizationId }, startsOn: { lte:new Date(day+"T23:59:59.999Z") } },
+    select: effectiveAssignmentSelect,
+  });
+  const hasCurrentPlan = assignmentPillars.some(pillar=>Boolean(effectivePillar(assignments,pillar,day)));
   const due = includeDue && isActive && user
     ? await programReminderTargets(user.id, actor.organizationId, now).then((targets) => {
         const counts = { habits: 0, workouts: 0, checkIns: 0 };
