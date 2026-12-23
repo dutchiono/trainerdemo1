@@ -107,11 +107,29 @@ export async function verifyCoachingDayMoves({origin,prisma,org,admin,adminConte
       await post(adminContext,statusPath,{status:"COMPLETED"},200);
       assert.deepEqual((await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).endsOn,beforeEnd);
       assert.equal(await prisma.programAssignmentEvent.count({where:{programAssignmentId:queued.id,type:"STATUS_COMPLETED"}}),1);
+      const otherPillar=await prisma.program.create({data:{organizationId:org.id,createdById:admin.id,kind:"HABIT",status:"ACTIVE",durationWeeks:1,name:"Move separate pillar",routines:{create:{organizationId:org.id,name:"Read",dayOffset:0,items:{create:{type:"HABIT",title:"Read",target:"1 page"}}}}}});
+      ids.push(otherPillar.id);
+      const habitAssignment=await post(adminContext,"/api/workouts/assign",{clientId:fixture.id,habitProgramId:otherPillar.id,startsOn:later},201);
+      // Same calendar day with a different pillar is not a conflict.
       await prisma.client.update({where:{id:fixture.id},data:{assignedTrainerId:trainer.id}});
       await post(trainerContext,statusPath,{status:"ACTIVE"},200);
       assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).status,"ACTIVE");
+      await post(trainerContext,statusPath,{status:"COMPLETED"},200);
+      const closed=await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}});
+      const replacement=(await post(adminContext,"/api/workouts/programs",{name:"Move replacement",description:"Disposable",durationWeeks:8},201)).id;
+      ids.push(replacement);
+      await post(adminContext,"/api/workouts/programs/"+replacement+"/revision",{name:"Move replacement",durationWeeks:8,phaseName:"Move phase",phaseStage:"START",startWeek:1,endWeek:8,trackKey:"STANDARD",workouts:[workout("Replacement workout",firstDay)]},200);
+      const replacementAssignment=await post(adminContext,"/api/workouts/assign",{clientId:fixture.id,workoutProgramId:replacement,startsOn:later},201);
+      const statusEvents=await prisma.programAssignmentEvent.count({where:{programAssignmentId:queued.id}});
+      await post(trainerContext,statusPath,{status:"ACTIVE"},409);
+      const afterConflict=await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}});
+      assert.equal(afterConflict.status,"COMPLETED");
+      assert.deepEqual(afterConflict.endsOn,closed.endsOn);
+      assert.equal(await prisma.programAssignmentEvent.count({where:{programAssignmentId:queued.id}}),statusEvents);
+      assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:replacementAssignment.id}})).status,"ACTIVE");
+      assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:habitAssignment.id}})).status,"ACTIVE");
     } finally { await statusPage.close(); }
-    console.log("PASS Assignment status: visible errors, owner/admin and assigned trainer only, idempotent status history");
+    console.log("PASS Assignment status: visible errors, owner/admin and assigned trainer only, idempotent status history and same-pillar reopening conflict");
   } finally {
     await Promise.all([view.close(),preview.close()]);
     const assignmentIds=(await prisma.programAssignment.findMany({where:{clientId:fixture.id},select:{id:true}})).map(x=>x.id);
