@@ -13,9 +13,9 @@ export type DailyItem = {
 export type DailyEntry = { status: DailyStatus; actual: string | null };
 export type DailyHistoryEntry = DailyEntry & { dayKey: string; itemKey: string; title: string; target: string | null; kind: string };
 type Targets = { caloriesTarget?: number | null; proteinGrams?: number | null; carbsGrams?: number | null; fatGrams?: number | null; waterOunces?: number | null };
-type RoutineItem = { id: string; type: string; title: string; target: string | null; instructions: string | null };
+type RoutineItem = { id: string; type: string; title: string; target: string | null; instructions: string | null; assignmentId?: string };
 type RoutineSlot = { dayNumber: number; sourceDayNumber: number | null; moveMode: string };
-type Plan = { assignmentId: string; currentWeek: number; nutritionTargets: Targets; currentWeekSlots: (RoutineSlot & { isToday: boolean })[]; routines: { dayOffset: number; items: RoutineItem[] }[] };
+type Plan = { assignmentId: string; currentWeek: number; nutritionTargets: Targets; currentWeekSlots: (RoutineSlot & { isToday: boolean; dateKey?: string })[]; nutritionAssignmentId?: string | null; routinesByDate?: Record<string, RoutineItem[]>; routines: { dayOffset: number; items: RoutineItem[] }[] };
 
 // Move each source day's routines exactly once. A rest day's own routines remain
 // on that date when a workout day moves there; workout-only moves leave all routines alone.
@@ -38,13 +38,14 @@ export function dailyCoachingPlan(plan: Plan | null, nutrition: (PersonalNutriti
   ] as const;
   for (const [key, title, unit] of metrics) {
     const value = targets[key];
-    if (value != null) items.push({ key: "metric:" + key, kind: "NUTRITION", title, target: value + " " + unit, instructions: null, unit, assignmentId: plan?.assignmentId ?? null });
+    if (value != null) items.push({ key: "metric:" + key, kind: "NUTRITION", title, target: value + " " + unit, instructions: null, unit, assignmentId: plan ? (plan.nutritionAssignmentId !== undefined ? plan.nutritionAssignmentId : plan.assignmentId) : null });
   }
   const slot = plan?.currentWeekSlots.find((day) => day.isToday);
   if (plan && slot) {
-    for (const item of routineItemsForDay(plan.currentWeek, slot.dayNumber, plan.currentWeekSlots, plan.routines)) {
+    for (const item of (slot.dateKey && plan.routinesByDate ? plan.routinesByDate[slot.dateKey] ?? [] : routineItemsForDay(plan.currentWeek, slot.dayNumber, plan.currentWeekSlots, plan.routines))) {
       if (item.type !== "NUTRITION" && item.type !== "HABIT") continue;
-      items.push({ key: "routine:" + plan.assignmentId + ":" + item.id, kind: item.type, title: item.title, target: item.target, instructions: item.instructions, unit: null, assignmentId: plan.assignmentId });
+      const assignmentId = item.assignmentId ?? plan.assignmentId;
+      items.push({ key: "routine:" + assignmentId + ":" + item.id, kind: item.type, title: item.title, target: item.target, instructions: item.instructions, unit: null, assignmentId });
     }
   }
   return { items, schedule };

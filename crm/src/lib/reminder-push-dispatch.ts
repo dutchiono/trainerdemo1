@@ -25,9 +25,9 @@ export async function programReminderTargets(userId: string, organizationId: str
   });
   if (!client || client.status !== "ACTIVE") return [];
   const optional = Boolean(client.optionalCoachingDataOptInAt);
-  const assignment = client.programAssignments[0];
+  const assignment = client.programAssignments.find(row=>row.id===programData?.workoutAssignmentId);
   const slot = programData?.currentWeekSlots.find((day) => day.isToday);
-  const assigned = Boolean(assignment && slot && (!assignment.endsOn || assignment.endsOn.toISOString().slice(0, 10) >= todayKey));
+  const assigned = Boolean(programData && slot);
   const targets: ReminderTarget[] = [];
   const unchecked = optional && assigned ? dailyCoachingPlan(programData, null).items.filter(({ kind }) => kind === "HABIT") : [];
   const rows = unchecked.length ? await prisma.dailyCoachingLog.findMany({

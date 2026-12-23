@@ -10,9 +10,10 @@ import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
 import { ClientProgramStatusButton } from "@/components/ClientProgramStatusButton";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import {
-  computeCurrentProgramWeek,
   zonedDateKey,
+  addDays, isoDayOfWeek,
 } from "@/lib/client-experience";
+import { pillarWeek, pillarDuration, assignmentDay } from "@/lib/effective-assignments";
 
 export default async function ClientEditorPage({
   searchParams,
@@ -73,6 +74,7 @@ export default async function ClientEditorPage({
             id: true,
             name: true,
             nutritionDefaults: true,
+            durationWeeks: true,
             routines: {
               select: {
                 items: { where: { type: "NUTRITION" }, select: { id: true } },
@@ -84,6 +86,7 @@ export default async function ClientEditorPage({
           select: {
             id: true,
             name: true,
+            durationWeeks: true,
             routines: {
               select: {
                 items: { where: { type: "HABIT" }, select: { id: true } },
@@ -145,7 +148,7 @@ export default async function ClientEditorPage({
         habitPrograms={programs
           .filter((program) => program.kind === "HABIT")
           .map(({ id, name }) => ({ id, name }))}
-        today={todayKey}
+        today={addDays(todayKey,-(isoDayOfWeek(todayKey)%7))}
       />
       <div className="overflow-x-auto border-y border-field-line">
         <table className="w-full min-w-[980px] text-left text-sm">
@@ -176,12 +179,8 @@ export default async function ClientEditorPage({
                   ? `Habits: ${snapshot?.habits?.name || assignment.habitProgram?.name}`
                   : null,
               ].filter(Boolean);
-              const currentWeek =
-                computeCurrentProgramWeek(
-                  assignment.startsOn,
-                  todayKey,
-                  assignment.program.durationWeeks || 1,
-                ) + assignment.weekOffset;
+              const currentWeek = Math.max(1,pillarWeek(assignment,todayKey));
+              const duration = Math.max(...([assignment.workoutEnabled ? "WORKOUT" : null, assignment.nutritionProgramId ? "NUTRITION" : null, assignment.habitProgramId ? "HABIT" : null] as const).flatMap(kind=>kind ? [pillarDuration(assignment,kind)] : []),1);
               return (
                 <tr
                   key={assignment.id}
@@ -200,7 +199,7 @@ export default async function ClientEditorPage({
                     <small className="block text-field-muted">
                       {assignment.endsOn
                         ? `Ended ${assignment.endsOn.toLocaleDateString()}`
-                        : "Current"}
+                        : assignmentDay(assignment.startsOn)>todayKey ? "Upcoming" : "Assigned"}
                     </small>
                     <ClientProgramStatusButton
                       assignmentId={assignment.id}
@@ -217,9 +216,9 @@ export default async function ClientEditorPage({
                     Week{" "}
                     {Math.min(
                       currentWeek,
-                      assignment.program.durationWeeks || 1,
+                      duration,
                     )}{" "}
-                    of {assignment.program.durationWeeks || 1}
+                    of {duration}
                     <small className="block text-field-muted">
                       Started {assignment.startsOn.toLocaleDateString()}
                     </small>
@@ -239,6 +238,7 @@ export default async function ClientEditorPage({
                     {assignment._count.workoutSessions} logs
                   </td>
                   <td className="py-3 text-right">
+                    {!fixture && <Link href={`/clients/${assignment.client.id}#client-management`} className="mb-2 block font-bold underline">Assign another program / coach</Link>}
                     <Link
                       href={`/clients/${assignment.client.id}/programs/${assignment.id}`}
                       className="rounded-lg bg-field-forest px-3 py-2 font-bold text-white"

@@ -33,7 +33,7 @@ export default async function WorkoutsPage({
       weekNumber: Number.isInteger(requestedWeek) ? requestedWeek : undefined,
     });
 
-    if (!programData) {
+    if (!programData?.workoutAssignmentId) {
       return (
         <div className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-6">
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--c-accent)]">
