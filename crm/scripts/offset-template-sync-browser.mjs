@@ -53,6 +53,17 @@ export async function verifyOffsetTemplateSync({ page, prisma, origin, organizat
   assert.equal(await field.getAttribute("max"),"3","Shortest selected pillar defines starting week");
   assert.equal(await prisma.programAssignment.count({where:{clientId:fixture.id}}),0);
   const plan=await post("/api/workouts/assign",{...planIds,weekOffset:1},201);
+  const sourceHabit=await prisma.routineItem.findUniqueOrThrow({where:{id:habit.item.id}});
+  const blocked=await post("/api/program-routines",{action:"addItem",routineId:habit.routine.id,type:"HABIT",title:"Legacy bypass",target:"100"},409);
+  assert.match(blocked.error,/linked athlete programs/);
+  await post("/api/program-routines",{action:"deleteItem",id:habit.item.id},409);
+  assert.deepEqual(await prisma.routineItem.findUniqueOrThrow({where:{id:habit.item.id}}),sourceHabit);
+  assert.equal(await prisma.routineItem.count({where:{routineId:habit.routine.id,title:"Legacy bypass"}}),0);
+  await post("/api/program-routines",{action:"setNutritionDefaults",programId:nutrition.template.id,...defaults,proteinGrams:999},409);
+  assert.deepEqual((await prisma.program.findUniqueOrThrow({where:{id:nutrition.template.id}})).nutritionDefaults,defaults);
+  const workoutRevisions=await prisma.workoutPlanRevision.count({where:{programId:workout.id}});
+  await post("/api/workouts/programs/"+workout.id+"/revision",{...phase,phaseName:"Legacy bypass"},409);
+  assert.equal(await prisma.workoutPlanRevision.count({where:{programId:workout.id}}),workoutRevisions);
   const rows=kind=>prisma.assignedRoutineItem.findMany({where:{assignedRoutine:{programAssignmentId:plan.id,type:kind}},include:{assignedRoutine:true},orderBy:{id:"asc"}});
   const beforeHabit=await rows("HABIT");
   const custom=beforeHabit.find(row=>sourceDate(row.assignedRoutine.dayOffset)===effective);

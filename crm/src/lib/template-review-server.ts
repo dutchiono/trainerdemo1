@@ -41,7 +41,7 @@ const itemValues = (x:Pick<Item,"title"|"target"|"instructions"|"mediaUrl">) => 
 const reasonText:Record<string,string> = {
   protectedDate:"Before the effective date or already logged",
   outsideProgram:"Outside this assignment’s dates",
-  legacyAssignment:"Older or offset plan cannot be updated safely",
+  legacyAssignment:"Older plan cannot be updated safely",
   changedSchedule:"A coach moved or removed this day",
   alreadyAssigned:"Already assigned or previously removed",
   existingTarget:"A matching target already exists on this day",
