@@ -6,7 +6,7 @@ import { getViewMode } from "@/lib/view-mode";
 import { habitDaysLabel } from "@/lib/habit-schedule";
 import { getClientWorkspaceData } from "@/lib/client-experience";
 import { nutritionFields } from "@/lib/template-nutrition-targets";
-import { dailyCoachingPlan, latestDailyEntries } from "@/lib/daily-coaching";
+import { dailyCoachingPlan, latestDailyEntries, dailyPlanKey } from "@/lib/daily-coaching";
 import { prisma } from "@/lib/prisma";
 import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
 import { WeekStrip } from "@/components/client/WeekStrip";
@@ -74,9 +74,9 @@ export default async function CoachingPage({
   const dayRows = logKind ? await prisma.dailyCoachingLog.findMany({
     where: { clientId: client.id, dayKey: todayKey, kind: logKind },
     orderBy: { id: "desc" },
-    select: { itemKey: true, status: true, actual: true },
+    select: { itemKey: true, status: true, actual: true, assignmentId:true, target:true },
   }) : [];
-  const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
+  const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual, assignmentId, target }) => [itemKey, { status, actual, assignmentId, target }]));
   const weeklyNutrition = section === "nutrition" ? nutritionFields.flatMap((field, index) => {
     const [title, unit] = [["Calories", "kcal"], ["Protein", "g"], ["Carbs", "g"], ["Fat", "g"], ["Water", "oz"]][index];
     const weeklySlots = programData?.currentWeekSlots ?? [];
@@ -197,7 +197,7 @@ export default async function CoachingPage({
 
           {programData?.workoutAssignmentId && (
             <ClientCoachingCalendar
-              assignmentId={programData.assignmentId}
+              assignmentId={programData.workoutAssignmentId}
               weekNumber={programData.currentWeek}
               slots={programData.currentWeekSlots}
               nutritionByDate={programData.nutritionTargetsByDate}
@@ -251,7 +251,7 @@ export default async function CoachingPage({
       )}
 
       {logKind && dailyPlan && (
-        <DailyCoachingSection
+        <DailyCoachingSection key={dailyPlanKey(todayKey,dailyPlan.items)}
           key={todayKey + ":" + logKind}
           dayKey={todayKey}
           kindFilter={logKind}

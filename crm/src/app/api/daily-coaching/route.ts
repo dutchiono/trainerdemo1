@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     if (!await lockOptionalCoachingData(tx, client.id)) return null;
     return tx.dailyCoachingLog.create({ data: {
     clientId: client.id, dayKey: todayKey, itemKey: item.key, assignmentId: item.assignmentId, kind: item.kind, title: item.title, target: item.target, status: data.status, actual: data.actual || null,
-  }, select: { status: true, actual: true } });
+  }, select: { status: true, actual: true, assignmentId:true, target:true } });
   });
   if (!entry) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
   return NextResponse.json(entry);

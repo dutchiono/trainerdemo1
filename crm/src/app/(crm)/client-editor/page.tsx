@@ -38,7 +38,7 @@ export default async function ClientEditorPage({
       select: { timezone: true },
     }),
     fixture ? Promise.resolve([{ id: fixture.id, firstName: fixture.firstName, lastName: "" }]) : prisma.client.findMany({
-      where: { organizationId, status: { in: ["LEAD", "ACTIVE", "PAUSED"] }, ...(testIds.length ? { id: { notIn: testIds } } : {}) },
+      where: { organizationId, status: { in: ["LEAD", "ACTIVE", "PAUSED"] }, ...(session.user.role==="TRAINER"?{assignedTrainerId:session.user.id}:{}), ...(testIds.length ? { id: { notIn: testIds } } : {}) },
       select: { id: true, firstName: true, lastName: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
@@ -58,7 +58,7 @@ export default async function ClientEditorPage({
       orderBy: { name: "asc" },
     }),
     prisma.programAssignment.findMany({
-      where: { program: { organizationId }, ...(fixture ? { clientId: fixture.id } : testIds.length ? { clientId: { notIn: testIds } } : {}) },
+      where: { program: { organizationId }, ...(session.user.role==="TRAINER"?{client:{assignedTrainerId:session.user.id}}:{}), ...(fixture ? { clientId: fixture.id } : testIds.length ? { clientId: { notIn: testIds } } : {}) },
       include: {
         client: { select: { id: true, firstName: true, lastName: true } },
         program: {

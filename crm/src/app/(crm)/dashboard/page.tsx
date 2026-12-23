@@ -111,7 +111,7 @@ export default async function DashboardPage() {
     const dailyRows = await prisma.dailyCoachingLog.findMany({
       where: { clientId: client.id, dayKey: todayKey },
       orderBy: { id: "desc" },
-      select: { itemKey: true, status: true, actual: true },
+      select: { itemKey: true, status: true, actual: true, assignmentId:true, target:true },
     });
     const pastRows = await prisma.dailyCoachingLog.findMany({
       where: { clientId: client.id, dayKey: { lt: todayKey } },
@@ -120,7 +120,7 @@ export default async function DashboardPage() {
       select: { dayKey: true, itemKey: true, title: true, target: true, kind: true, status: true, actual: true },
     });
     const dailyHistory = latestDailyEntries(pastRows).sort((a, b) => b.dayKey.localeCompare(a.dayKey) || a.title.localeCompare(b.title));
-    const dailyEntries = Object.fromEntries(latestDailyEntries(dailyRows).map(({ itemKey, status, actual }) => [itemKey, { status, actual }]));
+    const dailyEntries = Object.fromEntries(latestDailyEntries(dailyRows).map(({ itemKey, status, actual, assignmentId, target }) => [itemKey, { status, actual, assignmentId, target }]));
 
     return (
       <ClientTodayView

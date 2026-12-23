@@ -29,6 +29,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     const nextHabit=await habits("Lifecycle Habit Two","Lifecycle sunlight");
     const nutrition=await prisma.program.create({data:{organizationId:org.id,createdById:admin.id,kind:"NUTRITION",status:"ACTIVE",durationWeeks:4,name:"Lifecycle Nutrition",nutritionDefaults:{caloriesTarget:2200,proteinGrams:180,carbsGrams:120,fatGrams:65,waterOunces:90}}});
     ids.push(nutrition.id);
+    const nextNutrition=await prisma.program.create({data:{organizationId:org.id,createdById:admin.id,kind:"NUTRITION",status:"ACTIVE",durationWeeks:4,name:"Lifecycle Nutrition Two",nutritionDefaults:{caloriesTarget:2200,proteinGrams:180,carbsGrams:150,fatGrams:65,waterOunces:90}}});ids.push(nextNutrition.id);
     await adminContext.addInitScript(id=>localStorage.setItem("trainer-workspace-guide-v2:"+id+":trainer","yes"),admin.id);
     await athleteContext.addInitScript(id=>localStorage.setItem("trainer-workspace-guide-v2:"+id+":athlete","yes"),athlete.id);
     await coach.goto(origin+"/clients");
@@ -52,7 +53,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     }
     const workoutId=await assign("Workout",firstWorkout,prior);
     const habitId=await assign("Habit",firstHabit,prior);
-    const nutritionId=await assign("Nutrition",nutrition.id,sunday);
+    const nutritionId=await assign("Nutrition",nutrition.id,plus(sunday,-7));
     await view.goto(origin+"/dashboard");
     await view.getByText("Lifecycle Workout One Session",{exact:true}).first().waitFor();
     await view.getByRole("button",{name:/^(View|Start|Resume) today's plan$/}).click();
@@ -75,17 +76,24 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await programRow.getByRole("link",{name:"Assign another program / coach"}).click();
     const nextWorkoutId=await assign("Workout",nextWorkout,next);
     const nextHabitId=await assign("Habit",nextHabit,today);
+    const nextNutritionId=await assign("Nutrition",nextNutrition.id,today);
+    const onboardingResponse=await athleteContext.request.get(origin+"/api/onboarding?clientId="+fixture.id);
+    assert.equal(onboardingResponse.status(),200);
+    assert.equal((await onboardingResponse.json()).billingContext.assignedProgram.name,"Lifecycle Workout One + Lifecycle Nutrition Two + Lifecycle Habit Two");
     await view.goto(origin+"/dashboard");
     await view.getByText("Lifecycle Workout One Session",{exact:true}).first().waitFor();
     await view.getByRole("button",{name:/^(View|Start|Resume) today's plan$/}).click();
     await view.getByText("Lifecycle sunlight",{exact:true}).first().waitFor();
-    await view.getByText("Target: 120 g",{exact:true}).first().waitFor();
+    const nextCarbs=view.locator("li").filter({has:view.getByText("Carbs",{exact:true})});
+    await nextCarbs.getByText("Target: 150 g",{exact:true}).waitFor();
+    await nextCarbs.getByText(/Earlier log: Target: 120 g · Actual: 119 g/).waitFor();
+    await nextCarbs.getByText("Not logged",{exact:true}).waitFor();
     assert.equal(await view.locator("li").filter({hasText:"Lifecycle read"}).filter({has:view.getByRole("combobox",{name:"Status",exact:true})}).count(),0);
     assert.equal(await prisma.dailyCoachingLog.count({where:{clientId:fixture.id,dayKey:today}}),logs.length);
     assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:workoutId}})).status,"ACTIVE");
     await coach.reload();
     await coach.getByRole("region",{name:"Client programs"}).getByText(/Next:/).waitFor();
-    assert.equal(await prisma.programAssignment.count({where:{clientId:fixture.id}}),5);
+    assert.equal(await prisma.programAssignment.count({where:{clientId:fixture.id}}),6);
     await view.goto(origin+"/workouts");
     await view.getByText("Next workout program",{exact:true}).waitFor();
     await view.getByText("Lifecycle Workout Two",{exact:true}).waitFor();
@@ -102,7 +110,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     const after=await asOf(plus(next,1));assert.equal(after.programData.workoutAssignmentId,nextWorkoutId);
     assert.equal((await prisma.workoutSession.findUniqueOrThrow({where:{id:previousSession.id}})).programAssignmentId,workoutId);
     assert(after.programData.routinesByDate[after.todayKey].some(item=>item.assignmentId===nextHabitId));
-    assert.equal(after.programData.nutritionAssignmentId,nutritionId);
+    assert.equal(after.programData.nutritionAssignmentId,nextNutritionId);
     const ended=await asOf(plus(next,28));assert.equal(ended.programData?.workoutAssignmentId??null,null);
     assert.equal(await prisma.dailyCoachingLog.count({where:{clientId:fixture.id,dayKey:today}}),logs.length);
     const archived=await prisma.programAssignment.create({data:{clientId:fixture.id,programId:firstWorkout,assignedById:admin.id,startsOn:new Date(plus(prior,-35)+"T12:00:00Z"),endsOn:new Date(plus(prior,-7)+"T12:00:00Z"),status:"COMPLETED"}});

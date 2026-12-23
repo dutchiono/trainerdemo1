@@ -10,7 +10,12 @@ export type DailyItem = {
   unit: string | null;
   assignmentId: string | null;
 };
-export type DailyEntry = { status: DailyStatus; actual: string | null };
+export type DailyEntry = { status: DailyStatus; actual: string | null; assignmentId?: string | null; target?: string | null };
+export function currentDailyEntry(item: DailyItem,entry?:DailyEntry) {
+  if (!entry) return undefined;
+  return (entry.assignmentId === undefined || entry.assignmentId === item.assignmentId) && (entry.target === undefined || entry.target === item.target) ? entry : undefined;
+}
+export const dailyPlanKey = (day:string,items:DailyItem[])=>JSON.stringify([day,...items.map(item=>[item.key,item.assignmentId,item.target])]);
 export type DailyHistoryEntry = DailyEntry & { dayKey: string; itemKey: string; title: string; target: string | null; kind: string };
 type Targets = { caloriesTarget?: number | null; proteinGrams?: number | null; carbsGrams?: number | null; fatGrams?: number | null; waterOunces?: number | null };
 type RoutineItem = { id: string; type: string; title: string; target: string | null; instructions: string | null; assignmentId?: string };
