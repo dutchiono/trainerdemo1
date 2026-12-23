@@ -194,7 +194,7 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     let applied=0;
     let appliedEntries=0;
     for(const plan of plans) {
-      if(!plan.changes.length) continue;
+      if(!plan.changes.length && !plan.nutritionRows?.length) continue;
       if(plan.workoutOperations?.length && revisionId) {
         await applyWorkoutTemplateSync(tx,{assignmentId:plan.id,revisionId,operations:plan.workoutOperations});
         await recordApplied(tx,actor.id,program.id,plan);
@@ -204,7 +204,7 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
         const count=await applyTemplateNutrition(tx,{assignmentId:plan.id,actorId:actor.id,rows:plan.nutritionRows});
         if(count!==plan.changes.reduce((n,c)=>n+c.count,0)) fail("A linked plan changed while applying. Nothing was saved.",409);
         await recordApplied(tx,actor.id,program.id,plan);
-        applied++;
+        if(count > 0) applied++;
         appliedEntries+=count;
       } else if(routine?.action==="addItem"&&candidate) {
         const result=await syncTemplateAdditionsInTransaction(tx,{assignmentId:plan.id,actorId:actor.id,organizationId:actor.organizationId,fromDate:plan.fromDate,originSecret},{candidate,newItemId,applyReviewed:true});
