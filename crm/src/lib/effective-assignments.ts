@@ -44,3 +44,23 @@ export function effectivePillar<T extends AssignmentIdentity>(rows: T[], pillar:
   if (row.status !== "ACTIVE" && !(day < today && row.endsOn && day < assignmentDay(row.endsOn))) return null;
   return row;
 }
+
+/** Shared lightweight selection for consumers that need the effective dates only. */
+export const effectiveAssignmentSelect = {
+  id: true, startsOn: true, endsOn: true, status: true, createdAt: true, weekOffset: true,
+  workoutEnabled: true, nutritionProgramId: true, habitProgramId: true, templateSnapshot: true,
+  program: { select: { durationWeeks: true } },
+  nutritionProgram: { select: { durationWeeks: true } },
+  habitProgram: { select: { durationWeeks: true } },
+} as const;
+
+/** The writable future window of a linked template ends before the next
+ * assignment for this pillar. Never mutate the prior plan beyond that date. */
+export function effectivePillarThrough<T extends AssignmentIdentity>(rows: T[], id: string, pillar: AssignmentPillar, from: string) {
+  const active = effectivePillar(rows, pillar, from);
+  if (!active || active.id !== id) return null;
+  const next = [...new Set(rows.filter(row => includesPillar(row,pillar)).map(row => assignmentDay(row.startsOn)).filter(day => day > from))]
+    .sort().find(day => latestPillar(rows,pillar,day)?.id !== id);
+  const end = pillarEnd(active,pillar);
+  return next && addDays(next,-1) < end ? addDays(next,-1) : end;
+}

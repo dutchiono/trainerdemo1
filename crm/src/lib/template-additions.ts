@@ -10,7 +10,7 @@ export type SkipReason = "alreadyAssigned" | "existingTarget" | "protectedDate" 
 const titleKey = (title: string) => title.trim().toLowerCase().replace(/\s+/g, " ");
 
 export function planTemplateAdditions(input: {
-  templates: { type: AdditionKind; rules: Rule[]; durationWeeks: number }[];
+  templates: { type: AdditionKind; rules: Rule[]; durationWeeks: number; endsOn?: string }[];
   onlyItemId?: string;
   fromDate: string;
   monday: string;
@@ -31,7 +31,7 @@ export function planTemplateAdditions(input: {
     JSON.stringify([type, effectiveDate(dayOffset), titleKey(title)]),
     JSON.stringify([type, assignmentRoutineDate(input.monday, dayOffset, input.weekStartsSunday), titleKey(title)]),
   ]));
-  for (const { type, rules, durationWeeks } of input.templates) {
+  for (const { type, rules, durationWeeks, endsOn = input.endsOn } of input.templates) {
     for (const { routine, dayOffset, items } of materializeRoutineSchedule(rules.map((rule) => ({
       ...rule, items: rule.items.filter((item) => item.type === type),
     })), durationWeeks)) {
@@ -41,7 +41,7 @@ export function planTemplateAdditions(input: {
         if (!Number.isInteger(dayOffset) || dayOffset < 0 || dayOffset >= durationWeeks * 7) { skip("outsideProgram"); continue; }
         const date = effectiveDate(dayOffset);
         const originalDate = assignmentRoutineDate(input.monday, dayOffset, input.weekStartsSunday);
-        if (date < input.startsOn || date > input.endsOn || originalDate < input.startsOn || originalDate > input.endsOn) { skip("outsideProgram"); continue; }
+        if (date < input.startsOn || date > endsOn || originalDate < input.startsOn || originalDate > endsOn) { skip("outsideProgram"); continue; }
         if (date < input.fromDate || originalDate < input.fromDate || input.protectedDates.has(date) || input.protectedDates.has(originalDate)) { skip("protectedDate"); continue; }
         // Do not introduce an item on a moved source day: its display date can
         // also depend on the selected workout track. This lane is additions only.

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { addDays, zonedDateKey } from "@/lib/client-experience";
 import { assignmentWeekStart, assignmentRoutineDate } from "@/lib/calendar-day-key";
+import { effectiveAssignmentSelect, effectivePillarThrough } from "@/lib/effective-assignments";
 import { materializeRoutineSchedule, routineScheduleNotes } from "@/lib/routine-schedule";
 import { syncTemplateAdditionsInTransaction, TemplateAdditionError } from "@/lib/template-additions-server";
 import { routineMutationSchema, saveWorkoutTemplate, workoutMutationSchema, type RoutineMutation, type WorkoutMutation } from "@/lib/template-mutations";
@@ -130,8 +131,17 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
     const linked= input.kind==="HABIT"?{habitProgramId:program.id}:input.kind==="NUTRITION"?{nutritionProgramId:program.id}:{programId:program.id,workoutEnabled:true};
     // The source is a shared organization template. Cascade only its exact linked
     // rows within the tenant; the API never returns client identities from this set.
-    const matches=await tx.programAssignment.findMany({where:{...linked,status:"ACTIVE",client:{organizationId:actor.organizationId},program:{organizationId:actor.organizationId}},
+    const linkedAssignments=await tx.programAssignment.findMany({where:{...linked,status:"ACTIVE",client:{organizationId:actor.organizationId},program:{organizationId:actor.organizationId}},
       orderBy:{id:"asc"},select:{id:true,clientId:true,programId:true,templateSnapshot:true,startsOn:true,endsOn:true,weekOffset:true,trackKey:true}
+    });
+    const siblings=linkedAssignments.length?await tx.programAssignment.findMany({
+      where:{clientId:{in:[...new Set(linkedAssignments.map(a=>a.clientId))]},client:{organizationId:actor.organizationId}},
+      select:{...effectiveAssignmentSelect,clientId:true}
+    }):[];
+    const matches=linkedAssignments.flatMap(a=>{
+      const fromDate=date(a.startsOn)>earliestDate?date(a.startsOn):earliestDate;
+      const through=effectivePillarThrough(siblings.filter(row=>row.clientId===a.clientId),a.id,input.kind,fromDate);
+      return through?[{...a,endsOn:new Date(through+"T12:00:00Z")}]:[];
     });
     const sign=(scope:string,value:unknown)=>createHmac("sha256",originSecret).update(scope).update(JSON.stringify(value)).digest("hex");
     const now=Date.now();
@@ -161,8 +171,7 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
         out.workoutOperations=result.operations;
       } else if(routine?.action==="setNutritionDefaults") {
         const snapshot=parseAssignmentSnapshot(a.templateSnapshot);
-        const primary=[snapshot?.workout,snapshot?.nutrition,snapshot?.habits].find(p=>p?.id===a.programId);
-        const result=await planTemplateNutrition(tx,{assignmentId:a.id,clientId:a.clientId,startsOn:a.startsOn,endsOn:a.endsOn,durationWeeks:primary?.durationWeeks??null,weekOffset:a.weekOffset,weekStartsSunday:snapshot?.weekStartsSunday,fromDate,
+        const result=await planTemplateNutrition(tx,{assignmentId:a.id,clientId:a.clientId,startsOn:a.startsOn,endsOn:a.endsOn,durationWeeks:snapshot?.nutrition?.durationWeeks??null,weekOffset:a.weekOffset,weekStartsSunday:snapshot?.weekStartsSunday,fromDate,
           frozen:snapshot?.nutrition?.nutritionDefaults,previous:program.nutritionDefaults,next:routine});
         out.changes=result.changes;
         out.skips=result.skips;
@@ -288,13 +297,12 @@ async function planExistingRoutineUpdates(tx:Prisma.TransactionClient,input:Exis
   const skipped=new Map<string,number>();
   const skip=(reason:string)=>skipped.set(reason,(skipped.get(reason)||0)+1);
   const snapshot=parseAssignmentSnapshot(a.templateSnapshot);
-  const primary=[snapshot?.workout,snapshot?.nutrition,snapshot?.habits].find(p=>p?.id===a.programId);
   const frozen=frozenFor(kind,a.templateSnapshot);
-  const weeks=Math.min(primary?.durationWeeks||0,frozen?.durationWeeks||0,program.durationWeeks||0,260);
+  const weeks=Math.min(frozen?.durationWeeks||0,program.durationWeeks||0,260);
   if(!weeks||a.weekOffset!==0) return {...plan,skips:[{reason:"Older or offset plan cannot be updated safely",count:1}]};
   const startsOn=date(a.startsOn);
   const monday=assignmentWeekStart(startsOn,snapshot?.weekStartsSunday);
-  const horizon=addDays(monday,Math.min(260,primary!.durationWeeks!)*7-1);
+  const horizon=addDays(monday,Math.min(260,frozen!.durationWeeks!)*7-1);
   const endsOn=a.endsOn&&date(a.endsOn)<horizon?date(a.endsOn):horizon;
   if(fromDate>endsOn) return {...plan,skips:[{reason:"Outside this assignment’s dates",count:1}]};
   const [routines,logs,moves,overrides,events]=await Promise.all([
