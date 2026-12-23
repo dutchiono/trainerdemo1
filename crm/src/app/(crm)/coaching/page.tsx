@@ -284,7 +284,7 @@ export default async function CoachingPage({
                       {groups.map(({ date, through, label, value }) => (
                         <dd key={date} data-nutrition-from={date} data-nutrition-through={through} className="text-sm font-semibold text-[var(--c-ink)]">
                           {groups.length > 1 && <span className="block text-xs font-normal text-[var(--c-muted)]">{label}</span>}
-                          {value}
+                          <span>{value}</span>
                         </dd>
                       ))}
                     </div>
