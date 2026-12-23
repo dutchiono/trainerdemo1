@@ -60,7 +60,8 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     const carbRow=view.locator("li").filter({has:view.getByText("Carbs",{exact:true})});
     await habitRow.getByText("Target: 10 minutes",{exact:true}).waitFor();
     await carbRow.getByText("Target: 120 g",{exact:true}).waitFor();
-    await habitRow.getByLabel("Status",{exact:true}).selectOption("COMPLETED");
+    await habitRow.getByLabel("Actual or note (optional)",{exact:true}).waitFor();
+    await habitRow.getByRole("combobox",{name:"Status",exact:true}).selectOption("COMPLETED");
     await habitRow.getByRole("button",{name:"Save",exact:true}).click();
     await habitRow.getByText("Saved",{exact:true}).waitFor();
     await carbRow.getByLabel("Actual (g)",{exact:true}).fill("119");
@@ -79,7 +80,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await view.getByRole("button",{name:/^(View|Start|Resume) today's plan$/}).click();
     await view.getByText("Lifecycle sunlight",{exact:true}).first().waitFor();
     await view.getByText("Target: 120 g",{exact:true}).first().waitFor();
-    assert.equal(await view.locator("li").filter({hasText:"Lifecycle read"}).filter({has:view.getByLabel("Status",{exact:true})}).count(),0);
+    assert.equal(await view.locator("li").filter({hasText:"Lifecycle read"}).filter({has:view.getByRole("combobox",{name:"Status",exact:true})}).count(),0);
     assert.equal(await prisma.dailyCoachingLog.count({where:{clientId:fixture.id,dayKey:today}}),logs.length);
     assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:workoutId}})).status,"ACTIVE");
     await coach.reload();

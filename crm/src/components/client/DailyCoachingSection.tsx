@@ -69,7 +69,7 @@ function EntryRow({ item, entry, dayKey, canLog, onSaved }: { item: DailyItem; e
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-semibold text-[var(--c-muted)]">
               Status
-              <select value={status} disabled={saving} onChange={(event) => { const next = event.target.value as DailyStatus; setStatus(next); if (next === "SKIPPED") setActual(""); }} className="mt-1 block w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg)] p-3 text-sm text-[var(--c-ink)]">
+              <select aria-label="Status" value={status} disabled={saving} onChange={(event) => { const next = event.target.value as DailyStatus; setStatus(next); if (next === "SKIPPED") setActual(""); }} className="mt-1 block w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg)] p-3 text-sm text-[var(--c-ink)]">
                 <option value="PENDING">In progress / to do</option>
                 <option value="COMPLETED">Done</option>
                 <option value="SKIPPED">Skipped</option>
