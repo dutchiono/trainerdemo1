@@ -48,6 +48,7 @@ export default async function ClientEditorPage({
         id: true,
         name: true,
         kind: true,
+        durationWeeks: true,
         nutritionDefaults: true,
         workoutRevisions: {
           where: { active: true },
@@ -138,16 +139,16 @@ export default async function ClientEditorPage({
               (revision) => revision.templates.length > 0,
             ),
           )
-          .map(({ id, name }) => ({ id, name }))}
+          .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         nutritionPrograms={programs
           .filter(
             (program) =>
               program.kind === "NUTRITION",
           )
-          .map(({ id, name }) => ({ id, name }))}
+          .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         habitPrograms={programs
           .filter((program) => program.kind === "HABIT")
-          .map(({ id, name }) => ({ id, name }))}
+          .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         today={addDays(todayKey,-(isoDayOfWeek(todayKey)%7))}
       />
       <div className="overflow-x-auto border-y border-field-line">
