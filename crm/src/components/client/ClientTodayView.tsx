@@ -241,7 +241,7 @@ export function ClientTodayView({
                 {missedWorkouts.length === 1 ? "1 missed workout" : `${missedWorkouts.length} missed workouts`} this
                 week
               </span>
-              <span className="font-semibold">Catch up</span>
+              <span className="font-semibold">{firstMissed.assignmentId === currentWorkoutAssignmentId ? "Catch up" : "View schedule"}</span>
             </Link>
           )}
 

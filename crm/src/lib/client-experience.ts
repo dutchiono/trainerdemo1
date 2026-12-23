@@ -765,9 +765,11 @@ export async function getClientWorkspaceData(args: {
   }
 
   const workoutCalendar=workoutAssignment || calendarSlots.some(slot=>slot.workouts.length) || requestedCalendarSlots.some(slot=>slot.workouts.length)
-    ? {currentWeek,requestedWeek,durationWeeks,programName:programData?.programName||"This week's training",phaseName:programData?.phaseName||"Client program",
-       phaseOverview:programData?.phaseOverview||null,phaseGoal:programData?.phaseGoal||null,
-       currentWeekSlots:calendarSlots,requestedWeekSlots:requestedCalendarSlots,workoutAssignmentId:workoutAssignment?.id??null}
+    ? {currentWeek:workoutAssignment?currentWeek:1,requestedWeek:workoutAssignment?requestedWeek:1,durationWeeks:workoutAssignment?durationWeeks:1,
+       programName:workoutAssignment?programData?.programName||"Training":"This week's training",
+       phaseName:workoutAssignment?programData?.phaseName||"Client program":"Calendar week",
+       phaseOverview:workoutAssignment?programData?.phaseOverview||null:null,phaseGoal:workoutAssignment?programData?.phaseGoal||null:null,
+       currentWeekSlots:calendarSlots,requestedWeekSlots:workoutAssignment?requestedCalendarSlots:calendarSlots,workoutAssignmentId:workoutAssignment?.id??null}
     : null;
   // Standalone personal nutrition and between-program weeks still have a
   // real Sunday-through-Saturday calendar, not a blanket copy of today's values.
