@@ -78,3 +78,10 @@ test("Today falls back consistently for a personalized athlete without an assign
   assert.equal(plan.items.find(item => item.key === "metric:waterOunces")?.target, "138 oz");
   assert.equal(plan.items.length, 5);
 });
+
+test("Sunday start is week one through Saturday, then rolls Sunday, while Monday start is week one", () => {
+  assert.equal(nutritionWeek("2026-12-20","2026-12-21",0,true),1);
+  assert.equal(nutritionWeek("2026-12-21","2026-12-26",0,true),1);
+  assert.equal(nutritionWeek("2026-12-21","2026-12-27",0,true),2);
+  assert.equal(nutritionWeek("2026-12-20","2026-12-21",0),2);
+});

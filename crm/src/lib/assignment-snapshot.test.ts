@@ -11,3 +11,8 @@ test("accepts a versioned client-program template snapshot", () => {
 test("rejects unversioned data", () => {
   assert.equal(parseAssignmentSnapshot({ workout: { id: "workout" } }), null);
 });
+
+test("preserves explicitly Sunday-based new assignments without changing legacy snapshots", () => {
+  assert.equal(parseAssignmentSnapshot({ version: 1, weekStartsSunday: true })?.weekStartsSunday, true);
+  assert.equal(parseAssignmentSnapshot({ version: 1 })?.weekStartsSunday, undefined);
+});

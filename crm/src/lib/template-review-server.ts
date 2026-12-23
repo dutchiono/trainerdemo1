@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
-import { addDays, mondayOfWeek, zonedDateKey } from "@/lib/client-experience";
+import { addDays, zonedDateKey } from "@/lib/client-experience";
+import { assignmentWeekStart, assignmentRoutineDate } from "@/lib/calendar-day-key";
 import { materializeRoutineSchedule, routineScheduleNotes } from "@/lib/routine-schedule";
 import { syncTemplateAdditionsInTransaction, TemplateAdditionError } from "@/lib/template-additions-server";
 import { routineMutationSchema, saveWorkoutTemplate, workoutMutationSchema, type RoutineMutation, type WorkoutMutation } from "@/lib/template-mutations";
@@ -161,7 +162,7 @@ export async function reviewTemplate(input:Input,actor:Actor,originSecret:string
       } else if(routine?.action==="setNutritionDefaults") {
         const snapshot=parseAssignmentSnapshot(a.templateSnapshot);
         const primary=[snapshot?.workout,snapshot?.nutrition,snapshot?.habits].find(p=>p?.id===a.programId);
-        const result=await planTemplateNutrition(tx,{assignmentId:a.id,clientId:a.clientId,startsOn:a.startsOn,endsOn:a.endsOn,durationWeeks:primary?.durationWeeks??null,weekOffset:a.weekOffset,fromDate,
+        const result=await planTemplateNutrition(tx,{assignmentId:a.id,clientId:a.clientId,startsOn:a.startsOn,endsOn:a.endsOn,durationWeeks:primary?.durationWeeks??null,weekOffset:a.weekOffset,weekStartsSunday:snapshot?.weekStartsSunday,fromDate,
           frozen:snapshot?.nutrition?.nutritionDefaults,previous:program.nutritionDefaults,next:routine});
         out.changes=result.changes;
         out.skips=result.skips;
@@ -292,7 +293,7 @@ async function planExistingRoutineUpdates(tx:Prisma.TransactionClient,input:Exis
   const weeks=Math.min(primary?.durationWeeks||0,frozen?.durationWeeks||0,program.durationWeeks||0,260);
   if(!weeks||a.weekOffset!==0) return {...plan,skips:[{reason:"Older or offset plan cannot be updated safely",count:1}]};
   const startsOn=date(a.startsOn);
-  const monday=mondayOfWeek(startsOn);
+  const monday=assignmentWeekStart(startsOn,snapshot?.weekStartsSunday);
   const horizon=addDays(monday,Math.min(260,primary!.durationWeeks!)*7-1);
   const endsOn=a.endsOn&&date(a.endsOn)<horizon?date(a.endsOn):horizon;
   if(fromDate>endsOn) return {...plan,skips:[{reason:"Outside this assignment’s dates",count:1}]};
@@ -326,7 +327,7 @@ async function planExistingRoutineUpdates(tx:Prisma.TransactionClient,input:Exis
     if(!item.sourceItemId) continue;
     const original=lookup.get(item.sourceItemId);
     if(!original) continue;
-    const day=addDays(monday,routine.dayOffset);
+    const day=assignmentRoutineDate(monday,routine.dayOffset,snapshot?.weekStartsSunday);
     if(day<fromDate||day<startsOn||day>endsOn||logged.has(day)) {skip("Before the effective date or already logged");continue;}
     if(!routine.active||!item.active||touched.has(item.id)||touched.has(routine.id)||touched.has(item.sourceItemId)||!equality(itemValues(item),itemValues(original))||item.sortOrder!==original.sortOrder) {skip("Client edits or removals preserved");continue;}
     const k=JSON.stringify([routine.sourceRoutineId,routine.dayOffset,item.sourceItemId]);

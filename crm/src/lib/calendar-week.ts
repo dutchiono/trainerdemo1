@@ -7,7 +7,7 @@ export function calendarWeek(requestedKey: string | undefined, todayKey: string)
   const requested = requestedKey && /^\d{4}-\d{2}-\d{2}$/.test(requestedKey) ? parseKey(requestedKey) : null;
   // Reject calendar overflow (such as Feb 30), not just malformed text.
   const start = requested && Number.isFinite(+requested) && dateKey(requested) === requestedKey ? requested : parseKey(todayKey);
-  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  start.setUTCDate(start.getUTCDate() - start.getUTCDay());
   const end = new Date(start);
   end.setUTCDate(start.getUTCDate() + 7);
   return { start, end };

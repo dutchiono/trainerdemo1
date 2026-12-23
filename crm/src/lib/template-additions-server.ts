@@ -2,7 +2,8 @@ import { TemplateAdditionError } from "@/lib/template-change-error";
 export { TemplateAdditionError } from "@/lib/template-change-error";
 import type { Prisma } from "@/generated/prisma/client";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { addDays, mondayOfWeek, zonedDateKey } from "@/lib/client-experience";
+import { addDays, zonedDateKey } from "@/lib/client-experience";
+import { assignmentWeekStart } from "@/lib/calendar-day-key";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { prisma } from "@/lib/prisma";
 import { routineRepeat } from "@/lib/routine-schedule";
@@ -71,7 +72,7 @@ export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionC
     const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
     const frozen = [snapshot?.workout, snapshot?.nutrition, snapshot?.habits].find((value) => value?.id === assignment.programId);
     const assignmentWeeks = limit(frozen?.durationWeeks);
-    const monday = mondayOfWeek(startsOn);
+    const monday = assignmentWeekStart(startsOn, snapshot?.weekStartsSunday);
     const originalEnd = addDays(monday, Math.max(1, assignmentWeeks) * 7 - 1);
     const endsOn = assignment.endsOn ? minDate(key(assignment.endsOn), originalEnd) : originalEnd;
     const sources = [
@@ -150,7 +151,7 @@ export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionC
         const durationWeeks = Math.min(assignmentWeeks, limit(source.frozen?.durationWeeks), limit(program?.durationWeeks));
         return program && durationWeeks ? [{ type: source.type, rules: program.routines, durationWeeks }] : [];
       }),
-      onlyItemId: review?.newItemId, fromDate, monday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves, sourceDayVetoes,
+      onlyItemId: review?.newItemId, fromDate, monday, weekStartsSunday: snapshot?.weekStartsSunday, startsOn, endsOn, knownItemIds, occupied, protectedDates: new Set(logs.map((log) => log.dayKey)), wholeDayMoves, sourceDayVetoes,
     });
     const fingerprint = digest(JSON.stringify(plan));
     if (!input.previewToken && !review?.applyReviewed) return { previewToken: token(input, fromDate, now, fingerprint), fromDate, earliestDate, additions: summarizeTemplateAdditions(plan.additions), skips: plan.skips, ...(review ? { planFingerprint: fingerprint } : {}) };
