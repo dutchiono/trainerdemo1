@@ -44,7 +44,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
       await form.getByLabel(kind+" template",{exact:true}).selectOption(id);
       await form.getByLabel("Program start date").fill(date);
       const req=coach.waitForResponse(r=>r.url()===origin+"/api/workouts/assign"&&r.request().method()==="POST");
-      await form.getByRole("button",{name:"Create client program",exact:true}).click();
+      await form.getByRole("button",{name:"Assign program",exact:true}).click();
       const response=await req;assert.equal(response.status(),201,await response.text());
       const result=await response.json();
       await form.getByText("Program assigned.",{exact:true}).waitFor();

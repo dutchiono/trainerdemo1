@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export function ClientProgramForm({
   clients,
@@ -52,13 +53,8 @@ export function ClientProgramForm({
     }
     } catch { setMessage("Could not assign program. Please try again."); } finally { setSaving(false); }
   }
-  if (
-    !clients.length ||
-    (!workoutPrograms.length &&
-      !nutritionPrograms.length &&
-      !habitPrograms.length)
-  )
-    return null;
+  if (!clients.length) return <p className="mb-4 text-sm text-field-muted">No eligible clients yet. <Link href="/clients" className="font-bold underline">Add a client</Link> to assign a program.</p>;
+  if (!workoutPrograms.length && !nutritionPrograms.length && !habitPrograms.length) return <div className="my-3 rounded-xl border border-field-line p-3 text-sm"><p className="font-bold">No assignable templates yet</p><p className="mt-1 text-field-muted">Create a template in one of the existing editors, then assign it here.</p><div className="mt-2 flex flex-wrap gap-3 font-bold underline"><Link href="/programs">Workout templates</Link><Link href="/nutrition">Nutrition templates</Link><Link href="/habits">Habit templates</Link></div></div>;
   if (!open) {
     return (
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -137,6 +133,7 @@ export function ClientProgramForm({
         aria-label="Program start date"
         className="rounded-lg border border-field-stone px-3 py-2"
       /></label>
+      <details className="md:col-span-2 xl:col-span-4 rounded-lg border border-field-line p-3"><summary className="cursor-pointer text-sm font-bold">Advanced settings</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">
       <label className="grid gap-1 min-w-0 text-sm font-bold">Track
       <input
         name="trackKey"
@@ -154,14 +151,13 @@ export function ClientProgramForm({
         title="Use 0 for week 1, 5 to begin at week 6"
         className="rounded-lg border border-field-stone px-3 py-2"
       /></label>
+      </div><p className="mt-2 text-xs text-field-muted">Track selects the athlete level. Starting week offset 0 starts at week 1; 5 starts at week 6.</p></details>
       <p className="text-sm text-field-muted md:col-span-2 xl:col-span-4">
         Select at least one template. Any combination of workout, nutrition, and
-        habits is valid. The selected pillars begin on the effective date; other active pillars stay in place. You can choose a past or future date. Track selects the athlete level. Week offset 0 starts
-        at week 1; 5 starts at week 6. The program changes phases automatically
-        as calendar weeks pass.
+        habits is valid. The selected pillars begin on the effective date; other active pillars stay in place. You can choose a past or future date. The program changes phases automatically as calendar weeks pass.
       </p>
       <div className="flex justify-end md:col-span-2 xl:col-span-4">
-        <button disabled={saving} className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white disabled:opacity-50">{saving ? "Assigning…" : "Create client program"}</button>
+        <button disabled={saving} className="rounded-lg bg-field-forest px-4 py-2 font-bold text-white disabled:opacity-50">{saving ? "Assigning…" : "Assign program"}</button>
       </div>
       {message && (
         <p

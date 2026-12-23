@@ -56,7 +56,7 @@ export async function verifyTestAccountsBrowser({ page, prisma, origin, expected
   await page.locator('select[name="habitProgramId"]').selectOption(habitProgramId);
   const assignment = page.waitForResponse(response => response.url() === origin + "/api/workouts/assign" &&
     response.request().method() === "POST");
-  await page.getByRole("button", { name: "Create client program", exact: true }).click();
+  await page.getByRole("button", { name: "Assign program", exact: true }).click();
   const assigned = await assignment;
   assert.equal(assigned.status(), 201, await assigned.text());
   const { id: assignmentId } = await assigned.json();

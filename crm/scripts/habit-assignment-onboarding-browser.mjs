@@ -42,7 +42,7 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
     await coach.locator('select[name="clientId"]').selectOption(client.id);
     await coach.locator('select[name="habitProgramId"]').selectOption(template.id);
     const assigned = coach.waitForResponse(r => r.url() === origin + "/api/workouts/assign" && r.request().method() === "POST");
-    await coach.getByRole("button", { name: "Create client program", exact: true }).click();
+    await coach.getByRole("button", { name: "Assign program", exact: true }).click();
     const response = await assigned;
     assert.equal(response.status(), 201, await response.text());
     const { id } = await response.json();
