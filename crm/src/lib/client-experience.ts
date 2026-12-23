@@ -323,7 +323,10 @@ export async function getClientWorkspaceData(args: {
   // Read identities first; only load full sessions and overrides for relevant assignments.
   const assignmentIdentities = await prisma.programAssignment.findMany({ where: { client: clientWhere }, select: effectiveAssignmentSelect, orderBy: [...currentAssignmentOrder] });
   const relevantIds = new Set<string>();
-  for (let day = addDays(currentWeekMonday,-1); day <= addDays(currentWeekMonday, 6); day = addDays(day, 1)) {
+  const currentWeekSunday = assignmentWeekStart(todayKey,true);
+  const firstWeekDate = currentWeekSunday < currentWeekMonday ? currentWeekSunday : currentWeekMonday;
+  const lastWeekDate = addDays(currentWeekSunday > currentWeekMonday ? currentWeekSunday : currentWeekMonday,6);
+  for (let day = firstWeekDate; day <= lastWeekDate; day = addDays(day, 1)) {
     for (const pillar of assignmentPillars) {
       const row = effectivePillar(assignmentIdentities,pillar,day,todayKey);
       if (row) relevantIds.add(row.id);

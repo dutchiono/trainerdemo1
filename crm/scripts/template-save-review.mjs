@@ -541,6 +541,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   // The athlete has already logged the first workout in the same week.
   await prisma.workoutSession.create({data:{programAssignmentId:active.id,assignedWorkoutTemplateId:firstSession.id,weekNumber:2,status:"COMPLETED",completedAt:new Date()}});
   await prisma.programAssignment.updateMany({where:{clientId:selected.id,id:{not:active.id}},data:{status:"COMPLETED"}});
+  // Keep the synthetic chronology honest: the previously completed workout
+  // plan ended before this deliberately backdated replacement began.
+  await prisma.programAssignment.update({where:{id:wa.id},data:{startsOn:new Date(shift(today,-14)+"T12:00:00Z"),endsOn:new Date(shift(today,-8)+"T12:00:00Z")}});
   await prisma.programAssignment.update({where:{id:active.id},data:{startsOn:new Date(shift(today,-7)+"T12:00:00Z")}});
   await athlete.goto(origin+"/dashboard");
   // The same athlete already dismissed the guide during the nutrition save case.
