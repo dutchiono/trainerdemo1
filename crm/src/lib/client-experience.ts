@@ -2,7 +2,7 @@ import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 export { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
-import { findNextNutritionChange, nutritionTemplateCategory, resolvedNutritionTargets, type NutritionTargets, type PersonalNutrition } from "@/lib/template-nutrition-targets";
+import { effectiveNutritionField, findNextNutritionChange, nutritionFields, readNutritionTargets, nutritionTemplateCategory, resolvedNutritionTargets, type NutritionTargets, type PersonalNutrition } from "@/lib/template-nutrition-targets";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { resolveAssignedRoutines } from "@/lib/assigned-routine-resolution";
 import { prisma } from "@/lib/prisma";
@@ -229,7 +229,11 @@ export async function getCoachNutritionSummary(args: {
       },
     },
   });
-  if (!assignment) return { targets: resolvedNutritionTargets(null, args.personal, [], today, 1) };
+  if (!assignment) return {
+    targets: resolvedNutritionTargets(null, args.personal, [], today, 1),
+    inheritedTargets: resolvedNutritionTargets(null, args.personal, [], today, 1, true),
+    programFields: [],
+  };
   const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
   const durationWeeks = nutritionAssignmentDuration(snapshot, assignment.program.durationWeeks);
   const week = currentAssignmentWeek(assignment, today, durationWeeks);
@@ -237,6 +241,8 @@ export async function getCoachNutritionSummary(args: {
   const targets = resolvedNutritionTargets(defaults, args.personal, assignment.overrides, today, week);
   return {
     targets,
+    inheritedTargets: resolvedNutritionTargets(defaults, args.personal, assignment.overrides, today, week, true),
+    programFields: nutritionFields.filter(field => effectiveNutritionField({ defaults: readNutritionTargets(defaults), personal: args.personal, overrides: assignment.overrides, day: today, week, field }).source === "program"),
     nextChange: findNextNutritionChange({ defaults, personal: args.personal, overrides: assignment.overrides,
       startsOn: assignment.startsOn, endsOn: assignment.endsOn, weekOffset: assignment.weekOffset,
       durationWeeks, today, currentTargets: targets }),

@@ -140,11 +140,11 @@ export default async function ClientPage({
       ? nutrition?.goal
       : "RECOMP") as "FAT_LOSS" | "RECOMP" | "MAINTENANCE" | "STRENGTH_GAIN",
     trainingDaysPerWeek: nutrition?.trainingDaysPerWeek || 4,
-    caloriesTarget: nutrition?.caloriesTarget || 2200,
-    proteinGrams: nutrition?.proteinGrams || 180,
-    carbsGrams: nutrition?.carbsGrams || 220,
-    fatGrams: nutrition?.fatGrams || 70,
-    waterOunces: nutrition?.waterOunces || 100,
+    caloriesTarget: nutrition?.caloriesTarget ?? null,
+    proteinGrams: nutrition?.proteinGrams ?? null,
+    carbsGrams: nutrition?.carbsGrams ?? null,
+    fatGrams: nutrition?.fatGrams ?? null,
+    waterOunces: nutrition?.waterOunces ?? null,
     coachOverride: nutrition?.coachOverride || false,
     scheduleText: schedule.join("\n"),
     notes: nutrition?.notes || "",
@@ -407,6 +407,8 @@ export default async function ClientPage({
             clientId={client.id}
             initial={nutritionInitial}
             effectiveTargets={effectiveNutrition.targets}
+            inheritedTargets={effectiveNutrition.inheritedTargets}
+            programFields={effectiveNutrition.programFields}
             history={client.nutritionHistory.map((item) => ({
               id: item.id,
               createdAt: item.createdAt.toISOString(),

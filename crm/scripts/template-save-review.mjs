@@ -295,7 +295,6 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   assert.equal(await nextTargets.locator("time").getAttribute("datetime"), effective);
   await page.getByText("Edit this client’s targets", { exact: true }).click();
   await page.getByRole("heading", { name: "Personal nutrition settings", exact: true }).waitFor();
-  await page.getByRole("checkbox", { name: "Edit macro amounts manually", exact: true }).check();
   assert.equal(await page.getByLabel("Protein (g)", { exact: true }).inputValue(), "161");
   assert.equal(await page.getByLabel("Carbs (g)", { exact: true }).inputValue(), "205");
   assert.equal(await page.getByLabel("Fat (g)", { exact: true }).inputValue(), "66");
@@ -306,17 +305,17 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   report("coach and athlete show the same effective nutrition targets today, with the reviewed change dated separately");
   // Jon's actual flow: calculated macros are visible, no manual checkbox,
   // and saving must apply them to the existing client plan, not just history.
-  const manual = page.getByRole("checkbox", { name: "Edit macro amounts manually", exact: true });
-  await manual.uncheck();
+  await page.getByText("Nutrition calculator and coaching notes", { exact: true }).click();
   await page.getByLabel("Weight (lb)", { exact: true }).fill("230");
+  await page.getByRole("button", { name: "Use calculator values", exact: true }).click();
   const fields = [["Calories","caloriesTarget","kcal","Calories"],["Protein (g)","proteinGrams","g","Protein"],["Carbs (g)","carbsGrams","g","Carbs"],["Fat (g)","fatGrams","g","Fat"],["Water (oz)","waterOunces","oz","Water"]];
   const values = {};
   for (const [label,key] of fields) values[key] = Number(await page.getByLabel(label,{exact:true}).inputValue());
   const saveResponse = page.waitForResponse(r => r.url() === origin + "/api/nutrition/" + selected.id && r.request().method() === "PUT");
-  await page.getByRole("button",{name:"Save and apply targets",exact:true}).click();
+  await page.getByRole("button",{name:"Save nutrition targets",exact:true}).click();
   const applied = await responseJSON(await saveResponse, 200);
   assert.equal(applied.matchesEffective,true);
-  await page.getByText("Nutrition targets applied to this athlete.",{exact:true}).waitFor();
+  await page.getByText("Nutrition targets saved. Inherited targets continue to follow the template.",{exact:true}).waitFor();
   const saved = await prisma.nutritionPlan.findUniqueOrThrow({where:{clientId:selected.id}});
   assert.equal(saved.coachOverride,true);
   for (const [,key,unit] of fields) {
@@ -335,14 +334,65 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await athlete.goto(origin + "/coaching?section=nutrition");
   for (const [,key,unit] of fields) await athlete.getByTestId("weekly-nutrition-"+key).getByText(values[key]+" "+unit,{exact:true}).first().waitFor();
   // A deliberate source switch restores inherited values and keeps shared changes.
-  await page.getByRole("button",{name:"Use template targets",exact:true}).click();
-  await page.getByText("Nutrition saved. This athlete follows template targets where set.",{exact:true}).waitFor();
+  for (const [label] of fields) await page.getByRole("button",{name:"Use inherited "+label,exact:true}).click();
+  await page.getByRole("button",{name:"Save nutrition targets",exact:true}).click();
+  await page.getByText("Nutrition targets saved. Inherited targets continue to follow the template.",{exact:true}).waitFor();
   await coachNutrition.getByText("205 g",{exact:true}).waitFor();
   assert.equal((await prisma.nutritionPlan.findUniqueOrThrow({where:{clientId:selected.id}})).coachOverride,false);
   await athlete.goto(origin + "/coaching?section=nutrition");
   await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).waitFor();
   await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/205 g/).waitFor();
   report("saving calculator values updates the existing athlete Today and week view; explicit inheritance restores template defaults");
+  // Reproduce Jon’s requested flow: edit just the carbs target directly,
+  // not a second calculator edit or source-selection screen.
+  await page.getByLabel("Carbs (g)", { exact: true }).fill("160");
+  await page.getByRole("button", { name: "Save nutrition targets", exact: true }).click();
+  await page.getByText("Nutrition targets saved. Inherited targets continue to follow the template.", { exact: true }).waitFor();
+  const partlyPersonal = await prisma.nutritionPlan.findUniqueOrThrow({ where: { clientId: selected.id } });
+  assert.equal(partlyPersonal.coachOverride, true);
+  assert.equal(partlyPersonal.carbsGrams, 160);
+  assert.equal(partlyPersonal.proteinGrams, null);
+  const revisionCount = await prisma.nutritionPlanHistory.count({ where: { clientId: selected.id } });
+  const noOp = page.waitForResponse(r => r.url() === origin + "/api/nutrition/" + selected.id && r.request().method() === "PUT");
+  await page.getByRole("button", { name: "Save nutrition targets", exact: true }).click();
+  await responseJSON(await noOp, 200);
+  assert.equal(await prisma.nutritionPlanHistory.count({ where: { clientId: selected.id } }), revisionCount, "No-op Save does not add a revision");
+  await coachNutrition.getByText("160 g", { exact: true }).waitFor();
+  await coachNutrition.getByText("161 g", { exact: true }).waitFor();
+  await athlete.goto(origin + "/dashboard");
+  await athlete.getByRole("button", { name: /^(Start|View|Resume) today's plan$/ }).click();
+  await athlete.locator("li").filter({ has: athlete.getByText("Carbs", { exact: true }) }).getByText("Target: 160 g", { exact: true }).waitFor();
+  await athlete.goto(origin + "/coaching?section=nutrition");
+  await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/160 g/).first().waitFor();
+  await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).first().waitFor();
+  // Save a real linked template change after the direct custom edit.
+  await editTemplate("/nutrition", nutrition, nutritionRoutine);
+  await page.getByLabel("Protein (g)", { exact: true }).fill("197");
+  await page.getByLabel("Carbs (g)", { exact: true }).fill("265");
+  await page.getByRole("button", { name: "Save template targets", exact: true }).click();
+  await expectDialog("/nutrition");
+  await reviewApply(null, /Saving will update 2 of 2 active plans/);
+  await confirm();
+  const unchangedPersonal = await prisma.nutritionPlan.findUniqueOrThrow({ where: { clientId: selected.id } });
+  assert.equal(unchangedPersonal.carbsGrams, 160);
+  assert.equal(unchangedPersonal.proteinGrams, null);
+  const dormant = await prisma.programAssignmentOverride.findMany({ where: { programAssignmentId: na.id, category: "NUTRITION_TEMPLATE", field: "carbsGrams" } });
+  assert(dormant.some(row => row.value?.target === 265), "A personal target does not freeze the underlying inherited schedule");
+  await page.goto(origin + "/clients/" + selected.id + "#nutrition");
+  await page.getByRole("region", { name: "Today’s nutrition targets", exact: true }).getByText("160 g", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Next nutrition target change", exact: true }).getByText("197 g", { exact: true }).waitFor();
+  await athlete.goto(origin + "/coaching?section=nutrition");
+  await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/160 g/).first().waitFor();
+  // Revert just carbs. Tomorrow's inherited change is retained, not frozen
+  // to the original assignment snapshot, and current day's baseline stays.
+  await page.getByText("Edit this client’s targets", { exact: true }).click();
+  await page.getByRole("button", { name: "Use inherited Carbs (g)", exact: true }).click();
+  await page.getByRole("button", { name: "Save nutrition targets", exact: true }).click();
+  await page.getByText("Nutrition targets saved. Inherited targets continue to follow the template.", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Today’s nutrition targets", exact: true }).getByText("205 g", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Next nutrition target change", exact: true }).getByText("265 g", { exact: true }).waitFor();
+  report("one personal macro wins in Today/week, other macros inherit later shared updates, and per-field reset reveals current inherited schedule");
+
 
 
   const unauthorizedChange = { kind: "HABIT", programId: habit.id, mutation: {

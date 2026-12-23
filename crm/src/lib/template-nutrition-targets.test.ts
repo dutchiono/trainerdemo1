@@ -34,3 +34,36 @@ test("non-Monday assignment dates use the same calendar week boundary", () => {
   assert.equal(nutritionWeek("2026-12-23","2026-12-27",0),1);
   assert.equal(nutritionWeek("2026-12-23","2026-12-28",0),2);
 });
+
+test("a single personal macro wins while untouched fields inherit, and a reset reveals the current baseline", () => {
+  const defaults = { caloriesTarget: 2400, proteinGrams: 231, carbsGrams: 250, fatGrams: 70, waterOunces: 120 };
+  const personal = { coachOverride: true, carbsGrams: 160, caloriesTarget: null, proteinGrams: null, fatGrams: null, waterOunces: null };
+  const changes = [row({ field: "proteinGrams", value: { target: 197, through: "2026-12-31", excluded: ["2026-12-24"] }}),
+    row({ id: "carbs", field: "carbsGrams", value: { target: 265, through: "2026-12-31", excluded: ["2026-12-24"] }})];
+  assert.equal(resolvedNutritionTargets(defaults, personal, changes, "2026-12-22", 1).proteinGrams, 231);
+  assert.equal(resolvedNutritionTargets(defaults, personal, changes, "2026-12-25", 1).proteinGrams, 197);
+  assert.equal(resolvedNutritionTargets(defaults, personal, changes, "2026-12-24", 1).proteinGrams, 231);
+  assert.equal(resolvedNutritionTargets(defaults, personal, changes, "2026-12-25", 1).carbsGrams, 160);
+  assert.equal(resolvedNutritionTargets(defaults, personal, changes, "2026-12-25", 1, true).carbsGrams, 265);
+  assert.equal(resolvedNutritionTargets(defaults, { ...personal, carbsGrams: null, coachOverride: false }, changes, "2026-12-25", 1).carbsGrams, 265);
+});
+
+test("partial personal targets use the calculated fallback if no assigned template sets a field", () => {
+  const personal = { coachOverride: true, carbsGrams: 0, proteinGrams: null,
+    weightLb: 230, heightIn: 69, age: 35, sex: "MALE", activityLevel: "LIGHT", goal: "FAT_LOSS" };
+  const values = resolvedNutritionTargets({}, personal, [], "2026-12-25", 1);
+  assert.equal(values.carbsGrams, 0);
+  assert.equal(values.proteinGrams, 230);
+  assert.equal(values.waterOunces, 138);
+  assert.equal(resolvedNutritionTargets({}, { coachOverride: false, carbsGrams: 160 }, [], "2026-12-25", 1).carbsGrams, 160);
+  assert.equal(resolvedNutritionTargets({ carbsGrams: 250 }, { coachOverride: false, carbsGrams: 160 }, [], "2026-12-25", 1).carbsGrams, 250, "Legacy inherited rows stay inherited");
+});
+
+test("legacy personal rows remain personal and calculated fallback applies without a template", () => {
+  const saved = { coachOverride: true, caloriesTarget: 2170, proteinGrams: 230, carbsGrams: 160, fatGrams: 68, waterOunces: 138 };
+  const template = { caloriesTarget: 2400, proteinGrams: 231, carbsGrams: 250, fatGrams: 70, waterOunces: 120 };
+  const { coachOverride, ...expected } = saved;
+  assert.deepEqual(resolvedNutritionTargets(template, saved, [], "2026-12-25", 1), expected);
+  assert.deepEqual(resolvedNutritionTargets(null, saved, [], "2026-12-25", 1), expected);
+  assert.deepEqual(resolvedNutritionTargets(null, { ...saved, coachOverride: false }, [], "2026-12-25", 1), expected);
+});

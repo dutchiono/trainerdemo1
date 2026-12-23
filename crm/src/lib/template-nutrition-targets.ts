@@ -1,3 +1,5 @@
+import { calculateMacros, type MacroInput } from "./nutrition";
+
 export const nutritionFields = ["caloriesTarget", "proteinGrams", "carbsGrams", "fatGrams", "waterOunces"] as const;
 export type NutritionField = typeof nutritionFields[number];
 export type NutritionTargets = Partial<Record<NutritionField, number | null>>;
@@ -6,7 +8,25 @@ export const nutritionTemplateCategory = "NUTRITION_TEMPLATE";
 
 export type NutritionOverride = { category: string; field: string; targetId: string | null; value: unknown; action: string; scope: string; weekNumber: number | null; effectiveOn: Date | null; createdAt: Date; revision: number; id: string };
 export type SharedNutritionValue = { target: number | null; through: string; excluded: string[] };
-export type PersonalNutrition = NutritionTargets & { coachOverride?: boolean };
+// A saved override may customize just some targets. Non-null values with
+// coachOverride=true are explicit personal values; null fields inherit.
+// Legacy all-target personal rows retain exactly their original meaning.
+export type PersonalNutrition = NutritionTargets & { coachOverride?: boolean; weightLb?: unknown; heightIn?: unknown; age?: unknown; sex?: unknown; activityLevel?: unknown; goal?: unknown };
+export function calculatedNutritionTargets(input: MacroInput): Record<NutritionField, number> {
+  const c = calculateMacros(input);
+  return { caloriesTarget: c.calories, proteinGrams: c.protein, carbsGrams: c.carbs, fatGrams: c.fat, waterOunces: c.water };
+}
+export function nutritionFallback(personal: PersonalNutrition | null, field: NutritionField, inherit = false): number | null {
+  if (!personal) return null;
+  if (!personal.coachOverride || (!inherit && personal[field] != null)) return personal[field] ?? null;
+  const weightLb = Number(personal.weightLb), heightIn = Number(personal.heightIn), age = Number(personal.age);
+  const { sex, activityLevel, goal } = personal;
+  if (!Number.isFinite(weightLb) || weightLb <= 0 || !Number.isFinite(heightIn) || heightIn <= 0 ||
+      !Number.isFinite(age) || age < 13 || (sex !== "MALE" && sex !== "FEMALE") ||
+      (activityLevel !== "SEDENTARY" && activityLevel !== "LIGHT" && activityLevel !== "MODERATE" && activityLevel !== "HIGH") ||
+      (goal !== "FAT_LOSS" && goal !== "RECOMP" && goal !== "MAINTENANCE" && goal !== "STRENGTH_GAIN")) return null;
+  return calculatedNutritionTargets({ weightLb, heightIn, age, sex, activityLevel, goal })[field];
+}
 export const nutritionDay = (d: Date) => d.toISOString().slice(0, 10);
 export const nutritionAddDays = (d: string, days: number) => nutritionDay(new Date(Date.parse(d + "T00:00:00Z") + days * 86400000));
 export const nutritionWeek = (start: string, day: string, offset: number) => {
@@ -19,8 +39,9 @@ export function readNutritionTargets(value: unknown): NutritionTargets {
   return Object.fromEntries(nutritionFields.flatMap(field => (typeof source[field] === "number" && Number.isFinite(source[field])) || source[field] === null ? [[field, source[field]]] : []));
 }
 
-export function effectiveNutritionField(args: { defaults: NutritionTargets; personal: PersonalNutrition | null; overrides: NutritionOverride[]; day: string; week: number; field: NutritionField }) {
-  const { defaults, personal, overrides, day, week, field } = args;
+export function effectiveNutritionField(args: { defaults: NutritionTargets; personal: PersonalNutrition | null; overrides: NutritionOverride[]; day: string; week: number; field: NutritionField; inheritPersonal?: boolean }) {
+  const { defaults, personal, overrides, day, week, field, inheritPersonal = false } = args;
+  const fallback = nutritionFallback(personal, field, inheritPersonal);
   const rows = overrides.filter(row => row.field === field && !row.targetId && (!row.effectiveOn || nutritionDay(row.effectiveOn) <= day))
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.revision - b.revision || a.id.localeCompare(b.id));
   let manual: NutritionOverride | undefined, shared: NutritionOverride | undefined;
@@ -31,18 +52,18 @@ export function effectiveNutritionField(args: { defaults: NutritionTargets; pers
       if (typeof value.through === "string" && day <= value.through && Array.isArray(value.excluded) && !value.excluded.includes(day) && (typeof value.target === "number" || value.target === null)) if (!shared || row.revision >= shared.revision) shared = row;
     }
   }
-  if (manual) return { value: typeof manual.value === "number" || manual.value === null ? manual.value : defaults[field] ?? personal?.[field] ?? null, custom: true, shared: false };
-  if (personal?.coachOverride && personal[field] != null) return { value: personal[field], custom: true, shared: false };
+  if (manual) return { value: typeof manual.value === "number" || manual.value === null ? manual.value : defaults[field] ?? fallback, custom: true, shared: false, source: "program" as const };
+  if (!inheritPersonal && personal?.coachOverride && personal[field] != null) return { value: personal[field], custom: true, shared: false, source: "personal" as const };
   if (shared) {
     const target = (shared.value as SharedNutritionValue).target;
-    return { value: target ?? personal?.[field] ?? null, custom: false, shared: true };
+    return { value: target ?? fallback, custom: false, shared: true, source: (target != null ? "template" : "fallback") as "template" | "fallback" };
   }
-  return { value: defaults[field] ?? personal?.[field] ?? null, custom: false, shared: false };
+  return { value: defaults[field] ?? fallback, custom: false, shared: false, source: (defaults[field] != null ? "template" : "fallback") as "template" | "fallback" };
 }
 
-export function resolvedNutritionTargets(defaults: unknown, personal: PersonalNutrition | null, overrides: NutritionOverride[], day: string, week: number): NutritionTargets {
+export function resolvedNutritionTargets(defaults: unknown, personal: PersonalNutrition | null, overrides: NutritionOverride[], day: string, week: number, inheritPersonal = false): NutritionTargets {
   const values = readNutritionTargets(defaults);
-  return Object.fromEntries(nutritionFields.map(field => [field, effectiveNutritionField({defaults: values, personal, overrides, day, week, field}).value]));
+  return Object.fromEntries(nutritionFields.map(field => [field, effectiveNutritionField({defaults: values, personal, overrides, day, week, field, inheritPersonal}).value]));
 }
 
 export type NutritionTargetChange = { date: string; targets: NutritionTargets };
