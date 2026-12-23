@@ -183,7 +183,7 @@ export function ClientAppShell({
         className="client-shell min-h-screen transition-colors duration-200"
       >
         {(isPreview || testPreview) && (
-          <div className="sticky top-0 z-40 border-b border-[var(--c-border)] bg-[var(--c-surface)]/95 px-4 py-2 text-xs backdrop-blur">
+          <div className="client-preview-bar sticky z-40 border-b border-[var(--c-border)] bg-[var(--c-surface)]/95 px-4 py-2 text-xs backdrop-blur">
             <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="size-2 shrink-0 rounded-full bg-[var(--c-accent)]" />
@@ -210,7 +210,7 @@ export function ClientAppShell({
         {!hideBottomNav && (
           <nav
             aria-label="Athlete navigation"
-            className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className="client-bottom-nav pointer-events-none fixed z-30 px-4"
           >
             <div className="glass-pill pointer-events-auto mx-auto grid max-w-sm grid-cols-4 rounded-full p-1.5">
               {navItems.map((item) => {

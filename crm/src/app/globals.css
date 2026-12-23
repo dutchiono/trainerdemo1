@@ -29,6 +29,65 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+
+/* The viewport intentionally extends behind the installed PWA's system bars.
+   Keep content and every shell-level control inside the device safe area.
+   CSS env() is zero in ordinary browsers and on rectangular viewports. */
+:root {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+  scroll-padding-top: calc(var(--app-safe-top) + 0.75rem);
+}
+
+body {
+  padding: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+}
+
+/* The iOS translucent status bar uses light icons. Keep its contrast stable
+   when either light/dark athlete or coach content scrolls underneath it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--app-safe-top);
+  background: var(--color-field-forest);
+  z-index: 60;
+  pointer-events: none;
+}
+
+.client-shell, .trainer-shell {
+  min-height: calc(100vh - var(--app-safe-top) - var(--app-safe-bottom));
+  min-height: calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom));
+}
+
+.client-preview-bar { top: var(--app-safe-top); }
+.client-bottom-nav {
+  left: var(--app-safe-left);
+  right: var(--app-safe-right);
+  bottom: var(--app-safe-bottom);
+  padding-bottom: 0.75rem;
+}
+.trainer-sidebar {
+  top: var(--app-safe-top);
+  bottom: var(--app-safe-bottom);
+  left: var(--app-safe-left);
+}
+.trainer-mobile-menu {
+  max-height: calc(100dvh - 5.5rem - var(--app-safe-top) - var(--app-safe-bottom));
+  width: min(18rem, calc(100vw - 2rem - var(--app-safe-left) - var(--app-safe-right)));
+}
+.workspace-guide-fab {
+  right: calc(1rem + var(--app-safe-right));
+}
+.workspace-guide-fab[data-guide-mode="athlete"] {
+  bottom: calc(6rem + var(--app-safe-bottom));
+}
+.workspace-guide-fab[data-guide-mode="coach"] {
+  bottom: calc(1rem + var(--app-safe-bottom));
+}
+
 h1, h2, h3 { letter-spacing: -0.02em; }
 
 /* Thin Stone separators are decorative. Inputs and keyboard focus need a

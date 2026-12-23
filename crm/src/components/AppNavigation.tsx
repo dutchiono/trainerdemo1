@@ -236,14 +236,14 @@ export function AppNavigation({
             <summary className="cursor-pointer list-none rounded-lg border border-field-stone/30 px-3 py-2 text-sm font-bold text-field-mist">
               Menu
             </summary>
-            <div className="absolute right-0 z-50 mt-2 max-h-[calc(100dvh-5.5rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border border-field-stone/25 bg-field-forest p-4 shadow-2xl">
+            <div className="trainer-mobile-menu absolute right-0 z-50 mt-2 overflow-y-auto overscroll-contain rounded-xl border border-field-stone/25 bg-field-forest p-4 shadow-2xl">
               <NavigationLinks sections={sections} alertCount={alertCount} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} />
               <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="mt-4 text-sm font-semibold text-field-mist underline">Sign out</button>
             </div>
           </details>
         </div>
       </header>
-      <aside className="fixed inset-y-0 hidden w-64 flex-col border-r border-field-stone/25 bg-field-forest px-5 py-5 text-field-mist md:flex">
+      <aside className="trainer-sidebar fixed hidden w-64 flex-col border-r border-field-stone/25 bg-field-forest px-5 py-5 text-field-mist md:flex">
         <div className="mb-7">{brand}</div>
         <div className="trainer-nav-scroll min-h-0 flex-1 overflow-y-auto">
           <NavigationLinks sections={sections} alertCount={alertCount} />

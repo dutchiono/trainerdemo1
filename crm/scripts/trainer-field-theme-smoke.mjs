@@ -191,6 +191,21 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await style(shell, "color"), forest);
     await noOverflow(athlete);
     await save(athlete, "athlete-phone-light");
+    await athlete.goto(origin + "/profile");
+    await athlete.locator(".client-shell").waitFor();
+    await athlete.evaluate(() => {
+      for (const [name,value] of Object.entries({top:"54px",right:"10px",bottom:"34px",left:"10px"}))
+        document.documentElement.style.setProperty("--app-safe-"+name,value);
+      window.scrollTo(0,0);
+    });
+    const mainBox = await athlete.locator(".client-shell main").boundingBox();
+    const navBox = await nav.boundingBox();
+    assert(mainBox && mainBox.y >= 54 && mainBox.x >= 10, "Athlete content starts in the safe area");
+    assert(navBox && navBox.y + navBox.height <= phone.viewport.height - 33, "Athlete bottom navigation clears the home indicator");
+    assert.equal(await athlete.evaluate(() => getComputedStyle(document.body, "::before").height), "54px");
+    await noOverflow(athlete);
+    await save(athlete, "athlete-phone-safe-area");
+    console.log("PASS safe-area athlete: top status bar, horizontal edges and bottom home indicator");
     await athlete.evaluate(() => localStorage.setItem("trainer-client-theme", "dark"));
     await athlete.reload();
     await athlete.waitForFunction(({ forest, mist }) => {
