@@ -50,6 +50,9 @@ export function ClientTodayView({
   canLogDaily,
   showDailyPrivacyNotice,
   showProgramReminderSettings,
+  remindersActive,
+  hasWorkoutAssignment,
+  hasCoachingPlan,
 }: {
   firstName: string;
   coachName: string | null;
@@ -74,6 +77,9 @@ export function ClientTodayView({
   canLogDaily: boolean;
   showDailyPrivacyNotice: boolean;
   showProgramReminderSettings: boolean;
+  remindersActive: boolean;
+  hasWorkoutAssignment: boolean;
+  hasCoachingPlan: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const pending = tasks.filter((t) => !t.done);
@@ -153,15 +159,16 @@ export function ClientTodayView({
         ) : (
           <div className="py-6">
             <h2 className="text-[34px] font-bold leading-[1.05] tracking-tight text-[var(--c-ink)]">
-              {phaseName ? "Recovery day" : "Program on the way"}
+              {hasWorkoutAssignment ? "Recovery day" : hasCoachingPlan ? "No workout assigned" : "Program on the way"}
             </h2>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--c-muted)]">
-              {phaseGoal ||
-                (phaseName
-                  ? "No session today. Hydrate, walk, and sleep well."
-                  : "Your coach is finishing your program. It will appear here.")}
+              {hasWorkoutAssignment
+                ? phaseGoal || "No session today. Hydrate, walk, and sleep well."
+                : hasCoachingPlan
+                  ? "Your other coaching targets are below. Workouts will appear when your coach assigns them."
+                  : "Your coach is finishing your program. It will appear here."}
             </p>
-            {phaseName && (
+            {hasWorkoutAssignment && (
               <Link
                 href="/workouts"
                 className="mt-5 inline-flex rounded-full bg-[var(--c-surface-muted)] px-5 py-3 text-sm font-semibold text-[var(--c-ink)]"
@@ -197,7 +204,7 @@ export function ClientTodayView({
 
       {showProgramReminderSettings && (
         <p className="text-sm text-[var(--c-muted)]">
-          Want a nudge when something is due?{" "}
+          {remindersActive ? "Want a nudge when something is due?" : "Program reminders are available when your athlete account is active."}{" "}
           <Link href="/profile#notifications" className="font-bold text-[var(--c-ink)] underline underline-offset-2">
             Notification settings
           </Link>

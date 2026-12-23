@@ -140,6 +140,9 @@ export default async function DashboardPage() {
         dayKey={todayKey}
         canLogDaily={session.user.role === "CLIENT" && Boolean(client.optionalCoachingDataOptInAt)}
         showProgramReminderSettings={session.user.role === "CLIENT" && !view.previewClientId}
+        remindersActive={client.status === "ACTIVE"}
+        hasWorkoutAssignment={Boolean(programData?.workoutAssignmentId)}
+        hasCoachingPlan={Boolean(programData) || dailyPlan.items.length > 0}
         showDailyPrivacyNotice={session.user.role === "CLIENT" && !client.optionalCoachingDataOptInAt}
         currentWeek={programData?.currentWeek || 1}
         durationWeeks={programData?.durationWeeks || 1}

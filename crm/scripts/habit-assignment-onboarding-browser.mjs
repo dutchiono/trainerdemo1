@@ -11,6 +11,11 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
       items: { create: { type: "HABIT", title: habit, target: "10 minutes" } },
     })) },
   } });
+  const nutrition = await prisma.program.create({ data: {
+    organizationId, createdById: adminId, kind: "NUTRITION", status: "ACTIVE", durationWeeks: 2,
+    name: "QA first-login nutrition template",
+    nutritionDefaults: { caloriesTarget: 1900, proteinGrams: 123 },
+  } });
   const existing = await prisma.onboardingTemplate.findUnique({ where: { organizationId }, select: { id: true } });
   const onboarding = existing ? null : await prisma.onboardingTemplate.create({ data: { organizationId, content: { billing: { enabled: false } } } });
   const athleteContext = await browser.newContext(phone);
@@ -20,6 +25,10 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
   const privacy = view.getByRole("switch", { name: "Optional coaching data" });
   async function openToday(canLog) {
     await view.goto(origin + "/dashboard");
+    await view.getByRole("heading", { name: "No workout assigned", exact: true }).waitFor();
+    assert.equal(await view.getByRole("heading", { name: "Recovery day", exact: true }).count(), 0);
+    assert.equal(await view.getByRole("link", { name: "Browse this week", exact: true }).count(), 0);
+    await view.getByText("Want a nudge when something is due?", { exact: false }).waitFor();
     await view.getByRole("button", { name: /^(View|Start|Resume) today's plan$/ }).click();
     await view.getByText(habit, { exact: true }).first().waitFor();
     const log = view.getByLabel("Actual or note (optional)", { exact: true });
@@ -103,14 +112,72 @@ export async function verifyHabitAssignmentOnboarding({ origin, browser, phone, 
     await other.goto(origin + "/coaching?section=habits");
     assert.equal(await other.getByText(habit, { exact: false }).count(), 0);
     await other.goto(origin + "/dashboard");
+    await other.getByText("Program reminders are available when your athlete account is active.", { exact: false }).waitFor();
+    assert.equal(await other.getByText("Want a nudge when something is due?", { exact: false }).count(), 0);
     const otherPlan = other.getByRole("button", { name: /^(View|Start|Resume) today's plan$/ });
     if (await otherPlan.count()) await otherPlan.click();
     assert.equal(await other.getByText(habit, { exact: false }).count(), 0);
     console.log("PASS onboarding and optional logging are separate; a different athlete cannot see the assigned habit");
+
+    // Isolate the nutrition-only state on the same disposable fixture.
+    await prisma.programAssignment.update({ where: { id }, data: { status: "CANCELLED" } });
+    await coach.goto(origin + "/client-editor");
+    await coach.getByRole("button", { name: "New client program", exact: true }).click();
+    await coach.locator('select[name="clientId"]').selectOption(client.id);
+    await coach.locator('select[name="nutritionProgramId"]').selectOption(nutrition.id);
+    const nutritionAssigned = coach.waitForResponse(r => r.url() === origin + "/api/workouts/assign" && r.request().method() === "POST");
+    await coach.getByRole("button", { name: "Assign program", exact: true }).click();
+    const nutritionResponse = await nutritionAssigned;
+    assert.equal(nutritionResponse.status(), 201, await nutritionResponse.text());
+    await view.goto(origin + "/dashboard");
+    await view.getByRole("heading", { name: "No workout assigned", exact: true }).waitFor();
+    assert.equal(await view.getByRole("link", { name: "Browse this week", exact: true }).count(), 0);
+    await view.getByRole("button", { name: /^(View|Start|Resume) today's plan$/ }).click();
+    await view.locator("li").filter({ has: view.getByText("Protein", { exact: true }) }).getByText("Target: 123 g", { exact: true }).waitFor();
+
+    // An already opted-in paused athlete can still reach the real DELETE API.
+    // Only the browser PushManager is simulated; no network push is sent.
+    const endpoint = "https://fcm.googleapis.com/fcm/send/synthetic-paused-fixture";
+    await prisma.client.update({ where: { id: client.id }, data: { status: "PAUSED" } });
+    await prisma.reminderPushDevice.create({ data: { userId: athlete.id, endpoint, p256dh: "fixture", auth: "fixture", timeZone: "America/New_York" } });
+    try {
+      await athleteContext.addInitScript(fixtureEndpoint => {
+        Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+        Object.defineProperty(window, "PushManager", { configurable: true, value: function PushManager() {} });
+        Object.defineProperty(window, "Notification", { configurable: true, value: { permission: "granted" } });
+        Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+          register: async () => { throw new Error("Paused account must not register"); },
+          getRegistration: async () => ({
+            active: true,
+            pushManager: {
+              getSubscription: async () => localStorage.getItem("qa-paused-opted-out") ? null : {
+                endpoint: fixtureEndpoint,
+                unsubscribe: async () => { localStorage.setItem("qa-paused-opted-out", "yes"); return true; },
+              },
+            },
+          }),
+        } });
+      }, endpoint);
+      await view.goto(origin + "/dashboard");
+      await view.getByText("Program reminders are available when your athlete account is active.", { exact: false }).waitFor();
+      assert.equal(await view.getByText("Want a nudge when something is due?", { exact: false }).count(), 0);
+      await view.getByRole("link", { name: "Notification settings", exact: true }).click();
+      const panel = view.getByRole("region", { name: "Notifications", exact: true });
+      await panel.getByText(/reminders are paused/).waitFor();
+      assert.equal(await panel.getByRole("button", { name: "Enable reminders", exact: true }).count(), 0);
+      const deleted = view.waitForResponse(r => r.url() === origin + "/api/client/reminders" && r.request().method() === "DELETE");
+      await panel.getByRole("button", { name: "Turn off reminders", exact: true }).click();
+      assert.equal((await deleted).status(), 200);
+      await panel.getByText(/available when your athlete account is active/).waitFor();
+      assert.equal(await prisma.reminderPushDevice.count({ where: { userId: athlete.id, endpoint } }), 0);
+    } finally {
+      await prisma.reminderPushDevice.deleteMany({ where: { userId: athlete.id, endpoint } });
+    }
+    console.log("PASS independent habit/nutrition Today wording and paused-account notification opt-out");
   } finally {
     await Promise.all([coach.close(), other.close(), athleteContext.close()]);
     if (onboarding) await prisma.onboardingTemplate.delete({ where: { id: onboarding.id } });
     await prisma.client.delete({ where: { id: client.id } });
-    await prisma.program.delete({ where: { id: template.id } });
+    await prisma.program.deleteMany({ where: { id: { in: [template.id, nutrition.id] } } });
   }
 }
