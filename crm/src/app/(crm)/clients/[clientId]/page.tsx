@@ -13,6 +13,8 @@ import { mayActivatePilotLead, pilotInviteAcceptedAction, requiresAthleteInvite 
 import { ClientReminderStatus } from "@/components/ReminderInsights";
 import { canViewReminderInsights } from "@/lib/reminder-insights";
 import { DeleteClientButton } from "@/components/DeleteClientButton";
+import { CoachAssignmentEditor } from "@/components/CoachAssignmentEditor";
+import { canManageCoachAssignment, coachAssignmentRoles } from "@/lib/coach-assignment";
 
 function date(value: Date | null | undefined) {
   return value
@@ -38,7 +40,7 @@ export default async function ClientPage({
   const client = await prisma.client.findFirst({
     where: { id: clientId, organizationId: session.user.organizationId },
     include: {
-      assignedTrainer: { select: { name: true } },
+      assignedTrainer: { select: { name: true, organizationId: true } },
       organization: { select: { timezone: true } },
       programAssignments: {
         include: {
@@ -89,6 +91,13 @@ export default async function ClientPage({
     },
   });
   if (!client) notFound();
+  const canAssignCoach = canManageCoachAssignment(session.user.role);
+  const assignedCoachName = client.assignedTrainer?.organizationId === session.user.organizationId ? client.assignedTrainer.name : null;
+  const availableCoaches = canAssignCoach ? await prisma.user.findMany({
+    where: { organizationId: session.user.organizationId, isActive: true, role: { in: [...coachAssignmentRoles] } },
+    select: { id: true, name: true, role: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  }) : [];
   const effectiveNutrition = await getCoachNutritionSummary({
     organizationId: session.user.organizationId,
     clientId: client.id,
@@ -163,7 +172,7 @@ export default async function ClientPage({
         <PageHeader
           eyebrow="CLIENT"
           title={fullName}
-          description={`${client.status.toLowerCase()} · ${client.assignedTrainer?.name || "No trainer assigned"}`}
+          description={`${client.status.toLowerCase()} · ${assignedCoachName || (client.assignedTrainerId ? "Assigned coach unavailable" : "No trainer assigned")}`}
         />
         <div className="flex flex-wrap gap-2">
           <form action="/api/view-mode/client">
@@ -180,6 +189,13 @@ export default async function ClientPage({
           </Link>
         </div>
       </div>
+      {canAssignCoach && <CoachAssignmentEditor
+        key={client.id}
+        clientId={client.id}
+        assignedCoachId={client.assignedTrainerId}
+        assignedCoachName={assignedCoachName}
+        coaches={availableCoaches}
+      />}
       {canViewReminderInsights(session.user.role) && <ClientReminderStatus actor={session.user} clientId={client.id} includeDue={includeReminderDue} />}
 
       {canActivatePilot && <PilotLeadActivationButton clientId={client.id} publicSignup={!requiresAthleteInvite()} />}
