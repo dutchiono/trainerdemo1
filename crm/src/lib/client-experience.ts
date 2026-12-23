@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveWeekOverride, selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { originalMovementAt, type WorkoutHistoryIdentity } from "@/lib/workout-history";
-import { assignmentDay, assignmentPillars, effectivePillar, pillarDuration, pillarWeek, sundayBasedAssignment, type AssignmentIdentity } from "@/lib/effective-assignments";
+import { assignmentDay, assignmentPillars, effectivePillar, pillarDuration, pillarWeek, sundayBasedAssignment, includesPillar, type AssignmentIdentity } from "@/lib/effective-assignments";
 
 export type SetLogItem = {
   set: number;
@@ -224,7 +224,7 @@ function nutritionOwner<T extends AssignmentIdentity>(rows: T[], day: string, to
   if (nutrition) return nutrition;
   // Legacy workout-only / habit-only assignments can carry personal targets, but
   // must never reintroduce an expired nutrition pillar from an older combined plan.
-  return [effectivePillar(rows,"WORKOUT",day,today),effectivePillar(rows,"HABIT",day,today)].find(row => row && !row.nutritionProgramId) ?? null;
+  return [effectivePillar(rows,"WORKOUT",day,today),effectivePillar(rows,"HABIT",day,today)].find(row => row && !includesPillar(row,"NUTRITION")) ?? null;
 }
 
 const coachNutritionAssignmentSelect = {
@@ -283,7 +283,7 @@ function coachNutritionSummary(assignment: CoachNutritionAssignment | null, pers
     programFields: [],
   };
   const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
-  const durationWeeks = pillarDuration(assignment, assignment.nutritionProgramId ? "NUTRITION" : assignment.workoutEnabled ? "WORKOUT" : "HABIT");
+  const durationWeeks = pillarDuration(assignment, includesPillar(assignment,"NUTRITION") ? "NUTRITION" : assignment.workoutEnabled ? "WORKOUT" : "HABIT");
   const week = pillarWeek(assignment, today);
   const defaults = nutritionAssignmentDefaults(snapshot, assignment.nutritionProgram);
   const targets = resolvedNutritionTargets(defaults, personal, assignment.overrides, today, week);
@@ -625,7 +625,7 @@ export async function getClientWorkspaceData(args: {
       // when the coach adds a previously missing template.
       const extra = [...new Map([loadedAssignment("WORKOUT",slot.dateKey), loadedAssignment("NUTRITION",slot.dateKey), loadedAssignment("HABIT",slot.dateKey)].filter((item): item is FullAssignment => Boolean(item && item.id !== row?.id)).map(item => [item.id,item])).values()];
       return [...(row ? routineItems(row,pillar,slot.dateKey) : []), ...extra.flatMap(item => {
-        const hasTemplate = pillar === "HABIT" ? item.habitProgramId : item.nutritionProgramId;
+        const hasTemplate = includesPillar(item,pillar);
         if (hasTemplate) return []; // superseded template and its previous customizations stay historical
         return routineItems(item,pillar,slot.dateKey);
       })];
@@ -639,7 +639,7 @@ export async function getClientWorkspaceData(args: {
     const habitSchedule = args.includeHabitSchedule ? groupHabitSchedule(allAssignments.flatMap(row => routinesFor(row).flatMap(routine => {
       const { week, day, date } = datesForRoutine(row,routine.dayOffset);
       const selected = effectivePillar(assignmentIdentities,"HABIT",date,todayKey);
-      const customOnOtherPillar = !row.habitProgramId && (effectivePillar(assignmentIdentities,"WORKOUT",date,todayKey)?.id === row.id || effectivePillar(assignmentIdentities,"NUTRITION",date,todayKey)?.id === row.id);
+      const customOnOtherPillar = !includesPillar(row,"HABIT") && (effectivePillar(assignmentIdentities,"WORKOUT",date,todayKey)?.id === row.id || effectivePillar(assignmentIdentities,"NUTRITION",date,todayKey)?.id === row.id);
       if ((selected?.id !== row.id && !customOnOtherPillar) || date < assignmentDay(row.startsOn)) return [];
       const overrides = resolvedOverrides(row.overrides,"HABIT",week);
       return routine.items.filter(item => item.type === "HABIT").map(item => ({

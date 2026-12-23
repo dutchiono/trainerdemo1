@@ -11,8 +11,9 @@ export type AssignmentIdentity = {
   habitProgram?: { durationWeeks: number | null } | null;
 };
 export const assignmentDay = (value: Date) => value.toISOString().slice(0, 10);
-export function includesPillar(row: Pick<AssignmentIdentity, "workoutEnabled" | "nutritionProgramId" | "habitProgramId">, pillar: AssignmentPillar) {
-  return pillar === "WORKOUT" ? row.workoutEnabled : pillar === "NUTRITION" ? Boolean(row.nutritionProgramId) : Boolean(row.habitProgramId);
+export function includesPillar(row: Pick<AssignmentIdentity, "workoutEnabled" | "nutritionProgramId" | "habitProgramId" | "templateSnapshot">, pillar: AssignmentPillar) {
+  const snapshot = parseAssignmentSnapshot(row.templateSnapshot);
+  return pillar === "WORKOUT" ? row.workoutEnabled : pillar === "NUTRITION" ? Boolean(row.nutritionProgramId || snapshot?.nutrition) : Boolean(row.habitProgramId || snapshot?.habits);
 }
 export function pillarDuration(row: AssignmentIdentity, pillar: AssignmentPillar) {
   const snapshot = parseAssignmentSnapshot(row.templateSnapshot);

@@ -115,7 +115,7 @@ export async function POST(request: Request) {
       const workoutProgramId =
         parsed.data.workoutProgramId || parsed.data.programId || null;
       const startsOn = new Date(`${parsed.data.startsOn}T12:00:00Z`);
-      const sameDate = await tx.programAssignment.findMany({where:{clientId:client.id,status:"ACTIVE",startsOn:{gte:new Date(parsed.data.startsOn+"T00:00:00Z"),lte:new Date(parsed.data.startsOn+"T23:59:59Z")}},select:{workoutEnabled:true,nutritionProgramId:true,habitProgramId:true}});
+      const sameDate = await tx.programAssignment.findMany({where:{clientId:client.id,status:"ACTIVE",startsOn:{gte:new Date(parsed.data.startsOn+"T00:00:00Z"),lte:new Date(parsed.data.startsOn+"T23:59:59Z")}},select:{workoutEnabled:true,nutritionProgramId:true,habitProgramId:true,templateSnapshot:true}});
       if (sameDate.some(row=>selectedKinds.some(([id,kind])=>id && includesPillar(row,kind)))) return NextResponse.json({error:"A program for one of these pillars already starts on that date. Choose a different effective date or manage the existing assignment."},{status:409});
       const primaryProgramId =
         workoutProgramId ||

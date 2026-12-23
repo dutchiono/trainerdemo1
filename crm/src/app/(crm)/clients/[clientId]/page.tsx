@@ -15,6 +15,7 @@ import { canViewReminderInsights } from "@/lib/reminder-insights";
 import { DeleteClientButton } from "@/components/DeleteClientButton";
 import { CoachAssignmentEditor } from "@/components/CoachAssignmentEditor";
 import { canManageCoachAssignment, coachAssignmentRoles } from "@/lib/coach-assignment";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
 import { ClientProgramStatusButton } from "@/components/ClientProgramStatusButton";
 import { zonedDateKey, addDays, isoDayOfWeek } from "@/lib/client-experience";
@@ -210,7 +211,7 @@ export default async function ClientPage({
           {assignmentPillars.map(pillar=>{
             const current = effectivePillar(client.programAssignments,pillar,today);
             const upcoming = client.programAssignments.filter(row=>row.status==="ACTIVE" && assignmentDay(row.startsOn)>today && includesPillar(row,pillar)).sort((a,b)=>a.startsOn.valueOf()-b.startsOn.valueOf())[0];
-            const title = (row: typeof client.programAssignments[number]) => pillar==="WORKOUT" ? row.program.name : pillar==="NUTRITION" ? row.nutritionProgram?.name : row.habitProgram?.name;
+            const title = (row: typeof client.programAssignments[number]) => { const snapshot=parseAssignmentSnapshot(row.templateSnapshot); return pillar==="WORKOUT" ? snapshot?.workout?.name || row.program.name : pillar==="NUTRITION" ? snapshot?.nutrition?.name || row.nutritionProgram?.name : snapshot?.habits?.name || row.habitProgram?.name; };
             return <article key={pillar} className="rounded-lg border border-field-line p-3"><h3 className="font-bold capitalize">{pillar.toLowerCase()}</h3>
               <p className="mt-1 text-sm">{current ? <Link href={`/clients/${client.id}/programs/${current.id}`} className="font-bold underline">{title(current)}</Link> : "Not assigned"}</p>
               {current && <><p className="text-xs text-field-muted">Through {upcoming && assignmentDay(upcoming.startsOn) <= pillarEnd(current,pillar) ? addDays(assignmentDay(upcoming.startsOn),-1) : pillarEnd(current,pillar)}</p><Link href={`/clients/${client.id}/programs/${current.id}`} className="mt-2 inline-block text-sm font-bold underline">Customize {pillar.toLowerCase()}</Link></>}
@@ -263,8 +264,8 @@ export default async function ClientPage({
                           assignment.workoutEnabled
                             ? assignment.program.name
                             : null,
-                          assignment.nutritionProgram?.name,
-                          assignment.habitProgram?.name,
+                          parseAssignmentSnapshot(assignment.templateSnapshot)?.nutrition?.name || assignment.nutritionProgram?.name,
+                          parseAssignmentSnapshot(assignment.templateSnapshot)?.habits?.name || assignment.habitProgram?.name,
                         ]
                           .filter(Boolean)
                           .join(" + ")}
