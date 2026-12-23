@@ -376,6 +376,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await athlete.goto(origin + "/coaching?section=nutrition");
   await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/160 g/).first().waitFor();
   await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).first().waitFor();
+  const { verifyHistoricalNutritionBrowser } = await import("./historical-nutrition-browser.mjs");
+  await verifyHistoricalNutritionBrowser({ athlete, prisma, origin, clientId:selected.id, assignmentId:na.id, today, report });
   // Save a real linked template change after the direct custom edit.
   await editTemplate("/nutrition", nutrition, nutritionRoutine);
   const selectedRow = page.getByRole("row").filter({ has: page.getByText("Selected Reviewfixture", { exact: true }) });

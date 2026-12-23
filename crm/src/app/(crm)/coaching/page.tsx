@@ -31,13 +31,14 @@ export default async function CoachingPage({
       : "training"
   ) as "training" | "nutrition" | "habits";
 
-  const { organization, currentWeekMonday, client, programData, todayKey, workoutCalendar } =
+  const { organization, currentWeekMonday, client, programData, todayKey, workoutCalendar, nutritionWeekTargets } =
     await getClientWorkspaceData({
       organizationId: session.user.organizationId,
       userId: session.user.id,
       role: session.user.role,
       previewClientId: view.previewClientId,
       includeHabitSchedule: section === "habits",
+      includeNutritionHistory: section !== "habits",
     });
 
   if (!client) {
@@ -80,30 +81,32 @@ export default async function CoachingPage({
   const dailyEntries = Object.fromEntries(latestDailyEntries(dayRows).map(({ itemKey, status, actual, assignmentId, target }) => [itemKey, { status, actual, assignmentId, target }]));
   const weeklyNutrition = section === "nutrition" ? nutritionFields.flatMap((field, index) => {
     const [title, unit] = [["Calories", "kcal"], ["Protein", "g"], ["Carbs", "g"], ["Fat", "g"], ["Water", "oz"]][index];
-    const weeklySlots = programData?.currentWeekSlots ?? [];
-    if (!weeklySlots.length) {
-      const fallback = dailyPlan && dailyPlan.items.find((item) => item.key === "metric:" + field)?.target;
-      return fallback ? [{ field, title, groups: [{ date: "", label: "", value: fallback }] }] : [];
-    }
-    const ranges: { first: (typeof weeklySlots)[number]; last: (typeof weeklySlots)[number]; value: number | null }[] = [];
+    const targets = nutritionWeekTargets ?? programData?.nutritionTargetsByDate ?? {};
+    const weeklySlots = programData?.currentWeekSlots ?? Object.keys(targets).sort().map(dateKey => ({
+      dateKey, dayOfMonth: Number(dateKey.slice(8,10)),
+      threeLetterDay: new Intl.DateTimeFormat("en-US",{ weekday:"short", timeZone:"UTC" }).format(new Date(dateKey + "T12:00:00Z")).toUpperCase(),
+    }));
+    const ranges: { first: (typeof weeklySlots)[number]; last: (typeof weeklySlots)[number]; value: number | null | undefined }[] = [];
     for (const slot of weeklySlots) {
-      const value = programData?.nutritionTargetsByDate[slot.dateKey]?.[field] ?? null;
+      const value = targets[slot.dateKey]?.[field];
       const previous = ranges.at(-1);
       if (previous && previous.value === value) previous.last = slot;
       else ranges.push({ first: slot, last: slot, value });
     }
-    if (!ranges.some(({ value }) => value != null)) return [];
+    if (!ranges.some(({ value }) => value !== null)) return [];
     const dayLabel = (slot: (typeof weeklySlots)[number]) => `${slot.threeLetterDay} ${slot.dayOfMonth}`;
     return [{ field, title, groups: ranges.map(({ first, last, value }) => ({
       date: first.dateKey,
+      through: last.dateKey,
       label: first.dateKey === last.dateKey ? dayLabel(first) : `${dayLabel(first)}–${dayLabel(last)}`,
-      value: value == null ? "Not set" : `${value} ${unit}`,
+      value: value === undefined ? "Historical target unavailable" : value === null ? "Not set" : `${value} ${unit}`,
     })) }];
   }) : [];
   const habitDateLabel = (date: string) => new Intl.DateTimeFormat("en-US", {
     weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
   }).format(new Date(date + "T12:00:00Z"));
   const hasMixedNutritionTargets = weeklyNutrition.some(({ groups }) => groups.length > 1);
+  const hasUnknownNutritionTargets = weeklyNutrition.some(({ groups }) => groups.some(({ value }) => value === "Historical target unavailable"));
 
   const itemsForSlot = (
     slot: (typeof currentWeekSlots)[number],
@@ -274,14 +277,14 @@ export default async function CoachingPage({
               <section aria-label="Daily nutrition targets" className="mt-3 rounded-xl bg-[var(--c-surface-muted)] p-3">
                 <h3 className="text-sm font-bold text-[var(--c-ink)]">Daily nutrition targets</h3>
                 <p className="mt-1 text-xs text-[var(--c-muted)]">
-                  {hasMixedNutritionTargets ? "Some targets change during this week. Dates are shown below." : "These targets apply each day this week."}
+                  {hasUnknownNutritionTargets ? "Some earlier targets were not recorded. Dates are shown below." : hasMixedNutritionTargets ? "Some targets change during this week. Dates are shown below." : "These targets apply each day this week."}
                 </p>
                 <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {weeklyNutrition.map(({ field, title, groups }) => (
                     <div key={field} data-testid={`weekly-nutrition-${field}`}>
                       <dt className="text-xs text-[var(--c-muted)]">{title}</dt>
-                      {groups.map(({ date, label, value }) => (
-                        <dd key={date} className="text-sm font-semibold text-[var(--c-ink)]">
+                      {groups.map(({ date, through, label, value }) => (
+                        <dd key={date} data-nutrition-from={date} data-nutrition-through={through} className="text-sm font-semibold text-[var(--c-ink)]">
                           {groups.length > 1 && <span className="block text-xs font-normal text-[var(--c-muted)]">{label}</span>}
                           {value}
                         </dd>
