@@ -290,3 +290,66 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .client-shell[data-client-theme="dark"] .trainer-athlete-onboarding :is([class~="text-red-700"], [class~="text-red-800"]) {
   color: var(--c-miss-ink);
 }
+
+
+/* Onboarding lives inside a narrow athlete shell even on tablets/desktops.
+   Respond to the available form width, not the screen's viewport breakpoint. */
+.trainer-onboarding-form {
+  container-name: onboarding;
+  container-type: inline-size;
+  min-width: 0;
+}
+.onboarding-goal-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.onboarding-add-goal {
+  flex-shrink: 0;
+}
+.onboarding-goal-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.onboarding-goal-row > label,
+.onboarding-goal-row input {
+  min-width: 0;
+  max-width: 100%;
+}
+.onboarding-goal-row input {
+  display: block;
+  box-sizing: border-box;
+}
+.onboarding-goal-row input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+.onboarding-goal-row > label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+@container onboarding (min-width: 44rem) {
+  .onboarding-goal-section {
+    padding: 1.5rem;
+  }
+  .onboarding-goal-header {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .onboarding-goal-row {
+    padding: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .onboarding-two-column,
+  .onboarding-agreement-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .onboarding-review-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container onboarding (min-width: 60rem) {
+  .onboarding-goal-row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(10rem, 11.25rem) auto;
+  }
+}
