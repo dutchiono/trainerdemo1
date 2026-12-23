@@ -242,7 +242,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
 
   const { program: nutrition, routine: nutritionRoutine } = await makeRoutineTemplate("NUTRITION", "QA review nutrition");
   await prisma.program.update({ where: { id: nutrition.id }, data: { nutritionDefaults: { proteinGrams: 161, carbsGrams: 205, fatGrams: 66 } } });
-  const na = await post("/api/workouts/assign", { nutritionProgramId: nutrition.id, clientId: selected.id, startsOn: shift(today, -2) }, 201);
+  const nutritionStart = shift(today, -2);
+  const nutritionOffset = (new Date(nutritionStart + "T12:00:00Z").getUTCDay() + 6) % 7 + 3;
+  const na = await post("/api/workouts/assign", { nutritionProgramId: nutrition.id, clientId: selected.id, startsOn: nutritionStart }, 201);
   const nb = await assign(untouched, { nutritionProgramId: nutrition.id });
   const nutritionCard = await editTemplate("/nutrition", nutrition, nutritionRoutine);
   await addViaUI(nutritionCard, "NUTRITION", "After training snack", "1 serving");
@@ -253,8 +255,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const nutritionRows = await assignedItems(na.id);
   // Reconciliation preserves any day this athlete has already logged, even on another linked schedule.
   assert.deepEqual(nutritionRows.map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
-    Array.from({ length: 28 - offset }, (_, i) => offset + i).filter(day => day !== offset + 2));
-  assert(nutritionRows.every(item => item.title === "After training snack" && item.assignedRoutine.dayOffset >= offset));
+    Array.from({ length: 28 - nutritionOffset }, (_, i) => nutritionOffset + i).filter(day => day !== nutritionOffset + 2));
+  assert(nutritionRows.every(item => item.title === "After training snack" && item.assignedRoutine.dayOffset >= nutritionOffset));
   assert.deepEqual((await assignedItems(nb.id)).map(item => item.assignedRoutine.dayOffset).sort((x, y) => x - y),
     Array.from({ length: 28 - offset }, (_, i) => offset + i));
   report("nutrition updates both linked plans using the same one-Save flow");
