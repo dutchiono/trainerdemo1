@@ -71,6 +71,10 @@ export async function verifyWorkoutOccurrences({origin,prisma,org,owner,athlete,
    assert.equal(rows.length,3);assert.equal(rows.find(r=>r.id===second.id)?.sourceDayNumber,4);
    assert.deepEqual(rows.find(r=>r.id===legacy.id),legacy,"ambiguous historic row and exercise result stay intact");
    assert.deepEqual(rows.find(r=>r.id===first.id),firstRow,"later occurrence leaves first result untouched");
+   const edit=await context.request.post(origin+"/api/workouts/log",{data:{...base,sourceDayNumber:1}});
+   assert.equal(edit.status(),200,await edit.text());assert.equal((await edit.json()).id,first.id);
+   const edited=await prisma.workoutSession.findUniqueOrThrow({where:{id:first.id}});
+   assert.equal(edited.completedAt.toISOString(),firstRow.completedAt.toISOString(),"editing a completed workout preserves the original completion timestamp");
    await page.getByRole("button",{name:"Review / Edit Workout Log",exact:true}).waitFor();
    await page.goto(origin+"/workouts?week=1");assert.match(await monday.innerText(),/Completed/);assert.match(await thursday.innerText(),/Completed/);
    console.log("PASS repeated workout: actual browser logs for two source weekdays, moved day retained, old client request denied, historical row and earlier log unchanged");
