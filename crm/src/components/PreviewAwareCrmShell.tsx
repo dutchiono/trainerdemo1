@@ -57,17 +57,19 @@ export function PreviewAwareCrmShell({
 }) {
   const pathname = usePathname();
   const guideInline = pathname === "/onboarding";
-  const profileGuide = pathname === "/profile";
+  
   const showClientShell = isClient || (clientView && !isTrainerOnlyRoute(pathname));
 
   if (showClientShell) {
     return (
       <ClientAppShell isPreview={!isClient} athleteName={athleteName} testPreview={testPreview}>
-        {!profileGuide && <div className={guideInline ? "mb-3 flex justify-end" : "contents"}>
-          <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} inline={guideInline} />
+        {guideInline && <div className="mb-3 flex justify-end">
+          <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} />
         </div>}
         <div className={guideInline ? "trainer-athlete-onboarding" : "contents"}>{children}</div>
-        {profileGuide && <div className="mt-5 flex justify-end"><WorkspaceGuide mode="athlete" accountId={guideAccountId} autoStart={false} inline /></div>}
+        {!guideInline && <div className="mt-5 flex justify-end">
+          <WorkspaceGuide key={`athlete:${guideAccountId}`} mode="athlete" accountId={guideAccountId} autoStart={isClient} />
+        </div>}
       </ClientAppShell>
     );
   }
@@ -83,8 +85,8 @@ export function PreviewAwareCrmShell({
       />
       <main className="min-w-0 px-4 py-6 md:ml-64 md:px-8 md:py-8 xl:px-10">
         <ViewModeSwitch clientView={false} />
-        <div className={guideInline ? "mb-3 flex justify-end" : "contents"}>
-          <WorkspaceGuide key={`coach:${guideAccountId}`} mode="coach" accountId={guideAccountId} inline={guideInline} />
+        <div className="mb-3 flex justify-end">
+          <WorkspaceGuide key={`coach:${guideAccountId}`} mode="coach" accountId={guideAccountId} />
         </div>
         {children}
       </main>
