@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { assignmentDay, assignmentPillars, includesPillar } from "@/lib/effective-assignments";
+import { addDays } from "@/lib/calendar-day-key";
 import { clientAccessOrigin } from "@/lib/client-access";
 import { validConsentOrigin } from "@/lib/consent-origin";
 import { availableTestAthletes, isMarkedTestAthlete, mayManageTestAthletes, testAssignmentScope } from "@/lib/test-athlete-access";
@@ -20,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
   const scope = { id: assignmentId, program: { organizationId: actor.organizationId }, client: { organizationId: actor.organizationId, ...(actor.role === "TRAINER" ? { assignedTrainerId: actor.id } : {}) } };
   try {
     return await prisma.$transaction(async tx=>{
-      const assignment = await tx.programAssignment.findFirst({where:scope,select:{id:true,clientId:true,status:true}});
+      const assignment = await tx.programAssignment.findFirst({where:scope,select:{id:true,clientId:true,status:true,startsOn:true,workoutEnabled:true,nutritionProgramId:true,habitProgramId:true,templateSnapshot:true}});
       if (!assignment) return NextResponse.json({error:"Client program not found"},{status:404});
       // Scope is checked before locking. Lock in the same order as calendar
       // moves and workout logs, and re-check the scope at write time.
@@ -34,6 +36,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
           return NextResponse.json({error:"This test plan is not available."},{status:403});
       }
       if (assignment.status===parsed.data.status) return NextResponse.json({ok:true});
+      if (parsed.data.status==="ACTIVE") {
+        // Reopening must respect the same date-and-pillar uniqueness as assigning
+        // a new template, including archived snapshot-only legacy pillars.
+        const day=assignmentDay(assignment.startsOn);
+        const others=await tx.programAssignment.findMany({
+          where:{clientId:assignment.clientId,id:{not:assignment.id},status:"ACTIVE",startsOn:{gte:new Date(day+"T00:00:00Z"),lt:new Date(addDays(day,1)+"T00:00:00Z")}},
+          select:{workoutEnabled:true,nutritionProgramId:true,habitProgramId:true,templateSnapshot:true},
+        });
+        if(others.some(row=>assignmentPillars.some(pillar=>includesPillar(assignment,pillar)&&includesPillar(row,pillar))))
+          return NextResponse.json({error:"Another program for one of these pillars already starts on that date. Keep the current assignment or close it before reopening this one."},{status:409});
+      }
       const changed=await tx.programAssignment.updateMany({
         where:{...scope,clientId:assignment.clientId,status:assignment.status,...(marked?testAssignmentScope(actor.organizationId):{})},
         data:{status:parsed.data.status,endsOn},
