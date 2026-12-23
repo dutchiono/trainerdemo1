@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 type Change = { type: "add" | "edit" | "remove"; label: string };
 type Inspection = { changes: Change[]; linkedPlanCount: number; earliestDate: string; baselineToken: string; saveUnavailableReason?: string };
@@ -32,10 +32,13 @@ async function requestReview<T>(body: object): Promise<T> {
 export function useTemplateChangeReview(setMessage: (message: string) => void) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [checking, setChecking] = useState(false);
+  // Keep all three editors inert until the saved server props are refreshed.
+  // A new edit must not race a pending RSC refresh and lose the typed value.
+  const [refreshing,startRefresh] = useTransition();
   const lock = useRef(false);
 
   async function review(request: Mutation, onSaved: (result: Saved) => void, onDiscard: () => void) {
-    if (lock.current || pending) return;
+    if (lock.current || pending || refreshing) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     lock.current = true;
     setChecking(true);
@@ -54,8 +57,7 @@ export function useTemplateChangeReview(setMessage: (message: string) => void) {
       }
       const result = await requestReview<Saved>({ ...request, action: "commit", baselineToken: inspection.baselineToken });
       if (!result.saved) throw new Error("The template was not saved.");
-      onSaved(result);
-      setMessage("Saved.");
+      startRefresh(()=>{ onSaved(result); setMessage("Saved."); });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not review the template.");
     } finally {
@@ -66,14 +68,16 @@ export function useTemplateChangeReview(setMessage: (message: string) => void) {
 
   return {
     review,
-    busy: checking || Boolean(pending),
+    busy: checking || refreshing || Boolean(pending),
     dialog: pending ? <TemplateChangeReview pending={pending} onClose={() => setPending(null)} onSaved={(result) => {
       setPending(null);
-      pending.onSaved(result);
-      const applied = result.applied;
-      const floor = pending.preview?.fromDate;
-      setMessage(applied === 0 ? "Template saved. No existing plans changed." :
-        `Template saved. Changes scheduled for ${applied} ${applied === 1 ? "plan" : "plans"}${floor ? ` on or after ${floor}` : ""}. Today stays unchanged.`);
+      startRefresh(()=>{
+        pending.onSaved(result);
+        const applied = result.applied;
+        const floor = pending.preview?.fromDate;
+        setMessage(applied === 0 ? "Template saved. No existing plans changed." :
+          `Template saved. Changes scheduled for ${applied} ${applied === 1 ? "plan" : "plans"}${floor ? ` on or after ${floor}` : ""}. Today stays unchanged.`);
+      });
     }} /> : null,
   };
 }
