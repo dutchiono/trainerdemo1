@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
-import { addDays, mondayOfWeek } from "@/lib/calendar-day-key";
+import { assignmentDayDate, assignmentEndDate } from "@/lib/calendar-day-key";
 import { TemplateAdditionError } from "@/lib/template-change-error";
 import { resolveWorkoutLineage } from "@/lib/workout-sync-lineage";
 import { materializeWorkoutCoverage } from "@/lib/workout-sync-coverage";
@@ -45,9 +45,9 @@ export async function planWorkoutTemplateSync(tx:Prisma.TransactionClient,{a,pro
   const limit=snapshot?.workout?.id===programId ? Math.min(260,snapshot.workout.durationWeeks||0,draft.durationWeeks) : 0;
   if(!limit || a.weekOffset!==0) return stop("Older or offset workout plan cannot be updated safely");
   if(a.trackKey!==draft.trackKey && draft.trackKey!=="STANDARD") return stop("This plan uses a different workout track");
-  const first=key(a.startsOn), monday=mondayOfWeek(first);
-  const last=a.endsOn?key(a.endsOn):addDays(monday,limit*7-1);
-  const date=(week:number,day:number)=>addDays(monday,(week-1)*7+day-1);
+  const first=key(a.startsOn), horizon=assignmentEndDate(first,limit,snapshot?.weekStartsSunday);
+  const last=a.endsOn&&key(a.endsOn)<horizon?key(a.endsOn):horizon;
+  const date=(week:number,day:number)=>assignmentDayDate(first,week,day,snapshot?.weekStartsSunday);
   if(last<fromDate) return stop("Outside this assignment’s dates");
   const lineage=resolveWorkoutLineage(current?.templates??[],draft.workouts,workoutRevisionKey(programId,draft));
   if(!lineage) throw new TemplateAdditionError("These workout items no longer match this phase. Reload before saving.",409);

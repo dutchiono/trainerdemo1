@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { appointmentConflictWhere, appointmentOccupiesDay, calendarWeek } from "../src/lib/calendar-week.ts";
 
-test("week begins Monday and crosses month and year boundaries", () => {
-  const { start, end } = calendarWeek("2027-01-03", "2026-12-12");
-  assert.equal(start.toISOString(), "2026-12-28T00:00:00.000Z");
-  assert.equal(end.toISOString(), "2027-01-04T00:00:00.000Z");
+test("week begins Sunday and crosses month and year boundaries", () => {
+  const { start, end } = calendarWeek("2027-01-01", "2026-12-12");
+  assert.equal(start.toISOString(), "2026-12-27T00:00:00.000Z");
+  assert.equal(end.toISOString(), "2027-01-03T00:00:00.000Z");
 });
 
 test("invalid day falls back to today's organization week instead of crashing", () => {
   for (const invalid of ["2026-02-30", "2026-99-00", "bad", undefined]) {
-    assert.equal(calendarWeek(invalid, "2026-12-12").start.toISOString(), "2026-12-07T00:00:00.000Z");
+    assert.equal(calendarWeek(invalid, "2026-12-12").start.toISOString(), "2026-12-06T00:00:00.000Z");
   }
 });
 

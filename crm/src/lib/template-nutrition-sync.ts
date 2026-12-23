@@ -1,16 +1,16 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { assignmentEndDate } from "@/lib/calendar-day-key";
 import { effectiveNutritionField, nutritionFallback, nutritionAddDays, nutritionDay, nutritionFields, nutritionLabels, nutritionTemplateCategory, nutritionWeek, readNutritionTargets, type NutritionField, type SharedNutritionValue } from "@/lib/template-nutrition-targets";
 
 export type NutritionApplyRow = { field: NutritionField; effective: string; value: SharedNutritionValue; count: number; revision: number };
-type PlanInput = { assignmentId: string; clientId: string; startsOn: Date; endsOn: Date | null; durationWeeks: number | null; weekOffset: number; fromDate: string; frozen: unknown; previous: unknown; next: unknown };
+type PlanInput = { assignmentId: string; clientId: string; startsOn: Date; endsOn: Date | null; durationWeeks: number | null; weekOffset: number; weekStartsSunday?: boolean; fromDate: string; frozen: unknown; previous: unknown; next: unknown };
 const displayTarget = (n: number | null | undefined) => n == null ? "not set" : String(n);
 
 export async function planTemplateNutrition(tx: Prisma.TransactionClient, input: PlanInput) {
-  const { assignmentId, clientId, startsOn, endsOn, durationWeeks, weekOffset, fromDate, frozen, previous, next } = input;
+  const { assignmentId, clientId, startsOn, endsOn, durationWeeks, weekOffset, weekStartsSunday, fromDate, frozen, previous, next } = input;
   const start = nutritionDay(startsOn);
   const effective = fromDate > start ? fromDate : start;
-  const startWeekday = (startsOn.getUTCDay() + 6) % 7;
-  const programEnd = nutritionAddDays(start, Math.min(260, durationWeeks ?? 0) * 7 - 1 - startWeekday);
+  const programEnd = assignmentEndDate(start, Math.min(260, durationWeeks ?? 0), weekStartsSunday);
   const through = endsOn && nutritionDay(endsOn) < programEnd ? nutritionDay(endsOn) : programEnd;
   const before = readNutritionTargets(previous), after = readNutritionTargets(next);
   const fields = nutritionFields.filter(field => (before[field] ?? null) !== (after[field] ?? null));
@@ -32,7 +32,7 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
     const dates: string[] = [], excluded: string[] = [];
     let retainsBaseline = false;
     for (let day = effective; day <= through; day = nutritionAddDays(day, 1)) {
-      const old = effectiveNutritionField({defaults, personal, overrides, day, week: nutritionWeek(start, day, weekOffset), field});
+      const old = effectiveNutritionField({defaults, personal, overrides, day, week: nutritionWeek(start, day, weekOffset, weekStartsSunday), field});
       if (logged.has(day + ":metric:" + field)) { loggedCount++; excluded.push(day); continue; }
       if (old.custom) {
         // Keep the template baseline current underneath a personal or

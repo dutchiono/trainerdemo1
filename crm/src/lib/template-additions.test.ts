@@ -47,3 +47,11 @@ test("shared planner keeps client-specific slots, logged dates and moved days in
   assert.equal(plan.additions.some(x=>x.dayOffset===3||x.dayOffset===4||x.dayOffset===6||x.dayOffset===7),false);
   assert.ok(["protectedDate","existingTarget","changedSchedule"].every(r=>plan.skips.some(x=>x.reason===r)));
 });
+
+test("Sunday-based additions use actual dates while preserving ISO day offsets and logged Sunday", () => {
+  const plan=planTemplateAdditions({...fixture(), onlyItemId:"new", monday:"2026-12-20", weekStartsSunday:true,
+    startsOn:"2026-12-20", fromDate:"2026-12-20", endsOn:"2027-01-02", protectedDates:new Set(["2026-12-20"])});
+  assert.equal(plan.additions.some(x=>x.date==="2026-12-20"),false);
+  assert.equal(plan.additions.find(x=>x.dayOffset===0)?.date,"2026-12-21");
+  assert.equal(plan.additions.find(x=>x.dayOffset===13)?.date,"2026-12-27");
+});

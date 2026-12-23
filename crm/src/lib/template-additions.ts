@@ -1,10 +1,6 @@
 import { materializeRoutineSchedule } from "@/lib/routine-schedule";
 
-function addDays(key: string, days: number) {
-  const date = new Date(`${key}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+import { assignmentRoutineDate } from "@/lib/calendar-day-key";
 
 export type AdditionKind = "HABIT" | "NUTRITION";
 type Item = { id: string; type: string; title: string; target: string | null; instructions: string | null; mediaUrl: string | null; sortOrder: number };
@@ -18,6 +14,7 @@ export function planTemplateAdditions(input: {
   onlyItemId?: string;
   fromDate: string;
   monday: string;
+  weekStartsSunday?: boolean;
   startsOn: string;
   endsOn: string;
   knownItemIds: Set<string>;
@@ -29,10 +26,10 @@ export function planTemplateAdditions(input: {
   const additions: Addition[] = [];
   const skips = new Map<SkipReason, number>();
   const skip = (reason: SkipReason) => skips.set(reason, (skips.get(reason) ?? 0) + 1);
-  const effectiveDate = (dayOffset: number) => input.wholeDayMoves.get(dayOffset) ?? addDays(input.monday, dayOffset);
+  const effectiveDate = (dayOffset: number) => input.wholeDayMoves.get(dayOffset) ?? assignmentRoutineDate(input.monday, dayOffset, input.weekStartsSunday);
   const reserved = new Set(input.occupied.flatMap(({ type, dayOffset, title }) => [
     JSON.stringify([type, effectiveDate(dayOffset), titleKey(title)]),
-    JSON.stringify([type, addDays(input.monday, dayOffset), titleKey(title)]),
+    JSON.stringify([type, assignmentRoutineDate(input.monday, dayOffset, input.weekStartsSunday), titleKey(title)]),
   ]));
   for (const { type, rules, durationWeeks } of input.templates) {
     for (const { routine, dayOffset, items } of materializeRoutineSchedule(rules.map((rule) => ({
@@ -43,7 +40,7 @@ export function planTemplateAdditions(input: {
         if (input.knownItemIds.has(item.id)) { skip("alreadyAssigned"); continue; }
         if (!Number.isInteger(dayOffset) || dayOffset < 0 || dayOffset >= durationWeeks * 7) { skip("outsideProgram"); continue; }
         const date = effectiveDate(dayOffset);
-        const originalDate = addDays(input.monday, dayOffset);
+        const originalDate = assignmentRoutineDate(input.monday, dayOffset, input.weekStartsSunday);
         if (date < input.startsOn || date > input.endsOn || originalDate < input.startsOn || originalDate > input.endsOn) { skip("outsideProgram"); continue; }
         if (date < input.fromDate || originalDate < input.fromDate || input.protectedDates.has(date) || input.protectedDates.has(originalDate)) { skip("protectedDate"); continue; }
         // Do not introduce an item on a moved source day: its display date can

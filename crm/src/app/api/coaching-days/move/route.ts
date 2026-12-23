@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/client-experience";
+import { addDays, isoDayOfWeek, zonedDateKey } from "@/lib/client-experience";
+import { assignmentWeekStart, assignmentDayDate } from "@/lib/calendar-day-key";
 import { selectPhaseForWeek } from "@/lib/program-phases";
 import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   const assignment = await tx.programAssignment.findFirst({
     where: { id: payload.assignmentId, program: { organizationId: session.user.organizationId } },
     include: {
-      client: { select: { userId: true } },
+      client: { select: { userId: true, organization: { select: { timezone: true } } } },
       assignedWorkoutTemplates: true,
       coachingDayMoves: { where: { weekNumber: payload.weekNumber } },
       workoutSessions: { where: { weekNumber: payload.weekNumber } },
@@ -45,9 +46,10 @@ export async function POST(request: Request) {
   const completed = assignment.workoutSessions.some((item) => sourceTemplates.some(t=>t.id===(item.assignedWorkoutTemplateId||item.workoutTemplateId))&&(item.status==="COMPLETED"||item.status==="IN_PROGRESS"));
   if (completed) return NextResponse.json({ error: "Completed coaching days cannot be moved" }, { status: 409 });
 
-  const weekMonday = mondayOfWeek(addDays(assignment.startsOn.toISOString().slice(0, 10), (payload.weekNumber - 1) * 7));
-  if (mondayOfWeek(payload.targetDate) !== weekMonday) return NextResponse.json({ error: "Move or swap within the selected program week" }, { status: 400 });
-  const today = new Date().toISOString().slice(0, 10);
+  const startKey = assignment.startsOn.toISOString().slice(0, 10);
+  const weekStart = addDays(assignmentWeekStart(startKey, snapshot?.weekStartsSunday), (payload.weekNumber - 1) * 7);
+  if (assignmentWeekStart(payload.targetDate, snapshot?.weekStartsSunday) !== weekStart || payload.targetDate < startKey || (assignment.endsOn && payload.targetDate > assignment.endsOn.toISOString().slice(0, 10))) return NextResponse.json({ error: "Move or swap within the selected program week" }, { status: 400 });
+  const today = zonedDateKey(new Date(), assignment.client.organization.timezone);
   if (payload.targetDate < today) return NextResponse.json({ error: "Past days cannot be changed" }, { status: 409 });
   const targetDayNumber = isoDayOfWeek(payload.targetDate);
   const targetFor = (source: number) => {
@@ -65,7 +67,7 @@ export async function POST(request: Request) {
       update: { scheduledFor: new Date(`${payload.targetDate}T12:00:00Z`), mode: payload.mode, movedById: session.user.id },
     });
     if (displacedSource) {
-      const swapDate = addDays(weekMonday, sourceCurrentDay - 1);
+      const swapDate = assignmentDayDate(startKey, payload.weekNumber, sourceCurrentDay, snapshot?.weekStartsSunday);
       await tx.coachingDayMove.upsert({
         where: { programAssignmentId_weekNumber_sourceDayNumber: { programAssignmentId: assignment.id, weekNumber: payload.weekNumber, sourceDayNumber: displacedSource } },
         create: { programAssignmentId: assignment.id, weekNumber: payload.weekNumber, sourceDayNumber: displacedSource, scheduledFor: new Date(`${swapDate}T12:00:00Z`), mode: payload.mode, movedById: session.user.id },
