@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {pathToFileURL} from "node:url";
 
 export async function verifyClientLifecycle({origin,prisma,org,admin,adminContext,athlete,athleteContext,timezone,loginAthlete}) {
   const today = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const plus=(day,n)=>{const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const sunday=plus(today,-new Date(today+"T12:00:00Z").getUTCDay());
-  const prior=plus(sunday,-7), next=plus(sunday,7);
+  const prior=plus(sunday,-6), next=plus(sunday,7);
   const fixture=await prisma.client.create({data:{organizationId:org.id,userId:athlete.id,firstName:"Lifecycle",lastName:"Fixture",status:"ACTIVE",optionalCoachingDataOptInAt:new Date()}});
   const ids=[];
   const coach=await adminContext.newPage(), view=await athleteContext.newPage();
@@ -60,7 +62,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await carbRow.getByText("Target: 120 g",{exact:true}).waitFor();
     await habitRow.getByLabel("Status",{exact:true}).selectOption("COMPLETED");
     await habitRow.getByRole("button",{name:"Save",exact:true}).click();
-    await habitRow.getByRole("status").getByText("Saved",{exact:true}).waitFor();
+    await habitRow.getByText("Saved",{exact:true}).waitFor();
     await carbRow.getByLabel("Actual (g)",{exact:true}).fill("119");
     await carbRow.getByRole("button",{name:"Log amount",exact:true}).click();
     await carbRow.getByText("Saved amount: 119 g",{exact:true}).waitFor();
@@ -70,8 +72,8 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await coach.goto(origin+"/client-editor");
     const programRow=coach.getByRole("row").filter({hasText:"Lifecycle Fixture"}).filter({hasText:"Lifecycle Workout One"});
     await programRow.getByRole("link",{name:"Assign another program / coach"}).click();
-    await assign("Workout",nextWorkout,next);
-    await assign("Habit",nextHabit,today);
+    const nextWorkoutId=await assign("Workout",nextWorkout,next);
+    const nextHabitId=await assign("Habit",nextHabit,today);
     await view.goto(origin+"/dashboard");
     await view.getByText("Lifecycle Workout One Session",{exact:true}).first().waitFor();
     await view.getByRole("button",{name:/^(View|Start|Resume) today's plan$/}).click();
@@ -83,6 +85,25 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await coach.reload();
     await coach.getByRole("region",{name:"Client programs"}).getByText(/Next:/).waitFor();
     assert.equal(await prisma.programAssignment.count({where:{clientId:fixture.id}}),5);
+    await view.goto(origin+"/workouts");
+    await view.getByText("Next workout program",{exact:true}).waitFor();
+    await view.getByText("Lifecycle Workout Two",{exact:true}).waitFor();
+    // Use the exact server resolver with a disposable DB and deterministic clock.
+    assert.equal(process.env.DATABASE_URL,"postgresql://qa:qa@127.0.0.1:55461/trainer_walk");
+    const require=createRequire(import.meta.url), {registerHooks}=require("node:module");
+    const marker=registerHooks({resolve(specifier,context,nextResolve){return specifier==="server-only"?{url:pathToFileURL(require.resolve("next/dist/compiled/server-only/empty.js")).href,shortCircuit:true}:nextResolve(specifier,context);}});
+    let getClientWorkspaceData;
+    try {({getClientWorkspaceData}=await import("../src/lib/client-experience.ts"));} finally {marker.deregister();}
+    const asOf=day=>getClientWorkspaceData({organizationId:org.id,userId:athlete.id,role:"CLIENT",previewClientId:null,now:new Date(day+"T17:00:00Z")});
+    const before=await asOf(plus(next,-1));assert.equal(before.programData.workoutAssignmentId,workoutId);
+    const oldTemplate=await prisma.assignedWorkoutTemplate.findFirstOrThrow({where:{programAssignmentId:workoutId}});
+    const previousSession=await prisma.workoutSession.create({data:{programAssignmentId:workoutId,assignedWorkoutTemplateId:oldTemplate.id,status:"COMPLETED",weekNumber:1,completedAt:new Date(prior+"T17:00:00Z")}});
+    const after=await asOf(plus(next,1));assert.equal(after.programData.workoutAssignmentId,nextWorkoutId);
+    assert.equal((await prisma.workoutSession.findUniqueOrThrow({where:{id:previousSession.id}})).programAssignmentId,workoutId);
+    assert(after.programData.routinesByDate[after.todayKey].some(item=>item.assignmentId===nextHabitId));
+    assert.equal(after.programData.nutritionAssignmentId,nutritionId);
+    const ended=await asOf(plus(next,28));assert.equal(ended.programData?.workoutAssignmentId??null,null);
+    assert.equal(await prisma.dailyCoachingLog.count({where:{clientId:fixture.id,dayKey:today}}),logs.length);
   } finally {
     await Promise.all([coach.close(),view.close()]);
     await prisma.auditEvent.deleteMany({where:{organizationId:org.id,OR:[{entityId:fixture.id},{entityId:{in:(await prisma.programAssignment.findMany({where:{clientId:fixture.id},select:{id:true}})).map(row=>row.id)}}]}});

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { CreateWorkoutProgram } from "@/components/CreateWorkoutProgram";
 import { ClientTrainingWeek } from "@/components/client/ClientTrainingWeek";
 import { getViewMode } from "@/lib/view-mode";
+import { parseAssignmentSnapshot } from "@/lib/assignment-snapshot";
 import {
   getClientWorkspaceData,
 } from "@/lib/client-experience";
@@ -25,7 +26,7 @@ export default async function WorkoutsPage({
 
   if (view.clientView) {
     const requestedWeek = query.week ? Number(query.week) : NaN;
-    const { programData } = await getClientWorkspaceData({
+    const { programData, client, todayKey } = await getClientWorkspaceData({
       organizationId,
       userId: session.user.id,
       role: session.user.role,
@@ -33,8 +34,16 @@ export default async function WorkoutsPage({
       weekNumber: Number.isInteger(requestedWeek) ? requestedWeek : undefined,
     });
 
+    const [nextWorkout, history] = client ? await Promise.all([
+      prisma.programAssignment.findFirst({where:{clientId:client.id,status:"ACTIVE",workoutEnabled:true,startsOn:{gt:new Date(todayKey+"T23:59:59Z")}},orderBy:[{startsOn:"asc"},{createdAt:"asc"}],select:{startsOn:true,templateSnapshot:true,program:{select:{name:true}}}}),
+      prisma.workoutSession.findMany({where:{programAssignment:{clientId:client.id, ...(programData?.workoutAssignmentId ? {id:{not:programData.workoutAssignmentId}} : {})},status:{in:["COMPLETED","IN_PROGRESS","SKIPPED"]}},orderBy:{updatedAt:"desc"},take:30,select:{id:true,weekNumber:true,status:true,startedAt:true,completedAt:true,updatedAt:true,assignedWorkoutTemplate:{select:{name:true}},workoutTemplate:{select:{name:true}},programAssignment:{select:{templateSnapshot:true,program:{select:{name:true}}}},results:{select:{id:true,completed:true,actualSets:true,actualReps:true,load:true,assignedWorkoutExercise:{select:{movement:true}},workoutExercise:{select:{movement:true}}}}}})
+    ]) : [null,[]] as const;
+    const otherPrograms = <>
+      {nextWorkout && <section className="mt-4 rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4"><h2 className="text-xs font-black uppercase text-[var(--c-muted)]">Next workout program</h2><p className="mt-1 font-bold">{parseAssignmentSnapshot(nextWorkout.templateSnapshot)?.workout?.name || nextWorkout.program.name}</p><p className="text-sm text-[var(--c-muted)]">Starts {nextWorkout.startsOn.toISOString().slice(0,10)}</p></section>}
+      {history.length > 0 && <section className="mt-4 rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-4"><h2 className="font-black">Previous workout logs</h2><p className="text-xs text-[var(--c-muted)]">Recent saved sessions from earlier programs.</p><div className="mt-2 divide-y divide-[var(--c-border)]">{history.map(session=><details key={session.id} className="py-3"><summary className="cursor-pointer text-sm font-bold">{session.assignedWorkoutTemplate?.name || session.workoutTemplate?.name || "Workout"} · {session.status.toLowerCase().replace("_"," ")}<span className="block text-xs font-normal text-[var(--c-muted)]">{parseAssignmentSnapshot(session.programAssignment.templateSnapshot)?.workout?.name || session.programAssignment.program.name} · Week {session.weekNumber} · {(session.completedAt || session.startedAt || session.updatedAt).toISOString().slice(0,10)}</span></summary><ul className="mt-2 space-y-2 text-sm">{session.results.map(r=><li key={r.id}>{r.assignedWorkoutExercise?.movement || r.workoutExercise?.movement || "Exercise"} · {[r.actualSets && r.actualSets+" sets",r.actualReps && r.actualReps+" reps",r.load && r.load+" load",r.completed && "done"].filter(Boolean).join(" · ") || "Not logged"}</li>)}</ul></details>)}</div></section>}
+    </>;
     if (!programData?.workoutAssignmentId) {
-      return (
+      return (<>
         <div className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] p-6">
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--c-accent)]">
             Training
@@ -55,7 +64,8 @@ export default async function WorkoutsPage({
             </form>
           )}
         </div>
-      );
+        {otherPrograms}
+      </>);
     }
 
     const initialWeek =
@@ -66,7 +76,7 @@ export default async function WorkoutsPage({
         : programData.currentWeek;
     const slots = initialWeek===programData.currentWeek ? programData.currentWeekSlots : programData.requestedWeekSlots;
 
-    return (
+    return (<>
       <ClientTrainingWeek
         programName={programData.programName}
         phaseName={programData.phaseName}
@@ -76,7 +86,8 @@ export default async function WorkoutsPage({
         totalWeeks={programData.durationWeeks}
         slots={slots}
       />
-    );
+      {otherPrograms}
+    </>);
   }
 
   const programs = await prisma.program.findMany({

@@ -117,6 +117,91 @@ export async function verifyOnboardingConfirmation({ origin, coachContext, athle
     assert.equal(await auditCount(), before + 2);
     const row = await prisma.onboardingAgreement.findUniqueOrThrow({ where: { clientId } });
     assert.equal(row.acknowledgedName, "Sample Athlete");
+
+    // Synthetic fixture only: exercise actual optional-goals UI at a phone
+    // width AND the fixed narrow athlete shell in a wide tablet viewport.
+    // No real consent or goal records are changed; restore the fixture state.
+    const { optionalCoachingDataOptInAt } = await prisma.client.findUniqueOrThrow({ where: { id: clientId } });
+    await prisma.client.update({ where: { id: clientId }, data: { optionalCoachingDataOptInAt: new Date() } });
+    try {
+      for (const [page, widths, athleteShell] of [
+        [athlete, [320, 390, 1024, 1440], true],
+        [coach, [390, 1024, 1440], false],
+      ]) {
+        const previousViewport = page.viewportSize();
+        try {
+          const loaded = page.waitForResponse(r => r.url() === endpoint + "?clientId=" + clientId && r.status() === 200);
+          await page.goto(origin + "/onboarding?step=goals");
+          await loaded;
+          const row = page.locator(".onboarding-goal-row").first();
+          const goal = row.getByLabel("Goal", { exact: true });
+          const measure = row.getByLabel("How will we measure it?");
+          const date = row.getByLabel("Target date");
+          await goal.waitFor();
+          await goal.fill("Walk confidently for thirty minutes");
+          await measure.fill("Thirty minutes, once a day");
+          await date.fill("2027-02-05");
+          for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 });
+            // Read actual geometry, not CSS class presence. The athlete
+            // column is narrow even when viewport media queries say desktop.
+            await page.waitForFunction(() => {
+              const row = document.querySelector(".onboarding-goal-row");
+              if (!row) return false;
+              const r = row.getBoundingClientRect();
+              return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1;
+            });
+            const geometry = await row.evaluate(node => {
+              const bounds = node.getBoundingClientRect();
+              const form = node.closest("form").getBoundingClientRect();
+              const controls = Array.from(node.querySelectorAll("input, button")).map(el => {
+                const r = el.getBoundingClientRect();
+                return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+              });
+              return { bounds: { x: bounds.x, right: bounds.right, width: bounds.width }, controls, formWidth: form.width,
+                scrollOverflow: document.documentElement.scrollWidth > innerWidth + 1 };
+            });
+            const [g, m, d, remove] = geometry.controls;
+            assert.equal(geometry.scrollOverflow, false, "onboarding must not overflow the viewport");
+            for (const control of [g, m, d, remove]) {
+              assert(control.x >= geometry.bounds.x - 1 && control.right <= geometry.bounds.right + 1,
+                "every goal control must stay inside its card: " + JSON.stringify(geometry));
+              assert(control.height >= 40, "touch targets stay usable");
+            }
+            for (const input of [g, m, d]) assert(input.width >= 140, "goal fields must stay usable");
+            if (athleteShell || geometry.formWidth < 704) {
+              assert(g.bottom < m.y && m.bottom < d.y, "narrow form stacks fields, independent of viewport");
+              assert(g.width >= geometry.bounds.width - 40 && m.width >= geometry.bounds.width - 40,
+                "narrow form text fields retain their available width");
+            } else {
+              assert(Math.abs(g.y - m.y) <= 1, "wide coach form uses its space");
+            }
+            assert.equal(await goal.inputValue(), "Walk confidently for thirty minutes");
+            assert.equal(await measure.inputValue(), "Thirty minutes, once a day");
+            assert.equal(await date.inputValue(), "2027-02-05");
+          }
+          const section = page.locator(".onboarding-goal-section").first();
+          const rows = section.locator(".onboarding-goal-row");
+          const initial = await rows.count();
+          await section.getByRole("button", { name: "Add another goal", exact: true }).click();
+          assert.equal(await rows.count(), initial + 1);
+          await rows.last().getByRole("button", { name: "Remove", exact: true }).click();
+          assert.equal(await rows.count(), initial);
+          await page.getByRole("button", { name: "Continue", exact: true }).click();
+          await page.getByRole("listitem").filter({ hasText: "Walk confidently for thirty minutes" }).waitFor();
+          await page.getByRole("button", { name: "Edit goals", exact: true }).first().click();
+          assert.equal(await goal.inputValue(), "Walk confidently for thirty minutes");
+          assert.equal(await measure.inputValue(), "Thirty minutes, once a day");
+          assert.equal(await date.inputValue(), "2027-02-05");
+        } finally {
+          if (previousViewport) await page.setViewportSize(previousViewport);
+        }
+      }
+      assert.equal(await auditCount(), before + 2, "layout exercise must not submit");
+    } finally {
+      await prisma.client.update({ where: { id: clientId }, data: { optionalCoachingDataOptInAt } });
+    }
+
   } finally {
     await Promise.all([coach.close(), athlete.close()]);
   }
