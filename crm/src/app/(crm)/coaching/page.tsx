@@ -251,8 +251,7 @@ export default async function CoachingPage({
       )}
 
       {logKind && dailyPlan && (
-        <DailyCoachingSection key={dailyPlanKey(todayKey,dailyPlan.items)}
-          key={todayKey + ":" + logKind}
+        <DailyCoachingSection key={logKind+":"+dailyPlanKey(todayKey,dailyPlan.items)}
           dayKey={todayKey}
           kindFilter={logKind}
           plan={dailyPlan}
