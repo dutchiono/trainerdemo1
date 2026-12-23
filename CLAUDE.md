@@ -8,9 +8,9 @@ Jon is the coaching-domain owner and is learning GitHub. Explain branches, commi
 
 ## Safety boundaries
 
-- Never work directly on `main`. Create a focused branch named `jon/<short-description>`.
+- Never work directly on the live release branch `dot/trainer-pilot-activation`. Create a focused branch from its exact reviewed head, named `jon/<short-description>`.
 - Never deploy through SSH, edit production configuration, reveal secrets, or copy production data.
-- A pull request preview goes to staging. Only an approved merge to `main` may deploy production.
+- A PR runs checks on disposable data. A merge into `dot/trainer-pilot-activation` is not by itself proof of a production deployment. Miono must verify the exact packaged commit, perform the approved deployment, and verify the live version. Never assume automatic staging or production rollout.
 - Never weaken, skip, or fake lint, tests, typechecking, builds, authentication, authorization, or data isolation.
 - Do not expose unfinished nutrition or experimental pages in the production navigation.
 - Preserve existing client data and history. Use additive schema changes and immutable revision records.
@@ -27,8 +27,8 @@ Jon is the coaching-domain owner and is learning GitHub. Explain branches, commi
 
 ## Inspecting what was built
 
-- Open `/insights` as a trainer for program usage, athlete schedule changes, immutable assignment history, and read-only SQL.
-- Production SQL is PostgreSQL. The console uses a separate database role that can only `SELECT` approved coaching tables; do not request or use the application database credential.
+- Open `/insights` as a trainer for program usage, athlete schedule changes, immutable assignment history, and scoped read-only data browser.
+- Production uses PostgreSQL. Owner/admin Insights exposes approved coaching data scoped to the workspace; it is not an unrestricted SQL console. Do not request or use database credentials.
 - Assignment-specific changes live in `ProgramAssignmentOverride`. Historical actions live in `ProgramAssignmentEvent`. Do not update or delete old rows to rewrite history.
 - If the schema or behavior does not match Jon's coaching workflow, record it on `/builder` with the affected client/program/record ID. This creates a durable `BuilderNote`; use the GitHub issue checkbox when issue automation is configured.
 
@@ -42,6 +42,6 @@ Jon is the coaching-domain owner and is learning GitHub. Explain branches, commi
    - `cd crm && npm run typecheck`
    - `cd crm && npm run build`
 5. For visual changes, test desktop and mobile and attach screenshots to the PR.
-6. Open a PR with a plain-English summary, validation results, risks, and exact staging test steps.
+6. Open a PR with a plain-English summary, validation results, risks, and exact test steps and whether deployment was verified.
 
 If a check fails, explain the failure and fix it. Never make a check appear green without running the real tool.
