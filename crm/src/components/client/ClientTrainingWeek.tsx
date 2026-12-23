@@ -11,6 +11,7 @@ export function ClientTrainingWeek({
   phaseOverview,
   phaseGoal,
   weekNumber,
+  currentWorkoutAssignmentId,
   totalWeeks,
   slots,
 }: {
@@ -19,6 +20,7 @@ export function ClientTrainingWeek({
   phaseOverview: string | null;
   phaseGoal: string | null;
   weekNumber: number;
+  currentWorkoutAssignmentId: string | null;
   totalWeeks: number;
   slots: WeekDaySlot[];
 }) {
@@ -121,7 +123,7 @@ export function ClientTrainingWeek({
                     : totalExercises > 0 && workout.status === "TODAY" ? "Start workout" : null;
                   return (
                 <Link key={workout.template.id}
-                  href={`/workouts/${workout.template.id}?week=${weekNumber}${directAction ? "&mode=log" : ""}`}
+                  href={`/workouts/${workout.template.id}?week=${workout.weekNumber}${workout.assignmentId !== currentWorkoutAssignmentId ? `&date=${slot.dateKey}` : directAction ? "&mode=log" : ""}`}
                   className={`group flex items-center justify-between gap-3 rounded-2xl p-4 transition ${
                     workout.status === "COMPLETED"
                       ? "bg-[var(--c-accent)] text-[var(--c-accent-on)] shadow-sm"

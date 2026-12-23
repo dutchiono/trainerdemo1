@@ -32,6 +32,7 @@ export function ClientTodayView({
   todayLabel,
   hour,
   currentWeek,
+  currentWorkoutAssignmentId,
   durationWeeks,
   phaseName,
   phaseGoal,
@@ -59,6 +60,7 @@ export function ClientTodayView({
   todayLabel: string;
   hour: number;
   currentWeek: number;
+  currentWorkoutAssignmentId: string | null;
   durationWeeks: number;
   phaseName: string | null;
   phaseGoal: string | null;
@@ -230,7 +232,7 @@ export function ClientTodayView({
             <Link
               href={
                 missedWorkouts.length === 1
-                  ? `/workouts/${firstMissed.template.id}?week=${currentWeek}`
+                  ? `/workouts/${firstMissed.template.id}?week=${firstMissed.weekNumber}${firstMissed.assignmentId !== currentWorkoutAssignmentId ? `&date=${firstMissed.dateKey}` : ""}`
                   : "/workouts"
               }
               className="flex items-center justify-between rounded-3xl bg-[var(--c-warn-bg)] px-5 py-4 text-sm text-[var(--c-warn-ink)]"
