@@ -98,11 +98,7 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await history.locator("article").filter({hasText:"Lifecycle Habit One"}).getByText(/Habit: replaced/).waitFor();
     await history.locator("article").filter({hasText:"Lifecycle Habit Two"}).getByText("Current",{exact:true}).waitFor();
     await history.locator("article").filter({hasText:"Lifecycle Workout Two"}).getByText("Upcoming",{exact:true}).waitFor();
-    await coach.goto(origin+"/client-editor");
-    const oldHabit=coach.getByRole("row").filter({hasText:"Lifecycle Fixture"}).filter({hasText:"Lifecycle Habit One"});
-    await oldHabit.getByText("Past program",{exact:true}).waitFor();
-    await oldHabit.getByText("Habit: replaced",{exact:true}).waitFor();
-    await coach.goto(origin+"/clients/"+fixture.id);
+    console.log("PASS client profile status reflects effective pillar ownership rather than the stored ACTIVE flag");
     assert.equal(await prisma.programAssignment.count({where:{clientId:fixture.id}}),6);
     await view.goto(origin+"/workouts");
     await view.getByText("Next workout program",{exact:true}).waitFor();
@@ -138,6 +134,14 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     await view.locator("#workout-history-"+archivedSession.id+"[open]").waitFor();
     await view.goto(origin+"/roadmap");
     await view.getByRole("heading",{name:"Your phase calendar"}).waitFor();
+    const roster=await adminContext.newPage();
+    try {
+      await roster.goto(origin+"/client-editor",{waitUntil:"domcontentloaded",timeout:30000});
+      const oldHabit=roster.getByRole("row").filter({hasText:"Lifecycle Fixture"}).filter({hasText:"Lifecycle Habit One"});
+      await oldHabit.getByText("Past program",{exact:true}).waitFor({timeout:15000});
+      await oldHabit.getByText("Habit: replaced",{exact:true}).waitFor({timeout:15000});
+      console.log("PASS coach roster distinguishes replaced and current plans");
+    } finally { await roster.close(); }
   } finally {
     await Promise.all([coach.close(),view.close()]);
     await prisma.auditEvent.deleteMany({where:{organizationId:org.id,OR:[{entityId:fixture.id},{entityId:{in:(await prisma.programAssignment.findMany({where:{clientId:fixture.id},select:{id:true}})).map(row=>row.id)}}]}});
