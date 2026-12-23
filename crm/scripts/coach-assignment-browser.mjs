@@ -93,6 +93,7 @@ export async function verifyCoachAssignmentBrowser({ origin, prisma, org, outsid
     await ownerSection.getByText(/Another coach assignment was saved/).waitFor();
     assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: fixture.id } })).assignedTrainerId, admin.id);
     await ownerSection.getByRole("button", { name: "Reload client" }).click();
+    await page.getByText("active · " + admin.name, { exact: true }).waitFor();
     await picker.waitFor();
     assert.equal(await picker.inputValue(), admin.id);
     await picker.selectOption("");

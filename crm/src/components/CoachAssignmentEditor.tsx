@@ -51,14 +51,14 @@ export function CoachAssignmentEditor({ clientId, assignedCoachId, assignedCoach
     <h2 id="assigned-coach-heading" className="font-black">Assigned coach</h2>
     <p className="mt-1 text-sm text-field-muted">Choose an active coach from your team. Programs, check-ins and scheduled sessions stay unchanged.</p>
     <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={submit}>
-      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-bold">
-        Coach
-        <select value={selection} disabled={saving || conflict} onChange={event => { setSelection(event.target.value); setResult(null); }} className="min-h-11 w-full rounded-lg border border-field-stone bg-white px-3 py-2">
+      <div className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-bold">
+        <label htmlFor="assigned-coach-picker">Coach</label>
+        <select id="assigned-coach-picker" value={selection} disabled={saving || conflict} onChange={event => { setSelection(event.target.value); setResult(null); }} className="min-h-11 w-full rounded-lg border border-field-stone bg-white px-3 py-2">
           <option value="">Unassigned</option>
           {staleCoach && <option value={savedId} disabled>{assignedCoachName || "Current coach"} (unavailable)</option>}
           {coaches.map(coach => <option key={coach.id} value={coach.id}>{coach.name} ({coach.role.toLowerCase()})</option>)}
         </select>
-      </label>
+      </div>
       <button type="submit" disabled={saving || conflict || selection === savedId} className="min-h-11 rounded-lg bg-field-forest px-4 py-2 font-bold text-white disabled:opacity-50">{saving ? "Saving…" : "Save coach assignment"}</button>
     </form>
     {!coaches.length && <p className="mt-2 text-sm text-field-muted">No eligible coaches are active. Add or activate a coach in Team.</p>}
