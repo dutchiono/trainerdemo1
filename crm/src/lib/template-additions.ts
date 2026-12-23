@@ -66,5 +66,5 @@ export function summarizeTemplateAdditions(additions: Addition[]) {
     item.dates.push(date);
     groups.set(id, item);
   }
-  return [...groups.values()];
+  return [...groups.values()].map(item=>({...item,dates:item.dates.sort()}));
 }
