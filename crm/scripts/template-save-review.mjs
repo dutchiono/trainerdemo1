@@ -367,6 +367,9 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).first().waitFor();
   // Save a real linked template change after the direct custom edit.
   await editTemplate("/nutrition", nutrition, nutritionRoutine);
+  const selectedRow = page.getByRole("row").filter({ has: page.getByText("Selected Reviewfixture", { exact: true }) });
+  await selectedRow.getByText("160g", { exact: true }).waitFor();
+  await selectedRow.getByText("161g", { exact: true }).waitFor();
   await page.getByLabel("Protein (g)", { exact: true }).fill("197");
   await page.getByLabel("Carbs (g)", { exact: true }).fill("265");
   await page.getByRole("button", { name: "Save template targets", exact: true }).click();
