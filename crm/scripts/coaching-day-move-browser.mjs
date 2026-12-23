@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export async function verifyCoachingDayMoves({origin,prisma,org,admin,adminContext,athlete,athleteContext,unauthorizedContexts,otherAthleteContext,previewContext,timezone,loginAthlete,loginPreview}) {
+export async function verifyCoachingDayMoves({origin,prisma,org,admin,adminContext,athlete,athleteContext,unauthorizedContexts,otherAthleteContext,previewContext,timezone,loginAthlete,loginPreview,trainer,trainerContext,assistantContext,outsideContext}) {
   const today = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const plus=(day,n)=>{const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const iso=day=>new Date(day+"T12:00:00Z").getUTCDay()||7;
@@ -77,11 +77,41 @@ export async function verifyCoachingDayMoves({origin,prisma,org,admin,adminConte
     await prisma.dailyCoachingLog.delete({where:{id:log.id}});
     // Queue the next workout midweek: previous program must not move into it.
     const later=[first,second].sort()[1], earlier=[first,second].sort()[0];
-    await post(adminContext,"/api/workouts/assign",{clientId:fixture.id,workoutProgramId:id,startsOn:later},201);
+    const queued=await post(adminContext,"/api/workouts/assign",{clientId:fixture.id,workoutProgramId:id,startsOn:later},201);
     const source=first===earlier?secondDay:firstDay;
     await move(athleteContext,7,source,later,409);
     assert.deepEqual(await moves(assign.id,7),sorted);
     console.log("PASS Calendar moves: Sunday/offset, actual athlete tap-swap, preview/role and effective-date guards, protected logged workouts and routines");
+    const statusPath="/api/program-assignments/"+queued.id+"/status";
+    await post(assistantContext,statusPath,{status:"COMPLETED"},403);
+    await post(otherAthleteContext,statusPath,{status:"COMPLETED"},403);
+    await post(outsideContext,statusPath,{status:"COMPLETED"},404);
+    await post(trainerContext,statusPath,{status:"COMPLETED"},404);
+    assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).status,"ACTIVE");
+    const statusPage=await adminContext.newPage();
+    try {
+      await statusPage.goto(origin+"/clients/"+fixture.id);
+      const upcoming=statusPage.locator("#program-history article").filter({hasText:"upcoming"});
+      const complete=upcoming.getByRole("button",{name:"Complete",exact:true});
+      await statusPage.route(origin+statusPath,route=>route.fulfill({status:409,contentType:"application/json",body:JSON.stringify({error:"Synthetic concurrent update. Refresh and try again."})}));
+      await complete.click();
+      await upcoming.getByRole("alert").filter({hasText:"Synthetic concurrent update. Refresh and try again."}).waitFor();
+      assert(await complete.isEnabled());
+      await statusPage.unroute(origin+statusPath);
+      const response=statusPage.waitForResponse(r=>r.url()===origin+statusPath&&r.request().method()==="POST");
+      await complete.click();
+      assert.equal((await response).status(),200);
+      assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).status,"COMPLETED");
+      // Repeating the same status must not rewrite the original end or audit event.
+      const beforeEnd=(await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).endsOn;
+      await post(adminContext,statusPath,{status:"COMPLETED"},200);
+      assert.deepEqual((await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).endsOn,beforeEnd);
+      assert.equal(await prisma.programAssignmentEvent.count({where:{programAssignmentId:queued.id,type:"STATUS_COMPLETED"}}),1);
+      await prisma.client.update({where:{id:fixture.id},data:{assignedTrainerId:trainer.id}});
+      await post(trainerContext,statusPath,{status:"ACTIVE"},200);
+      assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:queued.id}})).status,"ACTIVE");
+    } finally { await statusPage.close(); }
+    console.log("PASS Assignment status: visible errors, owner/admin and assigned trainer only, idempotent status history");
   } finally {
     await Promise.all([view.close(),preview.close()]);
     const assignmentIds=(await prisma.programAssignment.findMany({where:{clientId:fixture.id},select:{id:true}})).map(x=>x.id);

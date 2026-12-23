@@ -24,6 +24,7 @@ export function ClientCoachingCalendar({ assignmentId, weekNumber, slots, nutrit
   const writable = movableDates.length > 0;
   async function move(sourceDayNumber: number, targetDate: string) {
     if (busy || !slots.some(slot=>slot.sourceDayNumber===sourceDayNumber && eligible(slot)) || !slots.some(slot=>slot.dateKey===targetDate && eligible(slot))) return;
+    if (slots.some(slot=>slot.dateKey===targetDate && slot.sourceDayNumber===sourceDayNumber)) {setSelected(null);setDragging(null);return;}
     setBusy(true); setMessage("");
     try {
     const response = await fetch("/api/coaching-days/move", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ assignmentId, weekNumber, sourceDayNumber, targetDate, mode }) });
@@ -44,12 +45,12 @@ export function ClientCoachingCalendar({ assignmentId, weekNumber, slots, nutrit
   return <section className="rounded-3xl bg-[var(--c-surface)] p-4 shadow-[var(--c-shadow)]">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-base font-black text-[var(--c-ink)]">{writable ? "Move this week" : "This week’s schedule"}</h2><p className="mt-0.5 text-xs text-[var(--c-muted)]">{writable ? "Drag or tap a workout day and its destination. Dropping on another workout swaps them. Whole day moves routines attached to this same program; independently assigned routines stay in place." : "The schedule is read-only here."}</p></div>
-      {writable && <div className="flex rounded-full bg-[var(--c-surface-muted)] p-1 text-[11px] font-bold"><button type="button" onClick={() => setMode("WHOLE_DAY")} className={`rounded-full px-3 py-1.5 ${mode === "WHOLE_DAY" ? "bg-[var(--c-ink)] text-[var(--c-bg)]" : "text-[var(--c-muted)]"}`}>Whole day</button><button type="button" onClick={() => setMode("WORKOUT_ONLY")} className={`rounded-full px-3 py-1.5 ${mode === "WORKOUT_ONLY" ? "bg-[var(--c-ink)] text-[var(--c-bg)]" : "text-[var(--c-muted)]"}`}>Workout only</button></div>}
+      {writable && <div className="flex rounded-full bg-[var(--c-surface-muted)] p-1 text-[11px] font-bold"><button type="button" disabled={busy} onClick={() => setMode("WHOLE_DAY")} className={`rounded-full px-3 py-1.5 ${mode === "WHOLE_DAY" ? "bg-[var(--c-ink)] text-[var(--c-bg)]" : "text-[var(--c-muted)]"}`}>Whole day</button><button type="button" disabled={busy} onClick={() => setMode("WORKOUT_ONLY")} className={`rounded-full px-3 py-1.5 ${mode === "WORKOUT_ONLY" ? "bg-[var(--c-ink)] text-[var(--c-bg)]" : "text-[var(--c-muted)]"}`}>Workout only</button></div>}
     </div>
     <div className="mt-4 grid grid-cols-7 gap-1.5">
       {slots.map((slot) => {
         const movable = Boolean(slot.sourceDayNumber) && eligible(slot);
-        const active = selected === slot.sourceDayNumber || dragging === slot.sourceDayNumber;
+        const active = slot.sourceDayNumber !== null && (selected === slot.sourceDayNumber || dragging === slot.sourceDayNumber);
         const items = routinesByDate ? routinesByDate[slot.dateKey] ?? [] : routineItemsForDay(weekNumber, slot.dayNumber, slots, routines);
         const calories = nutritionByDate[slot.dateKey]?.caloriesTarget;
         return <button key={slot.dateKey} data-date-key={slot.dateKey} type="button" disabled={busy || !eligible(slot) || (selected===null && dragging===null && !movable)} draggable={movable} onDragStart={(event) => { if (!slot.sourceDayNumber) return; setDragging(slot.sourceDayNumber); event.dataTransfer.setData("text/coaching-day", String(slot.sourceDayNumber)); }} onDragEnd={()=>setDragging(null)} onDragOver={(event) => { if (eligible(slot)) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); const source = Number(event.dataTransfer.getData("text/coaching-day")); if (source && eligible(slot)) void move(source, slot.dateKey); setDragging(null); }} onClick={() => choose(slot)} className={`min-h-28 rounded-2xl border p-2 text-left transition ${active ? "border-[var(--c-accent)] bg-[var(--c-accent-soft)] ring-2 ring-[var(--c-accent)]/20" : slot.isToday ? "border-[var(--c-ink)] bg-[var(--c-surface-muted)]" : "border-[var(--c-border)]"} ${slot.isPast ? "opacity-55" : "hover:border-[var(--c-accent)]"}`}>
