@@ -1,3 +1,4 @@
+import { occurrenceSession, workoutSourceDay } from "@/lib/workout-occurrence";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
@@ -31,6 +32,7 @@ const schema = z.object({
   assignmentId: z.string().min(1),
   templateId: z.string().min(1),
   weekNumber: z.number().int().min(1).max(260),
+  sourceDayNumber: z.number().int().min(1).max(7).optional(),
   status: z.enum(["IN_PROGRESS", "COMPLETED", "SKIPPED"]),
   painLevel: z.number().int().min(0).max(10).nullable().optional(),
   notes: z.string().trim().max(2000).optional(),
@@ -40,6 +42,9 @@ const schema = z.object({
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Emergency forward-fix gate: keep the occurrence-aware reader available.
+  // Never revert to the unkeyed reader/writer after keyed sessions exist.
+  if (process.env.TRAINER_WORKOUT_OCCURRENCE_WRITES_DISABLED === "1") return NextResponse.json({ error: "Workout logging is temporarily paused. Your existing workout logs are safe." }, { status: 503 });
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the workout log" }, { status: 400 });
   const assignment = await prisma.programAssignment.findFirst({
@@ -59,10 +64,13 @@ export async function POST(request: Request) {
       ? null
       : await tx.workoutTemplate.findFirst({ where: { id: parsed.data.templateId, revision: { programId: assignment.programId } }, include: { exercises: { select: { id: true } } } });
     if (!assignedTemplate && !sourceTemplate) return {error:"Workout schedule changed. Refresh and try again.",status:409} as const;
+    const days = (assignedTemplate || sourceTemplate)!.scheduledDays;
+    const sourceDayNumber = workoutSourceDay(days, parsed.data.sourceDayNumber);
+    if (sourceDayNumber == null) return {error:"Choose the scheduled workout day before logging. Refresh the workout schedule.",status:409} as const;
     const allowedExercises = new Set((assignedTemplate?.exercises || sourceTemplate?.exercises || []).map((exercise) => exercise.id));
     if (parsed.data.results.some((result) => !allowedExercises.has(result.exerciseId))) return {error:"Workout contains an invalid exercise",status:400} as const;
     const optionalAllowed = await lockOptionalCoachingData(tx, assignment.clientId);
-    const currentSession = await tx.workoutSession.findFirst({
+    const matchingSessions = await tx.workoutSession.findMany({
       where: {
         programAssignmentId: assignment.id,
         weekNumber: parsed.data.weekNumber,
@@ -71,10 +79,11 @@ export async function POST(request: Request) {
           : { workoutTemplateId: sourceTemplate!.id }),
       },
     });
-    const sessionData = { status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null };
+    const currentSession = occurrenceSession(matchingSessions, days, sourceDayNumber);
+    const sessionData = { sourceDayNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null };
     const current = currentSession
       ? await tx.workoutSession.update({ where: { id: currentSession.id }, data: sessionData })
-      : await tx.workoutSession.create({ data: { programAssignmentId: assignment.id, workoutTemplateId: sourceTemplate?.id || null, assignedWorkoutTemplateId: assignedTemplate?.id || null, weekNumber: parsed.data.weekNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null } });
+      : await tx.workoutSession.create({ data: { programAssignmentId: assignment.id, workoutTemplateId: sourceTemplate?.id || null, assignedWorkoutTemplateId: assignedTemplate?.id || null, weekNumber: parsed.data.weekNumber, sourceDayNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null } });
     for (const result of parsed.data.results) {
       const currentResult = await tx.workoutExerciseResult.findFirst({
         where: {

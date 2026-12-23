@@ -71,6 +71,9 @@ export async function loadReminderInsights(actor: Actor, now = new Date()) {
           WHERE a."id" = linked.target_json->>'assignmentId' AND s."weekNumber"::text = linked.target_json->>'weekNumber'
             AND (CASE WHEN linked.target_json->>'assignedTemplate' = 'true' THEN s."assignedWorkoutTemplateId"
                       WHEN linked.target_json->>'assignedTemplate' = 'false' THEN s."workoutTemplateId" END) = linked.target_json->>'templateId'
+            -- Old unkeyed deliveries can only match old unattributed records.
+            -- Never attribute an explicit completion to a different source day.
+            AND s."sourceDayNumber"::text IS NOT DISTINCT FROM (linked.target_json->>'sourceDayNumber')
             AND s."status" = 'COMPLETED'
             AND s."completedAt" > linked."acceptedAt" AND s."completedAt" <= LEAST(linked."acceptedAt" + INTERVAL '7 days', ${now})
         )

@@ -122,8 +122,8 @@ export function ClientTrainingWeek({
                   const directAction = totalExercises > 0 && workout.status === "IN_PROGRESS" ? "Resume workout"
                     : totalExercises > 0 && workout.status === "TODAY" ? "Start workout" : null;
                   return (
-                <Link key={workout.template.id}
-                  href={`/workouts/${workout.template.id}?week=${workout.weekNumber}${workout.assignmentId !== currentWorkoutAssignmentId ? `&date=${slot.dateKey}` : directAction ? "&mode=log" : ""}`}
+                <Link key={`${workout.template.id}:${workout.sourceDayNumber}`}
+                  href={`/workouts/${workout.template.id}?week=${workout.weekNumber}&day=${workout.sourceDayNumber}${workout.assignmentId !== currentWorkoutAssignmentId ? `&date=${slot.dateKey}` : directAction ? "&mode=log" : ""}`}
                   className={`group flex items-center justify-between gap-3 rounded-2xl p-4 transition ${
                     workout.status === "COMPLETED"
                       ? "bg-[var(--c-accent)] text-[var(--c-accent-on)] shadow-sm"

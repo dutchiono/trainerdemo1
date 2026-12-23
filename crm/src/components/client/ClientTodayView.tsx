@@ -91,7 +91,7 @@ export function ClientTodayView({
   const weekPct = scheduledThisWeek > 0 ? Math.round((completedThisWeek / scheduledThisWeek) * 100) : 0;
 
   const startHref = template
-    ? `/workouts/${template.id}?week=${currentWeek}${status === "COMPLETED" || template.exercises.length === 0 ? "" : "&mode=log"}`
+    ? `/workouts/${template.id}?week=${currentWeek}&day=${todaySlot?.sourceDayNumber}${status === "COMPLETED" || template.exercises.length === 0 ? "" : "&mode=log"}`
     : "/workouts";
   const startLabel =
     status === "COMPLETED" || !template?.exercises.length ? "View workout" : status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
@@ -146,9 +146,9 @@ export function ClientTodayView({
                 {todaySlot.workouts.slice(1).map((workout) => {
                   const view = workout.status === "COMPLETED" || workout.template.exercises.length === 0;
                   const action = view ? "View workout" : workout.status === "IN_PROGRESS" ? "Resume workout" : "Start workout";
-                  return <li key={workout.template.id}>
+                  return <li key={`${workout.template.id}:${workout.sourceDayNumber}`}>
                     <Link aria-label={`${action}: ${workout.template.name}`}
-                      href={`/workouts/${workout.template.id}?week=${currentWeek}${view ? "" : "&mode=log"}`}
+                      href={`/workouts/${workout.template.id}?week=${currentWeek}&day=${workout.sourceDayNumber}${view ? "" : "&mode=log"}`}
                       className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[var(--c-border)] bg-[var(--c-surface)] px-4 py-3 text-sm text-[var(--c-ink)]">
                       <span className="font-semibold">{workout.template.name}</span>
                       <span className="shrink-0 text-xs text-[var(--c-muted)]">{action}</span>
@@ -232,7 +232,7 @@ export function ClientTodayView({
             <Link
               href={
                 missedWorkouts.length === 1
-                  ? `/workouts/${firstMissed.template.id}?week=${firstMissed.weekNumber}${firstMissed.assignmentId !== currentWorkoutAssignmentId ? `&date=${firstMissed.dateKey}` : ""}`
+                  ? `/workouts/${firstMissed.template.id}?week=${firstMissed.weekNumber}&day=${firstMissed.sourceDayNumber}${firstMissed.assignmentId !== currentWorkoutAssignmentId ? `&date=${firstMissed.dateKey}` : ""}`
                   : "/workouts"
               }
               className="flex items-center justify-between rounded-3xl bg-[var(--c-warn-bg)] px-5 py-4 text-sm text-[var(--c-warn-ink)]"

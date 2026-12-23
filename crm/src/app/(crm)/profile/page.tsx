@@ -39,9 +39,9 @@ export default async function ProfilePage() {
     const templateId=s.assignedWorkoutTemplateId || s.workoutTemplateId || "";
     const template=s.assignedWorkoutTemplate || s.workoutTemplate;
     const dateValue=s.completedAt || s.startedAt;
-    const historical=s.programAssignmentId!==programData?.workoutAssignmentId || !templateId;
+    const historical=s.programAssignmentId!==programData?.workoutAssignmentId || !templateId || s.sourceDayNumber == null;
     return { id:s.id,templateId,templateName:template?.name || "Workout",weekNumber:s.weekNumber,status:s.status,
-      href: historical ? `/workouts?history=${s.id}#workout-history-${s.id}` : `/workouts/${templateId}?week=${s.weekNumber}`,
+      href: historical ? `/workouts?history=${s.id}#workout-history-${s.id}` : `/workouts/${templateId}?week=${s.weekNumber}&day=${s.sourceDayNumber}`,
       dateLabel:dateValue?dateValue.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:organization.timezone}):"Logged",
       completedExercises:s.results.filter(r=>r.completed).length,totalExercises:template?._count.exercises || s.results.length,painLevel:s.painLevel };
   });

@@ -541,7 +541,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   })));
   assert(secondSession.scheduleDayCoverage?.["2"]?.length === 7,"Second workout was actually synced to the assigned athlete");
   // The athlete has already logged the first workout in the same week.
-  await prisma.workoutSession.create({data:{programAssignmentId:active.id,assignedWorkoutTemplateId:firstSession.id,weekNumber:2,status:"COMPLETED",completedAt:new Date()}});
+  await prisma.workoutSession.create({data:{programAssignmentId:active.id,assignedWorkoutTemplateId:firstSession.id,weekNumber:2,sourceDayNumber:((new Date(today+"T12:00:00Z").getUTCDay()+6)%7+1),status:"COMPLETED",completedAt:new Date()}});
   await prisma.programAssignment.updateMany({where:{clientId:selected.id,id:{not:active.id}},data:{status:"COMPLETED"}});
   // Keep the synthetic chronology honest: the previously completed workout
   // plan ended before this deliberately backdated replacement began.

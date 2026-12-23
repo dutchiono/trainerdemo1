@@ -116,6 +116,7 @@ function buildInitialDrafts(
 export function ClientWorkoutExperience({
   assignmentId,
   weekNumber,
+  sourceDayNumber,
   durationWeeks,
   phaseName,
   template,
@@ -127,6 +128,7 @@ export function ClientWorkoutExperience({
 }: {
   assignmentId: string;
   weekNumber: number;
+  sourceDayNumber?: number;
   durationWeeks: number;
   phaseName: string;
   template: ClientWorkoutTemplate;
@@ -336,6 +338,7 @@ export function ClientWorkoutExperience({
         assignmentId,
         templateId: template.id,
         weekNumber,
+        sourceDayNumber,
         status,
         ...(canShareOptionalData ? { painLevel, notes: sessionNotes } : {}),
         results,
@@ -1106,7 +1109,7 @@ export function ClientWorkoutExperience({
           </Link>
 
           <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-field-mist">
-            Week {weekNumber} of {durationWeeks} · {template.dayLabel}
+            Week {weekNumber} of {durationWeeks} · {template.dayLabel}{sourceDayNumber ? ` · Original day: ${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][sourceDayNumber-1]}` : ""}
           </span>
         </div>
 

@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       const displacedSource = displaced[0];
       const sourceDays = [payload.sourceDayNumber,...(displacedSource!==undefined ? [displacedSource] : [])];
       const protectedTemplates = revision.templates.filter(t=>t.scheduledDays.some(day=>sourceDays.includes(day)));
-      if (assignment.workoutSessions.some(s=>protectedTemplates.some(t=>t.id===(s.assignedWorkoutTemplateId||s.workoutTemplateId)) && (workoutStatusBlocksMove(s.status) || s._count.results>0 || s.startedAt || s.completedAt)))
+      if (assignment.workoutSessions.some(s=>protectedTemplates.some(t=>t.id===(s.assignedWorkoutTemplateId||s.workoutTemplateId) && (s.sourceDayNumber==null || sourceDays.includes(s.sourceDayNumber))) && (workoutStatusBlocksMove(s.status) || s._count.results>0 || s.startedAt || s.completedAt)))
         return NextResponse.json({ error: "Logged, completed, or in-progress workouts cannot be moved or swapped." }, { status: 409 });
       const routineDates = new Set<string>();
       for (const source of sourceDays) {
