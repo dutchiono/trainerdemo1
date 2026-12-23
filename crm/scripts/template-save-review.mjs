@@ -275,6 +275,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   // Saving already refreshes the active editor; don't race it with a second
   // same-URL navigation (WebKit aborts one navigation). Wait for saved state.
   await nutritionCard.getByText("1 serving", { exact: true }).waitFor();
+  await page.waitForFunction(()=>{const field=document.querySelector('input[name="proteinGrams"]');return field&&!field.closest("[inert]");});
   const protein = page.getByLabel("Protein (g)", { exact: true });
   await protein.fill("189");
   assert.equal(await protein.inputValue(), "189");
@@ -286,6 +287,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await expectDialog("/nutrition");
   await reviewApply(null, /Saving will update 2 of 2 active plans/);
   await confirm();
+  await page.waitForFunction(()=>{const field=document.querySelector('input[name="proteinGrams"]');return field&&field.defaultValue==="189"&&!field.closest("[inert]");});
   assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: nutrition.id } })).nutritionDefaults.proteinGrams, 189);
   assert.deepEqual(await snapshot(), macroBefore, "Effective-dated defaults do not rewrite original snapshots");
   const defaultOverrides = await prisma.programAssignmentOverride.findMany({
