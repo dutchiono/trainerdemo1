@@ -1,3 +1,4 @@
+import { occurrenceSession } from "@/lib/workout-occurrence";
 import { addDays, isoDayOfWeek, mondayOfWeek, assignmentWeekStart, assignmentDayDate } from "@/lib/calendar-day-key";
 export { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
@@ -83,6 +84,7 @@ export type ClientSavedSession = {
   id: string;
   templateId: string;
   weekNumber: number;
+  sourceDayNumber?: number | null;
   status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "SKIPPED";
   startedAt: string | null;
   completedAt: string | null;
@@ -181,9 +183,10 @@ export function buildWeekSlots(args: {
     const scheduled = args.templates.flatMap((item) => item.scheduledDays.map((sourceDayNumber) => ({ item, sourceDayNumber, ...movedDay(sourceDayNumber) })));
     const seen = new Set<string>();
     const workouts = scheduled.flatMap((item): ScheduledWorkout[] => {
-      if (item.targetDayNumber !== dayNumber || seen.has(item.item.id)) return [];
-      seen.add(item.item.id);
-      const session = args.sessions.find((saved) => saved.templateId === item.item.id && saved.weekNumber === args.weekNumber) || null;
+      const occurrenceKey = `${item.item.id}:${item.sourceDayNumber}`;
+      if (item.targetDayNumber !== dayNumber || seen.has(occurrenceKey)) return [];
+      seen.add(occurrenceKey);
+      const session = occurrenceSession(args.sessions.filter(saved=>saved.templateId===item.item.id&&saved.weekNumber===args.weekNumber),item.item.scheduledDays,item.sourceDayNumber);
       const status: ScheduledWorkout["status"] =
         session?.status === "COMPLETED" || session?.status === "IN_PROGRESS" || session?.status === "SKIPPED"
           ? session.status : isToday ? "TODAY" : isPast ? "MISSED" : "UPCOMING";
@@ -546,6 +549,7 @@ export async function getClientWorkspaceData(args: {
       id: workout.id,
       templateId: workout.assignedWorkoutTemplateId || workout.workoutTemplateId || "",
       weekNumber: workout.weekNumber,
+      sourceDayNumber: workout.sourceDayNumber,
       status: workout.status,
       startedAt: workout.startedAt?.toISOString() || null,
       completedAt: workout.completedAt?.toISOString() || null,

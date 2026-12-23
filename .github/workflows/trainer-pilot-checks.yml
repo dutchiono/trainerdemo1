@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - name: Test access, calendar, reminders and workout history
-        run: npx tsx --test src/lib/calendar-day-key.test.ts src/lib/assignment-snapshot.test.ts src/lib/effective-assignments.test.ts src/lib/client-access.test.ts src/lib/program-phases.test.ts src/lib/routine-schedule.test.ts src/lib/workout-history.test.ts src/lib/template-additions.test.ts src/lib/template-nutrition-targets.test.ts src/lib/template-nutrition-sync.test.ts src/lib/workout-sync-lineage.test.ts src/lib/workout-sync-server.test.ts src/lib/assigned-routine-resolution.test.ts tests/appointment-time.test.mjs tests/calendar-week.test.mjs tests/schedule-reminders.test.mjs
+        run: npx tsx --test src/lib/calendar-day-key.test.ts src/lib/assignment-snapshot.test.ts src/lib/effective-assignments.test.ts src/lib/client-access.test.ts src/lib/program-phases.test.ts src/lib/routine-schedule.test.ts src/lib/workout-history.test.ts src/lib/workout-occurrence.test.ts src/lib/template-additions.test.ts src/lib/template-nutrition-targets.test.ts src/lib/template-nutrition-sync.test.ts src/lib/workout-sync-lineage.test.ts src/lib/workout-sync-server.test.ts src/lib/assigned-routine-resolution.test.ts tests/appointment-time.test.mjs tests/calendar-week.test.mjs tests/schedule-reminders.test.mjs
       - name: Test reminder decisions and the actual PWA worker
         run: |
           npx tsx --test src/lib/reminder-push-policy.test.ts src/lib/coach-push-self-test.test.ts
@@ -116,11 +116,17 @@ jobs:
           while IFS= read -r path; do
             case "$path" in
               '') continue ;;
-              crm/prisma/migrations/20261220164000_workout_sync_lineage/migration.sql|crm/prisma/migrations/20261220220000_reminder_push/migration.sql|crm/prisma/migrations/20261221042500_reminder_delivery/migration.sql)
+              crm/prisma/migrations/20261220164000_workout_sync_lineage/migration.sql|crm/prisma/migrations/20261220220000_reminder_push/migration.sql|crm/prisma/migrations/20261221042500_reminder_delivery/migration.sql|crm/prisma/migrations/20261223225000_workout_occurrence_identity/migration.sql)
                 if git cat-file -e "$PILOT_BASE_SHA:$path" 2>/dev/null; then
                   echo "An applied migration must not change: $path" >&2; exit 1
                 fi
-                npx prisma db execute --config prisma7.config.ts --file "${path#crm/}" ;;
+                if [[ "$path" = crm/prisma/migrations/20261223225000_workout_occurrence_identity/migration.sql ]]; then
+                  npx prisma db execute --config prisma7.config.ts --file scripts/workout-occurrence-before.sql
+                  npx prisma db execute --config prisma7.config.ts --file "${path#crm/}"
+                  npx prisma db execute --config prisma7.config.ts --file scripts/workout-occurrence-after.sql
+                else
+                  npx prisma db execute --config prisma7.config.ts --file "${path#crm/}"
+                fi ;;
               *) echo "Unreviewed migration path: $path" >&2; exit 1 ;;
             esac
           done <<< "$migrations"

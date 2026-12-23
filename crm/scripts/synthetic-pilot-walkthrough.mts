@@ -115,6 +115,12 @@ try {
     await Promise.all([iv.close(), ia.close()]);
     await prisma.user.deleteMany({ where: { id: { in: [insightsAdmin.id, insightsAssistant.id] } } });
   }
+  const occurrenceAthlete=await createUser("occurrence-athlete@example.test","CLIENT");
+  const occurrenceContext=await browser.newContext(phone);
+  try {
+    const {verifyWorkoutOccurrences}=await import("./workout-occurrence-browser.mjs");
+    await verifyWorkoutOccurrences({origin,prisma,org,owner,athlete:occurrenceAthlete,context:occurrenceContext,loginAthlete:()=>login(occurrenceContext,occurrenceAthlete.email,"client")});
+  } finally { await occurrenceContext.close(); await prisma.user.delete({where:{id:occurrenceAthlete.id}}); }
   const { verifySyntheticTestAthlete } = await import("./synthetic-test-athlete-api.mjs");
   await verifySyntheticTestAthlete({origin, prisma, coach: cp, trainer: tc, outsider: oc, athlete: bc, ordinaryClientId: uninvited.id});
   pass("restricted coach test athletes: positive provenance, signed read-only preview, no login or payment, soft archive");

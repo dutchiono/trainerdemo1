@@ -591,6 +591,7 @@ model WorkoutSession {
   assignedWorkoutTemplateId String?
   assignedWorkoutTemplate   AssignedWorkoutTemplate? @relation(fields: [assignedWorkoutTemplateId], references: [id])
   weekNumber                Int                      @default(1)
+  sourceDayNumber           Int? // original ISO weekday; null preserves unattributed historic logs
   status                    WorkoutSessionStatus     @default(NOT_STARTED)
   scheduledFor              DateTime?
   startedAt                 DateTime?
@@ -601,7 +602,8 @@ model WorkoutSession {
   updatedAt                 DateTime                 @updatedAt
   results                   WorkoutExerciseResult[]
 
-  @@unique([programAssignmentId, workoutTemplateId, weekNumber])
+  @@unique([programAssignmentId, workoutTemplateId, weekNumber, sourceDayNumber], map: "WorkoutSession_source_occurrence_key")
+  @@unique([programAssignmentId, assignedWorkoutTemplateId, weekNumber, sourceDayNumber], map: "WorkoutSession_assigned_occurrence_key")
   @@index([programAssignmentId, assignedWorkoutTemplateId, weekNumber])
   @@index([programAssignmentId, status])
 }

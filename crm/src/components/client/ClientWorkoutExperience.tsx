@@ -116,6 +116,7 @@ function buildInitialDrafts(
 export function ClientWorkoutExperience({
   assignmentId,
   weekNumber,
+  sourceDayNumber,
   durationWeeks,
   phaseName,
   template,
@@ -127,6 +128,7 @@ export function ClientWorkoutExperience({
 }: {
   assignmentId: string;
   weekNumber: number;
+  sourceDayNumber?: number;
   durationWeeks: number;
   phaseName: string;
   template: ClientWorkoutTemplate;
@@ -336,6 +338,7 @@ export function ClientWorkoutExperience({
         assignmentId,
         templateId: template.id,
         weekNumber,
+        sourceDayNumber,
         status,
         ...(canShareOptionalData ? { painLevel, notes: sessionNotes } : {}),
         results,
