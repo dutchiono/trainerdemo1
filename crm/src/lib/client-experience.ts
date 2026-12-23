@@ -2,7 +2,8 @@ import { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 export { addDays, isoDayOfWeek, mondayOfWeek } from "@/lib/calendar-day-key";
 import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
-import { findNextNutritionChange, nutritionTemplateCategory, resolvedNutritionTargets, type NutritionTargets, type PersonalNutrition } from "@/lib/template-nutrition-targets";
+import type { Prisma } from "@/generated/prisma/client";
+import { effectiveNutritionField, findNextNutritionChange, nutritionFields, readNutritionTargets, nutritionTemplateCategory, resolvedNutritionTargets, type NutritionTargets, type PersonalNutrition } from "@/lib/template-nutrition-targets";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { resolveAssignedRoutines } from "@/lib/assigned-routine-resolution";
 import { prisma } from "@/lib/prisma";
@@ -211,6 +212,17 @@ export function buildWeekSlots(args: {
 const currentAssignmentWhere = (today: string) => ({ status: "ACTIVE", startsOn: { lte: new Date(today + "T23:59:59Z") } }) as const;
 const currentAssignmentOrder = { startsOn: "desc" } as const;
 
+const coachNutritionAssignmentSelect = {
+      clientId: true, startsOn: true, endsOn: true, weekOffset: true, templateSnapshot: true,
+      program: { select: { durationWeeks: true } },
+      nutritionProgram: { select: { nutritionDefaults: true } },
+      overrides: {
+        where: { targetId: null, category: { in: ["NUTRITION", nutritionTemplateCategory] } },
+        select: { id: true, category: true, field: true, targetId: true, value: true, action: true, scope: true, weekNumber: true, effectiveOn: true, createdAt: true, revision: true },
+      },
+    } satisfies Prisma.ProgramAssignmentSelect;
+type CoachNutritionAssignment = Prisma.ProgramAssignmentGetPayload<{ select: typeof coachNutritionAssignmentSelect }>;
+
 /** Coach client detail needs the same macro context as Today, not the full athlete workspace. */
 export async function getCoachNutritionSummary(args: {
   organizationId: string; clientId: string; timezone: string; personal: PersonalNutrition | null;
@@ -219,27 +231,44 @@ export async function getCoachNutritionSummary(args: {
   const assignment = await prisma.programAssignment.findFirst({
     where: { ...currentAssignmentWhere(today), clientId: args.clientId, client: { organizationId: args.organizationId } },
     orderBy: currentAssignmentOrder,
-    select: {
-      startsOn: true, endsOn: true, weekOffset: true, templateSnapshot: true,
-      program: { select: { durationWeeks: true } },
-      nutritionProgram: { select: { nutritionDefaults: true } },
-      overrides: {
-        where: { targetId: null, category: { in: ["NUTRITION", nutritionTemplateCategory] } },
-        select: { id: true, category: true, field: true, targetId: true, value: true, action: true, scope: true, weekNumber: true, effectiveOn: true, createdAt: true, revision: true },
-      },
-    },
+    select: coachNutritionAssignmentSelect,
   });
-  if (!assignment) return { targets: resolvedNutritionTargets(null, args.personal, [], today, 1) };
+  return coachNutritionSummary(assignment, args.personal, today);
+}
+
+/** List view uses exactly the same active assignment/target resolver, in one batch. */
+export async function getCoachAthleteNutritionTargets(args: {
+  organizationId: string; timezone: string; clients: { id: string; nutritionPlan: PersonalNutrition | null }[];
+}) {
+  if (!args.clients.length) return new Map<string, NutritionTargets>();
+  const today = zonedDateKey(new Date(), args.timezone);
+  const assignments = await prisma.programAssignment.findMany({
+    where: { ...currentAssignmentWhere(today), clientId: { in: args.clients.map(client => client.id) }, client: { organizationId: args.organizationId } },
+    orderBy: currentAssignmentOrder,
+    distinct: ["clientId"],
+    select: coachNutritionAssignmentSelect,
+  });
+  const byClient = new Map(assignments.map(assignment => [assignment.clientId, assignment]));
+  return new Map(args.clients.map(client => [client.id, coachNutritionSummary(byClient.get(client.id) ?? null, client.nutritionPlan, today, false).targets]));
+}
+function coachNutritionSummary(assignment: CoachNutritionAssignment | null, personal: PersonalNutrition | null, today: string, includeFuture = true) {
+  if (!assignment) return {
+    targets: resolvedNutritionTargets(null, personal, [], today, 1),
+    inheritedTargets: resolvedNutritionTargets(null, personal, [], today, 1, true),
+    programFields: [],
+  };
   const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
   const durationWeeks = nutritionAssignmentDuration(snapshot, assignment.program.durationWeeks);
   const week = currentAssignmentWeek(assignment, today, durationWeeks);
   const defaults = nutritionAssignmentDefaults(snapshot, assignment.nutritionProgram);
-  const targets = resolvedNutritionTargets(defaults, args.personal, assignment.overrides, today, week);
+  const targets = resolvedNutritionTargets(defaults, personal, assignment.overrides, today, week);
   return {
     targets,
-    nextChange: findNextNutritionChange({ defaults, personal: args.personal, overrides: assignment.overrides,
+    inheritedTargets: resolvedNutritionTargets(defaults, personal, assignment.overrides, today, week, true),
+    programFields: nutritionFields.filter(field => effectiveNutritionField({ defaults: readNutritionTargets(defaults), personal: personal, overrides: assignment.overrides, day: today, week, field }).source === "program"),
+    nextChange: includeFuture ? findNextNutritionChange({ defaults, personal: personal, overrides: assignment.overrides,
       startsOn: assignment.startsOn, endsOn: assignment.endsOn, weekOffset: assignment.weekOffset,
-      durationWeeks, today, currentTargets: targets }),
+      durationWeeks, today, currentTargets: targets }) : undefined,
   };
 }
 

@@ -2,13 +2,12 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { calculateMacros } from "@/lib/nutrition";
 import { getCoachNutritionSummary } from "@/lib/client-experience";
-import { nutritionFields } from "@/lib/template-nutrition-targets";
+import { calculatedNutritionTargets, nutritionFields } from "@/lib/template-nutrition-targets";
 import { lockOptionalCoachingData, optionalCoachingDataEnabled, optionalDataBlocked } from "@/lib/optional-coaching-data";
 import { prisma } from "@/lib/prisma";
 
-const optionalNumber = z.union([z.number(), z.null()]).optional();
+const optionalNumber = z.union([z.number().finite().min(0).max(100000), z.null()]).optional();
 const schema = z.object({
   weightLb: z.number().positive().max(1000),
   heightIn: z.number().positive().max(120),
@@ -18,6 +17,7 @@ const schema = z.object({
   goal: z.enum(["FAT_LOSS", "RECOMP", "MAINTENANCE", "STRENGTH_GAIN"]),
   trainingDaysPerWeek: z.number().int().min(0).max(7),
   coachOverride: z.boolean(),
+  personalFields: z.array(z.enum(nutritionFields)).max(nutritionFields.length).optional(),
   caloriesTarget: optionalNumber,
   proteinGrams: optionalNumber,
   carbsGrams: optionalNumber,
@@ -38,16 +38,15 @@ export async function PUT(request: Request, context: { params: Promise<{ clientI
   if (!optionalCoachingDataEnabled(client)) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
 
   const value = parsed.data;
-  const calculated = calculateMacros({ weightLb: value.weightLb, heightIn: value.heightIn, age: value.age, sex: value.sex, activityLevel: value.activityLevel, goal: value.goal });
-  const targets = value.coachOverride
-    ? {
-        caloriesTarget: Math.round(value.caloriesTarget ?? calculated.calories),
-        proteinGrams: Math.round(value.proteinGrams ?? calculated.protein),
-        carbsGrams: Math.round(value.carbsGrams ?? calculated.carbs),
-        fatGrams: Math.round(value.fatGrams ?? calculated.fat),
-        waterOunces: Math.round(value.waterOunces ?? calculated.water),
-      }
-    : { caloriesTarget: calculated.calories, proteinGrams: calculated.protein, carbsGrams: calculated.carbs, fatGrams: calculated.fat, waterOunces: calculated.water };
+  const calculated = calculatedNutritionTargets(value);
+  // Older installed clients still send the all-or-none flag. New clients
+  // specify exactly which fields they personalize. Null means inherit only
+  // for a partially personalized plan; calculated fallback remains available.
+  const personalFields = new Set(value.personalFields ?? (value.coachOverride ? nutritionFields : []));
+  if (value.personalFields?.some(field => value[field] == null)) return NextResponse.json({ error: "Enter a value for every personal target." }, { status: 400 });
+  const targets = Object.fromEntries(nutritionFields.map(field => [field,
+    personalFields.size === 0 ? calculated[field] : personalFields.has(field) ? Math.round(value[field] ?? calculated[field]) : null,
+  ])) as Record<typeof nutritionFields[number], number | null>;
   const data = {
     weightLb: value.weightLb,
     heightIn: value.heightIn,
@@ -59,23 +58,37 @@ export async function PUT(request: Request, context: { params: Promise<{ clientI
     ...targets,
     schedule: value.schedule,
     notes: value.notes || null,
-    coachOverride: value.coachOverride,
+    coachOverride: personalFields.size > 0,
   };
 
-  const plan = await prisma.$transaction(async (tx) => {
-    if (!await lockOptionalCoachingData(tx, clientId)) return null;
+  const saved = await prisma.$transaction(async (tx) => {
+    if (!await lockOptionalCoachingData(tx, clientId)) return { status: "blocked" as const };
+    const existing = await tx.nutritionPlan.findUnique({ where: { clientId } });
+    // An old open PWA might send the previous all-or-none format. Do not
+    // silently widen or remove a newer field-specific override from it.
+    if (existing?.coachOverride && nutritionFields.some(field => existing[field] == null) && !value.personalFields) return { status: "stale" as const };
+    const same = existing && Number(existing.weightLb) === data.weightLb && Number(existing.heightIn) === data.heightIn &&
+      existing.age === data.age && existing.sex === data.sex && existing.activityLevel === data.activityLevel && existing.goal === data.goal &&
+      existing.trainingDaysPerWeek === data.trainingDaysPerWeek && existing.coachOverride === data.coachOverride &&
+      nutritionFields.every(field => existing[field] === data[field]) && JSON.stringify(existing.schedule ?? []) === JSON.stringify(data.schedule) &&
+      (existing.notes ?? null) === data.notes;
+    if (same && existing) return { status: "saved" as const, plan: existing };
     const current = await tx.nutritionPlan.upsert({ where: { clientId }, create: { clientId, ...data }, update: data });
     await tx.nutritionPlanHistory.create({ data: { clientId, ...data, createdById: session.user.id } });
-    return current;
+    await tx.auditEvent.create({ data: { organizationId: session.user.organizationId, actorId: session.user.id, action: "nutrition_plan.revised", entityType: "NutritionPlan", entityId: current.id, metadata: { clientId } } });
+    return { status: "saved" as const, plan: current };
   });
-  if (!plan) return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
-  await prisma.auditEvent.create({ data: { organizationId: session.user.organizationId, actorId: session.user.id, action: "nutrition_plan.revised", entityType: "NutritionPlan", entityId: plan.id, metadata: { clientId } } });
+  if (saved.status === "blocked") return NextResponse.json({ error: optionalDataBlocked }, { status: 403 });
+  if (saved.status === "stale") return NextResponse.json({ error: "Refresh the trainer app before editing these personal targets." }, { status: 409 });
+  const plan = saved.plan;
   let matchesEffective: boolean | null = null;
+  let effectiveTargets: Awaited<ReturnType<typeof getCoachNutritionSummary>>["targets"] | undefined;
   try {
     const effective = await getCoachNutritionSummary({ organizationId: session.user.organizationId, clientId, timezone: client.organization.timezone, personal: plan });
-    matchesEffective = nutritionFields.every(field => effective.targets[field] === targets[field]);
+    effectiveTargets = effective.targets;
+    matchesEffective = [...personalFields].every(field => effective.targets[field] === targets[field]);
   } catch {
     // The revision is committed; do not report a failed write because readback failed.
   }
-  return NextResponse.json({ ...targets, matchesEffective, updatedAt: plan.updatedAt.toISOString() });
+  return NextResponse.json({ ...targets, effectiveTargets, matchesEffective, updatedAt: plan.updatedAt.toISOString() });
 }

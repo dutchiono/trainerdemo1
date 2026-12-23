@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgramRoutineManager } from "@/components/ProgramRoutineManager";
+import { getCoachAthleteNutritionTargets } from "@/lib/client-experience";
 import { ProgramForm } from "@/components/ProgramForm";
 
 function nutritionDefaults(value: unknown) {
@@ -17,7 +18,7 @@ export default async function NutritionPage() {
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/coaching");
   const organizationId = session.user.organizationId;
-  const [programs, clients] = await Promise.all([
+  const [programs, clients, organization] = await Promise.all([
     prisma.program.findMany({
       where: {
         organizationId,
@@ -64,13 +65,18 @@ export default async function NutritionPage() {
             proteinGrams: true,
             carbsGrams: true,
             fatGrams: true,
-            updatedAt: true,
+            waterOunces: true,
+            coachOverride: true,
+            weightLb: true, heightIn: true, age: true, sex: true, activityLevel: true, goal: true,
           },
         },
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
+    prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } }),
   ]);
+  const effectiveTargets = await getCoachAthleteNutritionTargets({ organizationId, timezone: organization.timezone, clients });
+  const grams = (value: number | null | undefined) => value == null ? "—" : `${value}g`;
   return (
     <>
       <PageHeader
@@ -89,6 +95,7 @@ export default async function NutritionPage() {
       />
       <section className="mt-10">
         <h2 className="text-2xl font-black">Athlete targets</h2>
+        <p className="mt-1 text-sm text-field-muted">Today’s effective targets with template inheritance and personal adjustments.</p>
         <div className="mt-3 overflow-x-auto border-y border-field-line">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="text-xs uppercase text-field-muted">
@@ -102,27 +109,17 @@ export default async function NutritionPage() {
               </tr>
             </thead>
             <tbody>
-              {clients.map((client) => (
+              {clients.map((client) => {
+                const targets = effectiveTargets.get(client.id);
+                return (
                 <tr key={client.id} className="border-t border-field-line">
                   <td className="py-3 font-black">
                     {client.firstName} {client.lastName}
                   </td>
-                  <td>{client.nutritionPlan?.caloriesTarget || "—"}</td>
-                  <td>
-                    {client.nutritionPlan?.proteinGrams
-                      ? `${client.nutritionPlan.proteinGrams}g`
-                      : "—"}
-                  </td>
-                  <td>
-                    {client.nutritionPlan?.carbsGrams
-                      ? `${client.nutritionPlan.carbsGrams}g`
-                      : "—"}
-                  </td>
-                  <td>
-                    {client.nutritionPlan?.fatGrams
-                      ? `${client.nutritionPlan.fatGrams}g`
-                      : "—"}
-                  </td>
+                  <td>{targets?.caloriesTarget ?? "—"}</td>
+                  <td>{grams(targets?.proteinGrams)}</td>
+                  <td>{grams(targets?.carbsGrams)}</td>
+                  <td>{grams(targets?.fatGrams)}</td>
                   <td className="text-right">
                     <Link
                       href={`/clients/${client.id}#nutrition`}
@@ -132,7 +129,7 @@ export default async function NutritionPage() {
                     </Link>
                   </td>
                 </tr>
-              ))}
+              );})}
             </tbody>
           </table>
         </div>

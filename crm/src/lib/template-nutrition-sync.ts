@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { effectiveNutritionField, nutritionAddDays, nutritionDay, nutritionFields, nutritionLabels, nutritionTemplateCategory, nutritionWeek, readNutritionTargets, type NutritionField, type SharedNutritionValue } from "@/lib/template-nutrition-targets";
+import { effectiveNutritionField, nutritionFallback, nutritionAddDays, nutritionDay, nutritionFields, nutritionLabels, nutritionTemplateCategory, nutritionWeek, readNutritionTargets, type NutritionField, type SharedNutritionValue } from "@/lib/template-nutrition-targets";
 
 export type NutritionApplyRow = { field: NutritionField; effective: string; value: SharedNutritionValue; count: number; revision: number };
 type PlanInput = { assignmentId: string; clientId: string; startsOn: Date; endsOn: Date | null; durationWeeks: number | null; weekOffset: number; fromDate: string; frozen: unknown; previous: unknown; next: unknown };
@@ -21,7 +21,7 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   if (!durationWeeks || weekOffset !== 0 || effective > through) return { rows, changes, skips: [{ reason: "Outside this assignment’s dates or a custom offset plan", count: fields.length }] };
   const [overrides, personal, logs] = await Promise.all([
     tx.programAssignmentOverride.findMany({where: {programAssignmentId: assignmentId, category: {in: ["NUTRITION", nutritionTemplateCategory]}, targetId: null}}),
-    tx.nutritionPlan.findUnique({where: {clientId}, select: {coachOverride: true, caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, waterOunces: true}}),
+    tx.nutritionPlan.findUnique({where: {clientId}, select: {coachOverride: true, caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, waterOunces: true, weightLb: true, heightIn: true, age: true, sex: true, activityLevel: true, goal: true}}),
     tx.dailyCoachingLog.findMany({where: {clientId, kind: "NUTRITION", dayKey: {gte: effective, lte: through}, itemKey: {in: fields.map(field => "metric:" + field)}}, select: {dayKey: true, itemKey: true}}),
   ]);
   const logged = new Set(logs.map(log => log.dayKey + ":" + log.itemKey));
@@ -30,16 +30,23 @@ export async function planTemplateNutrition(tx: Prisma.TransactionClient, input:
   for (const field of fields) {
     const target = after[field] ?? null;
     const dates: string[] = [], excluded: string[] = [];
+    let retainsBaseline = false;
     for (let day = effective; day <= through; day = nutritionAddDays(day, 1)) {
       const old = effectiveNutritionField({defaults, personal, overrides, day, week: nutritionWeek(start, day, weekOffset), field});
-      if (old.custom) { customized++; continue; }
       if (logged.has(day + ":metric:" + field)) { loggedCount++; excluded.push(day); continue; }
-      if (old.value === (target ?? personal?.[field] ?? null)) { unchanged++; continue; }
+      if (old.custom) {
+        // Keep the template baseline current underneath a personal or
+        // assignment-specific target. Its visible value does not change.
+        // If personalization is removed later, current inherited values
+        // become available without reassigning or rewriting history.
+        customized++; retainsBaseline = true; continue;
+      }
+      if (old.value === (target ?? nutritionFallback(personal, field, true))) { unchanged++; continue; }
       dates.push(day);
     }
-    if (!dates.length) continue;
+    if (!dates.length && !retainsBaseline) continue;
     rows.push({field, effective, value: {target, through, excluded}, count: dates.length, revision: 1 + Math.max(0, ...overrides.filter(row => row.category === nutritionTemplateCategory && row.field === field).map(row => row.revision))});
-    changes.push({type: "edit", label: nutritionLabels[field] + ": " + displayTarget(before[field]) + " → " + displayTarget(target), count: dates.length, dates});
+    if (dates.length) changes.push({type: "edit", label: nutritionLabels[field] + ": " + displayTarget(before[field]) + " → " + displayTarget(target), count: dates.length, dates});
   }
   if (customized) skips.push({reason: "Client-specific nutrition targets were kept", count: customized});
   if (loggedCount) skips.push({reason: "Previously logged nutrition dates were kept", count: loggedCount});
