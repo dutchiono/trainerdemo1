@@ -12,6 +12,8 @@ import { DailyCoachingSection } from "@/components/client/DailyCoachingSection";
 import { WeekStrip } from "@/components/client/WeekStrip";
 import { ThemeToggleButton } from "@/components/client/ClientAppShell";
 import { ClientCoachingCalendar } from "@/components/client/ClientCoachingCalendar";
+import { effectiveAssignmentSelect } from "@/lib/effective-assignments";
+import { ownsMovableDate } from "@/lib/coaching-day-move";
 
 export default async function CoachingPage({
   searchParams,
@@ -50,6 +52,8 @@ export default async function CoachingPage({
   }
 
   const currentWeekSlots = programData?.currentWeekSlots || [];
+  const moveIdentities = session.user.role==="CLIENT" && programData?.workoutAssignmentId ? await prisma.programAssignment.findMany({where:{clientId:client.id},select:effectiveAssignmentSelect}) : [];
+  const movableDates = programData?.workoutAssignmentId ? currentWeekSlots.filter(slot=>ownsMovableDate(moveIdentities,programData.workoutAssignmentId!,slot.dateKey,todayKey)).map(slot=>slot.dateKey) : [];
   const completedCount = currentWeekSlots.filter(
     (slot) => slot.status === "COMPLETED",
   ).length;
@@ -199,6 +203,7 @@ export default async function CoachingPage({
             <ClientCoachingCalendar
               assignmentId={programData.workoutAssignmentId}
               weekNumber={programData.currentWeek}
+              movableDates={movableDates}
               slots={programData.currentWeekSlots}
               nutritionByDate={programData.nutritionTargetsByDate}
               routinesByDate={programData.routinesByDate}

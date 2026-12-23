@@ -96,6 +96,12 @@ try {
       await verifyClientLifecycle({origin,prisma,org,admin:insightsAdmin,adminContext:iv,athlete:lifecycleAthlete,athleteContext:lifecycleContext,timezone,loginAthlete:()=>login(lifecycleContext,lifecycleAthlete.email,"client")});
       pass("Existing client lifecycle: direct roster and client-program entry, coach assignment, independent templates, future rollover and correct log lineage");
     } finally { await lifecycleContext.close(); await prisma.user.delete({where:{id:lifecycleAthlete.id}}); }
+    const moveAthlete = await createUser("move-athlete@example.test","CLIENT");
+    const moveContext = await browser.newContext(phone), movePreview = await browser.newContext(phone);
+    try {
+      const {verifyCoachingDayMoves}=await import("./coaching-day-move-browser.mjs");
+      await verifyCoachingDayMoves({origin,prisma,org,admin:insightsAdmin,adminContext:iv,athlete:moveAthlete,athleteContext:moveContext,unauthorizedContexts:[iv,tc,ia,oc],otherAthleteContext:bc,previewContext:movePreview,timezone,loginAthlete:()=>login(moveContext,moveAthlete.email,"client"),loginPreview:()=>login(movePreview,insightsAdmin.email)});
+    } finally { await Promise.all([moveContext.close(),movePreview.close()]); await prisma.user.delete({where:{id:moveAthlete.id}}); }
     const { verifyInsightsSql } = await import("./insights-sql-browser.mjs");
     await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, assistantBrowser: ia, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
     const { verifyReminderInsightsBrowser } = await import("./reminder-insights-browser.mjs");
