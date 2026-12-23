@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       },
     });
     const currentSession = occurrenceSession(matchingSessions, days, sourceDayNumber);
-    const sessionData = { sourceDayNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? now : null };
+    const sessionData = { sourceDayNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "IN_PROGRESS" ? now : undefined, completedAt: parsed.data.status === "COMPLETED" ? (currentSession?.status === "COMPLETED" && currentSession.completedAt ? currentSession.completedAt : now) : null };
     const current = currentSession
       ? await tx.workoutSession.update({ where: { id: currentSession.id }, data: sessionData })
       : await tx.workoutSession.create({ data: { programAssignmentId: assignment.id, workoutTemplateId: sourceTemplate?.id || null, assignedWorkoutTemplateId: assignedTemplate?.id || null, weekNumber: parsed.data.weekNumber, sourceDayNumber, status: parsed.data.status, ...optionalWorkoutFields(optionalAllowed, { painLevel: parsed.data.painLevel, notes: parsed.data.notes || null }), startedAt: parsed.data.status === "SKIPPED" ? null : now, completedAt: parsed.data.status === "COMPLETED" ? now : null } });
