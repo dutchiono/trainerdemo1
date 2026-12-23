@@ -19,7 +19,8 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await help.count(), 1, page.url());
     assert.equal(await style(help, "position"), "static", page.url());
     assert.equal(await help.innerText(), "Help");
-    assert((await help.boundingBox()).height >= 44);
+    const box = await help.boundingBox();
+    assert(box && box.height >= 44, `Help touch target ${box?.height}px on ${page.url()}`);
     assert.equal(await page.locator(".workspace-guide-fab").count(), 0);
     // First-run guides are modal by design; dismiss one if it is open.
     const skip = page.getByRole("button", { name: "Skip guide" });

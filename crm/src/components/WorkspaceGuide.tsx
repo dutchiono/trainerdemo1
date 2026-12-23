@@ -65,7 +65,7 @@ export function WorkspaceGuide({ mode, accountId, autoStart = true }: { mode: ke
         data-guide-mode={mode}
         title={`Restart ${mode} guide`}
         onClick={start}
-        className="inline-flex min-h-11 items-center justify-center rounded-full border border-field-muted bg-field-mist px-4 text-sm font-bold text-field-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-field-forest"
+        className="inline-flex min-h-12 items-center justify-center rounded-full border border-field-muted bg-field-mist px-4 text-sm font-bold text-field-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-field-forest"
       >
         Help
       </button>
