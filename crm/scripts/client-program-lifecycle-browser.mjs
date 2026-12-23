@@ -93,6 +93,16 @@ export async function verifyClientLifecycle({origin,prisma,org,admin,adminContex
     assert.equal((await prisma.programAssignment.findUniqueOrThrow({where:{id:workoutId}})).status,"ACTIVE");
     await coach.reload();
     await coach.getByRole("region",{name:"Client programs"}).getByText(/Next:/).waitFor();
+    const history = coach.locator("#program-history");
+    await history.locator("article").filter({hasText:"Lifecycle Habit One"}).getByText("Past program",{exact:true}).waitFor();
+    await history.locator("article").filter({hasText:"Lifecycle Habit One"}).getByText(/Habit: replaced/).waitFor();
+    await history.locator("article").filter({hasText:"Lifecycle Habit Two"}).getByText("Current",{exact:true}).waitFor();
+    await history.locator("article").filter({hasText:"Lifecycle Workout Two"}).getByText("Upcoming",{exact:true}).waitFor();
+    await coach.goto(origin+"/client-editor");
+    const oldHabit=coach.getByRole("row").filter({hasText:"Lifecycle Fixture"}).filter({hasText:"Lifecycle Habit One"});
+    await oldHabit.getByText("Past program",{exact:true}).waitFor();
+    await oldHabit.getByText("Habit: replaced",{exact:true}).waitFor();
+    await coach.goto(origin+"/clients/"+fixture.id);
     assert.equal(await prisma.programAssignment.count({where:{clientId:fixture.id}}),6);
     await view.goto(origin+"/workouts");
     await view.getByText("Next workout program",{exact:true}).waitFor();

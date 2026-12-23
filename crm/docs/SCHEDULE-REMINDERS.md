@@ -1,15 +1,17 @@
-# Athlete schedule reminders
+# Athlete reminders
 
-The in-app reminder is a "Within 24 hours" label on an athlete's existing upcoming appointment row. It is not another copy of that appointment and does not subscribe anyone to anything. The dashboard view is computed from the current calendar records available to the signed-in athlete (or the coach explicitly previewing that athlete). The reminder window is elapsed time, not a wall-clock comparison, and appointment times are labeled in the organization's timezone. Reloading the dashboard after the coach edits or cancels an appointment shows its current state; there is no background refresh or operating-system notification in this version.
+The existing app sends program reminders from real coaching records, not a separate notification builder. The athlete's **You → Notifications** setting enables or disables reminders per device with explicit consent. Inactive athletes cannot enable reminders, but can disable an existing subscription. Staff preview is read-only and does not subscribe an athlete's device.
 
-## Dashboard integration
+## What is sent
 
-The athlete dashboard projects its already athlete-scoped calendar records through `getAthleteUpcomingSchedule` and shows the three earliest appointments above the collapsed goals section. The calendar query excludes past, non-scheduled and blocked records before applying its limit. The agenda link stays visible when no appointments are scheduled.
+- Daily program reminders use existing eligible, unfinished workouts, nutrition/habits (subject to optional-data consent) and weekly check-ins. Completed items are skipped. Daily digest scheduling uses the configured local reminder window.
+- Coaching appointment reminders use the existing appointment schedule and revalidate cancellation, timing and eligibility before dispatch. No private coaching detail is included on the lock screen. Notification taps open the secured Today page.
+- The Today agenda shows existing upcoming appointments; never create a duplicate appointment or reminder-making workflow.
 
-Run `node --test tests/schedule-reminders.test.mjs` with Node 22.18+.
+## What coaches can verify
 
-## Out-of-app delivery is a separate follow-up
+Authorized owner/admin users can inspect reminder attempts in Insights and the client's program reminders card. Provider accepted/sent is not a confirmed device receipt. Opened means a recorded tap. Completed afterward means the relevant coaching record was completed later, not proven causality. A private coach delivery test from Test accounts is kept out of athlete analytics. The athlete's local notification test checks device display only.
 
-No notification worker, preference persistence, push subscription, or email delivery is enabled. Decide which channels to offer before implementing them. Each channel should default off and require explicit athlete opt-in. Keep external content generic (e.g. "You have an upcoming appointment") and link to the protected app. If added, Web Push should request browser permission only after the athlete chooses it; install steps and permission behavior need real Android/iPhone validation before launch.
+## Acceptance
 
-An external delivery design should use an outbox with a unique key for the event, scheduled start, recipient and channel. A database transaction should mark obsolete pending rows when appointment status, start, or assignment changes. The worker should atomically claim due entries, revalidate the current event/assignment and opt-in just before sending, and skip overdue starts and opted-out users. Test with a recording fake sink and synthetic accounts: repeat runs, retry after a temporary error, schedule change, cancellation, opt-out, and reassignment. Production should use provider-supported idempotency when available; retries across a crash after a provider accepted a send must not be represented as guaranteed exactly-once without it. A message already delivered cannot be taken back when the coach cancels after delivery.
+CI uses disposable data and simulated push/browser permission, verifies role and consent checks, opt-out, schedule lifecycle, deduplication, and analytics. Physical Android Chrome and iPhone/iPad Home Screen install, foreground/relaunch update, and real server-to-device delivery still require actual-device confirmation. The app fetches the network on document navigation; an already open view may remain on its old build until navigation or relaunch. On iOS, web push requires a supported Home Screen web app. No reinstall is required for normal code updates.

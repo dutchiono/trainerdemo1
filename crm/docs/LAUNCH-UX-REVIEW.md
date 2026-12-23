@@ -1,5 +1,7 @@
 # Trainer launch UX review
 
+> Historical baseline review. The checklist below describes the earlier fixture and proposed work, not the current deployed behavior. See [Jon's Builder Guide](JON-BUILDER-GUIDE.md) and [Athlete reminders](SCHEDULE-REMINDERS.md) for the current workflow and regression requirements.
+
 The launch target is a website and installable home-screen experience, not an app-store app. Keep billing/domain work out of this pass.
 
 ## Acceptance exercised locally
