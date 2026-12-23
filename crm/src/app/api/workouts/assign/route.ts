@@ -64,8 +64,8 @@ export async function POST(request: Request) {
     return await prisma.$transaction(async (tx) => {
       const [client, templates] = await Promise.all([
         tx.client.findFirst({
-          where: { id: parsed.data.clientId, organizationId, ...(actor.role==="TRAINER" ? {assignedTrainerId:actor.id} : {}) },
-          select: { id: true },
+          where: { id: parsed.data.clientId, organizationId },
+          select: { id: true,assignedTrainerId:true },
         }),
         tx.program.findMany({
           where: { id: { in: templateIds }, organizationId, status: "ACTIVE" },
@@ -101,6 +101,7 @@ export async function POST(request: Request) {
           !(await availableTestAthletes(tx,organizationId,client.id)).length)
           return NextResponse.json({error:"This test assignment is not available."},{status:403});
       }
+      if (actor.role==="TRAINER" && client.assignedTrainerId!==actor.id) return NextResponse.json({error:"Client or template not found"},{status:404});
       const selectedKinds = [
         [parsed.data.workoutProgramId || parsed.data.programId, "WORKOUT"],
         [parsed.data.nutritionProgramId, "NUTRITION"],
