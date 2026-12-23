@@ -17,7 +17,7 @@ export default async function DashboardPage() {
   const view = await getViewMode(session.user.role);
 
   if (view.clientView) {
-    const { organization, todayKey, currentWeekMonday, client, programData } = await getClientWorkspaceData({
+    const { organization, todayKey, currentWeekMonday, client, programData, workoutCalendar } = await getClientWorkspaceData({
       organizationId: session.user.organizationId,
       userId: session.user.id,
       role: session.user.role,
@@ -43,7 +43,7 @@ export default async function DashboardPage() {
       day: "numeric",
     }).format(new Date());
 
-    const currentWeekSlots = programData?.currentWeekSlots || [];
+    const currentWeekSlots = programData?.currentWeekSlots ?? workoutCalendar?.currentWeekSlots ?? [];
     const todaySlot = currentWeekSlots.find((slot) => slot.isToday) || null;
     const plannedWorkouts = currentWeekSlots.flatMap((slot) => slot.workouts);
     const missedWorkouts = plannedWorkouts.filter((workout) => workout.status === "MISSED");
@@ -140,9 +140,13 @@ export default async function DashboardPage() {
         dayKey={todayKey}
         canLogDaily={session.user.role === "CLIENT" && Boolean(client.optionalCoachingDataOptInAt)}
         showProgramReminderSettings={session.user.role === "CLIENT" && !view.previewClientId}
+        remindersActive={client.status === "ACTIVE"}
+        hasWorkoutAssignment={Boolean(programData?.workoutAssignmentId)}
+        hasCoachingPlan={Boolean(programData) || dailyPlan.items.length > 0}
         showDailyPrivacyNotice={session.user.role === "CLIENT" && !client.optionalCoachingDataOptInAt}
         currentWeek={programData?.currentWeek || 1}
         durationWeeks={programData?.durationWeeks || 1}
+        currentWorkoutAssignmentId={programData?.workoutAssignmentId ?? null}
         phaseName={programData?.phaseName || null}
         phaseGoal={programData?.phaseGoal || null}
         todaySlot={todaySlot}

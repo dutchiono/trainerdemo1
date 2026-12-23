@@ -275,6 +275,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   // Saving already refreshes the active editor; don't race it with a second
   // same-URL navigation (WebKit aborts one navigation). Wait for saved state.
   await nutritionCard.getByText("1 serving", { exact: true }).waitFor();
+  await page.waitForFunction(()=>{const field=document.querySelector('input[name="proteinGrams"]');return field&&!field.closest("[inert]");});
   const protein = page.getByLabel("Protein (g)", { exact: true });
   await protein.fill("189");
   assert.equal(await protein.inputValue(), "189");
@@ -286,6 +287,7 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await expectDialog("/nutrition");
   await reviewApply(null, /Saving will update 2 of 2 active plans/);
   await confirm();
+  await page.waitForFunction(()=>{const field=document.querySelector('input[name="proteinGrams"]');return field&&field.defaultValue==="189"&&!field.closest("[inert]");});
   assert.equal((await prisma.program.findUniqueOrThrow({ where: { id: nutrition.id } })).nutritionDefaults.proteinGrams, 189);
   assert.deepEqual(await snapshot(), macroBefore, "Effective-dated defaults do not rewrite original snapshots");
   const defaultOverrides = await prisma.programAssignmentOverride.findMany({
@@ -376,6 +378,8 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   await athlete.goto(origin + "/coaching?section=nutrition");
   await athlete.getByTestId("weekly-nutrition-carbsGrams").getByText(/160 g/).first().waitFor();
   await athlete.getByTestId("weekly-nutrition-proteinGrams").getByText(/161 g/).first().waitFor();
+  const { verifyHistoricalNutritionBrowser } = await import("./historical-nutrition-browser.mjs");
+  await verifyHistoricalNutritionBrowser({ athlete, prisma, origin, clientId:selected.id, assignmentId:na.id, today, report });
   // Save a real linked template change after the direct custom edit.
   await editTemplate("/nutrition", nutrition, nutritionRoutine);
   const selectedRow = page.getByRole("row").filter({ has: page.getByText("Selected Reviewfixture", { exact: true }) });
@@ -573,4 +577,6 @@ export async function verifyTemplateSaveReview({ page, prisma, origin, organizat
   const stillLogged=await prisma.workoutSession.findMany({where:{programAssignmentId:active.id}});
   assert.deepEqual(stillLogged.map(x=>[x.assignedWorkoutTemplateId,x.status]),[[firstSession.id,"COMPLETED"]]);
   report("a real synced same-day workout is visible and separately selectable in Today and Week; opening it never duplicates the completed workout");
+  const { verifyOffsetTemplateSync } = await import("./offset-template-sync-browser.mjs");
+  await verifyOffsetTemplateSync({ page, prisma, origin, organizationId, timezone, report });
 }

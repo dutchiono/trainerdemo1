@@ -15,9 +15,9 @@ export function ClientProgramForm({
   fixedClient = false,
 }: {
   clients: { id: string; name: string }[];
-  workoutPrograms: { id: string; name: string }[];
-  nutritionPrograms: { id: string; name: string }[];
-  habitPrograms: { id: string; name: string }[];
+  workoutPrograms: { id: string; name: string; durationWeeks: number | null }[];
+  nutritionPrograms: { id: string; name: string; durationWeeks: number | null }[];
+  habitPrograms: { id: string; name: string; durationWeeks: number | null }[];
   today: string;
   defaultClientId?: string;
   testAccountId?: string;
@@ -27,6 +27,12 @@ export function ClientProgramForm({
   const [open, setOpen] = useState(fixedClient);
   const [message, setMessage] = useState("");
   const [saving,setSaving] = useState(false);
+  const [offsetMax,setOffsetMax] = useState(259);
+  const programs = [...workoutPrograms,...nutritionPrograms,...habitPrograms];
+  function maximumOffset(values: Record<string, FormDataEntryValue>) {
+    const chosen = programs.filter(program => [values.workoutProgramId,values.nutritionProgramId,values.habitProgramId].includes(program.id));
+    return chosen.length ? Math.min(...chosen.map(program => Math.max(1,Math.min(260,program.durationWeeks||1))-1)) : 259;
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -34,6 +40,9 @@ export function ClientProgramForm({
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
     if (!values.workoutProgramId && !values.nutritionProgramId && !values.habitProgramId) { setMessage("Choose at least one workout, nutrition or habit template."); setSaving(false); return; }
+    const offset = Number(values.weekOffset);
+    const max = maximumOffset(values);
+    if (!Number.isInteger(offset) || offset < 0 || offset > max) {setMessage(`Starting week offset must be between 0 and ${max} for all selected templates.`);setSaving(false);return;}
     try {
     const response = await fetch("/api/workouts/assign", {
       method: "POST",
@@ -49,6 +58,7 @@ export function ClientProgramForm({
     if (response.ok) {
       if (!fixedClient) setOpen(false);
       else form.reset();
+      setOffsetMax(259);
       router.refresh();
     }
     } catch { setMessage("Could not assign program. Please try again."); } finally { setSaving(false); }
@@ -68,6 +78,7 @@ export function ClientProgramForm({
   return (
     <form
       onSubmit={submit}
+      onChange={event => {setOffsetMax(maximumOffset(Object.fromEntries(new FormData(event.currentTarget))));setMessage("");}}
       className="mb-6 grid gap-2 border-y border-field-line py-4 md:grid-cols-2 xl:grid-cols-4"
     >
       {testAccountId && <input type="hidden" name="testAccountId" value={testAccountId} />}
@@ -146,12 +157,17 @@ export function ClientProgramForm({
       <input
         name="weekOffset"
         type="number"
+        min={0}
+        max={offsetMax}
+        step={1}
+        required
+        onInvalid={() => setMessage(`Starting week offset must be between 0 and ${offsetMax} for all selected templates.`)}
         defaultValue="0"
         aria-label="Starting week offset"
         title="Use 0 for week 1, 5 to begin at week 6"
         className="rounded-lg border border-field-stone px-3 py-2"
       /></label>
-      </div><p className="mt-2 text-xs text-field-muted">Track selects the athlete level. Starting week offset 0 starts at week 1; 5 starts at week 6.</p></details>
+      </div><p className="mt-2 text-xs text-field-muted">Track selects the athlete level. Starting week offset 0 starts at week 1; 5 starts at week 6. Allowed offset for the selected templates: 0–{offsetMax}.</p></details>
       <p className="text-sm text-field-muted md:col-span-2 xl:col-span-4">
         Select at least one template. Any combination of workout, nutrition, and
         habits is valid. The selected pillars begin on the effective date; other active pillars stay in place. You can choose a past or future date. The program changes phases automatically as calendar weeks pass.

@@ -113,6 +113,8 @@ export async function POST(request: Request) {
           { error: "One or more templates were selected from the wrong editor" },
           { status: 400 },
         );
+      const outsideDuration = templates.find(template => parsed.data.weekOffset >= Math.max(1, Math.min(260, template.durationWeeks || 1)));
+      if (outsideDuration) return NextResponse.json({error:`Starting week ${parsed.data.weekOffset + 1} is outside ${outsideDuration.name} (${outsideDuration.durationWeeks || 1} weeks). Choose an earlier week for all selected templates.`},{status:400});
       const workoutProgramId =
         parsed.data.workoutProgramId || parsed.data.programId || null;
       const startsOn = new Date(`${parsed.data.startsOn}T12:00:00Z`);

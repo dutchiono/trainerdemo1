@@ -4,6 +4,7 @@ import { assignedWorkoutWeek } from "@/lib/workout-sync-coverage";
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { effectiveNutritionField, findNextNutritionChange, nutritionFields, readNutritionTargets, nutritionTemplateCategory, resolvedNutritionTargets, type NutritionTargets, type PersonalNutrition } from "@/lib/template-nutrition-targets";
+import { nutritionTargetsForHistoricalDay, type PersonalNutritionRevision, type LoggedNutritionTarget } from "@/lib/historical-nutrition";
 import { groupHabitSchedule, type HabitScheduleGroup } from "@/lib/habit-schedule";
 import { resolveAssignedRoutines } from "@/lib/assigned-routine-resolution";
 import { prisma } from "@/lib/prisma";
@@ -94,6 +95,9 @@ export type ClientSavedSession = {
 export type ScheduledWorkout = {
   template: ClientWorkoutTemplate;
   session: ClientSavedSession | null;
+  assignmentId: string;
+  weekNumber: number;
+  dateKey: string;
   sourceDayNumber: number;
   moveMode: "WHOLE_DAY" | "WORKOUT_ONLY";
   status: Exclude<WeekDaySlot["status"], "REST">;
@@ -157,6 +161,7 @@ export function computeCurrentProgramWeek(startsOn: Date, todayKey: string, dura
 }
 
 export function buildWeekSlots(args: {
+  assignmentId: string;
   startsOn: Date;
   weekNumber: number;
   todayKey: string;
@@ -187,7 +192,7 @@ export function buildWeekSlots(args: {
       const status: ScheduledWorkout["status"] =
         session?.status === "COMPLETED" || session?.status === "IN_PROGRESS" || session?.status === "SKIPPED"
           ? session.status : isToday ? "TODAY" : isPast ? "MISSED" : "UPCOMING";
-      return [{template:item.item, session, status, sourceDayNumber:item.sourceDayNumber, moveMode:item.mode}];
+      return [{template:item.item, session, status, assignmentId:args.assignmentId, weekNumber:args.weekNumber, dateKey, sourceDayNumber:item.sourceDayNumber, moveMode:item.mode}];
     });
     // Preserve the original first source day for daily routines/check-ins.
     const first = workouts[0];
@@ -302,6 +307,8 @@ export async function getClientWorkspaceData(args: {
   weekNumber?: number;
   includeWorkoutHistory?: boolean;
   includeHabitSchedule?: boolean;
+  workoutPreviewDate?: string;
+  includeNutritionHistory?: boolean;
   now?: Date;
 }) {
   const [organization, exerciseLibrary] = await Promise.all([
@@ -331,6 +338,23 @@ export async function getClientWorkspaceData(args: {
       const row = effectivePillar(assignmentIdentities,pillar,day,todayKey);
       if (row) relevantIds.add(row.id);
     }
+  }
+  // A requested training week can intersect a queued next program or an
+  // earlier assignment. Hydrate all owners of its actual dates, not merely
+  // the program that happens to own Today.
+  const activeIdentity = assignmentPillars.map(pillar=>effectivePillar(assignmentIdentities,pillar,todayKey,todayKey)).find(Boolean);
+  if (activeIdentity && args.weekNumber !== undefined && Number.isInteger(args.weekNumber)) {
+    const pillar = assignmentPillars.find(p=>effectivePillar(assignmentIdentities,p,todayKey,todayKey)?.id===activeIdentity.id)!;
+    const week = Math.max(1,Math.min(pillarDuration(activeIdentity,pillar),args.weekNumber));
+    const start = addDays(assignmentWeekStart(assignmentDay(activeIdentity.startsOn),sundayBasedAssignment(activeIdentity)),(week-activeIdentity.weekOffset-1)*7);
+    for(let day=start;day<=addDays(start,6);day=addDays(day,1)) {
+      const row=effectivePillar(assignmentIdentities,"WORKOUT",day,todayKey);
+      if(row) relevantIds.add(row.id);
+    }
+  }
+  if(args.workoutPreviewDate) {
+    const row=effectivePillar(assignmentIdentities,"WORKOUT",args.workoutPreviewDate,todayKey);
+    if(row) relevantIds.add(row.id);
   }
   if (args.includeHabitSchedule) for (const row of assignmentIdentities) {
     const day = assignmentDay(row.startsOn);
@@ -404,11 +428,53 @@ export async function getClientWorkspaceData(args: {
   });
 
   if (!client) {
-    return { organization, todayKey, currentWeekMonday, client: null, programData: null };
+    return { organization, todayKey, currentWeekMonday, client: null, programData: null, workoutCalendar:null, workoutPreview:null, nutritionWeekTargets:null };
   }
 
   const libraryByName = new Map(exerciseLibrary.map((entry) => [entry.name.trim().toLowerCase(), entry]));
   const allAssignments = client.programAssignments;
+  // Only the weekly calendar and Nutrition tab need historical values. Bound
+  // reads to the displayed week plus the preceding snapshot; never load notes.
+  let nutritionRevisions: PersonalNutritionRevision[] = [];
+  let loggedNutritionTargets: LoggedNutritionTarget[] = [];
+  if (args.includeNutritionHistory && firstWeekDate < todayKey) {
+    // UTC midnight of the day before is earlier than the start of firstWeekDate
+    // in every IANA timezone. Exact date resolution is organization-local below.
+    const since = new Date(addDays(firstWeekDate,-1) + "T00:00:00Z");
+    const select = {
+      id: true, createdAt: true, coachOverride: true,
+      caloriesTarget: true, proteinGrams: true, carbsGrams: true, fatGrams: true, waterOunces: true,
+      weightLb: true, heightIn: true, age: true, sex: true, activityLevel: true, goal: true,
+    } as const;
+    const prior = await prisma.nutritionPlanHistory.findFirst({
+      where: { clientId: client.id, createdAt: { lt: since } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { createdAt: true },
+    });
+    const [history, logs] = await Promise.all([
+      prisma.nutritionPlanHistory.findMany({
+        where: { clientId: client.id, createdAt: { gte: prior?.createdAt ?? since, lte: now } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }], select,
+      }),
+      prisma.dailyCoachingLog.findMany({
+        where: { clientId: client.id, kind: "NUTRITION", dayKey: { gte: firstWeekDate, lt: todayKey },
+          itemKey: { in: nutritionFields.map(field => "metric:" + field) } },
+        orderBy: { id: "desc" }, select: { dayKey: true, itemKey: true, target: true },
+      }),
+    ]);
+    nutritionRevisions = history;
+    loggedNutritionTargets = logs;
+  }
+  const nutritionForDay = (day: string) => {
+    const selected = nutritionOwner(assignmentIdentities,day,todayKey);
+    const row = selected ? allAssignments.find(item => item.id === selected.id) ?? null : null;
+    const defaults = row ? nutritionAssignmentDefaults(parseAssignmentSnapshot(row.templateSnapshot),row.nutritionProgram) : null;
+    const week = row ? pillarWeek(row,day) : 1;
+    if (!args.includeNutritionHistory) return resolvedNutritionTargets(defaults,client.nutritionPlan,row?.overrides ?? [],day,week);
+    return nutritionTargetsForHistoricalDay({
+      defaults, current: client.nutritionPlan, overrides: row?.overrides ?? [], day, today: todayKey, week,
+      revisions: nutritionRevisions, logs: loggedNutritionTargets, localDay: date => zonedDateKey(date,organization.timezone),
+    });
+  };
   const loadedAssignment = (pillar: "WORKOUT" | "NUTRITION" | "HABIT", day: string) => {
     const selected = effectivePillar(assignmentIdentities,pillar,day,todayKey);
     return selected ? allAssignments.find(row => row.id === selected.id) ?? null : null;
@@ -426,13 +492,110 @@ export async function getClientWorkspaceData(args: {
     ? Math.max(1,Math.min(durationWeeks,pillarWeek(assignment,todayKey)))
     : 1;
   const requestedWeek = Math.max(1, Math.min(durationWeeks, args.weekNumber || currentWeek));
+  type FullAssignment = (typeof allAssignments)[number];
+  const workoutSourceFor=(row:FullAssignment)=>parseAssignmentSnapshot(row.templateSnapshot)?.workout || row.program;
   const revisions = workoutAssignment ? workoutSource?.workoutRevisions || [] : [];
-  const selectWorkoutWeek = (week:number) => {
-    if(!workoutAssignment || !assignment) return null;
-    const rows=assignment.assignedWorkoutTemplates;
-    return rows.length ? assignedWorkoutWeek(rows,assignment.trackKey,week) : selectPhaseForWeek(revisions,assignment.trackKey,week);
+  const selectWorkoutWeek = (row:FullAssignment|null,week:number) => {
+    if(!row) return null;
+    const rows=row.assignedWorkoutTemplates;
+    return rows.length ? assignedWorkoutWeek(rows,row.trackKey,week) : selectPhaseForWeek(workoutSourceFor(row).workoutRevisions||[],row.trackKey,week);
   };
-  const revision = selectWorkoutWeek(requestedWeek);
+  const revision = selectWorkoutWeek(workoutAssignment,requestedWeek);
+
+    const buildTemplates = (row:FullAssignment,week:number): ClientWorkoutTemplate[] => {
+      const workoutOverrides = resolvedOverrides(row.overrides, "WORKOUT", week);
+      return (selectWorkoutWeek(row,week)?.templates || []).map((template) => ({
+      id: template.id,
+      name: template.name,
+      dayLabel: template.dayLabel,
+      scheduledDays: template.scheduledDays,
+      sessionFocus: template.sessionFocus,
+      bodyFocus: template.bodyFocus,
+      purpose: template.purpose,
+      exercises: template.exercises.filter(e=>!("active" in e)||e.active).map((exercise, idx) => {
+        const lib = libraryByName.get(exercise.movement.trim().toLowerCase());
+        const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, week);
+        const movement = override.movement || exercise.movement;
+        const resolvedLib = libraryByName.get(movement.trim().toLowerCase()) || lib;
+        const value = (field: string, fallback: unknown) => workoutOverrides.has(`${exercise.id}:${field}`) ? workoutOverrides.get(`${exercise.id}:${field}`) : fallback;
+        return {
+          id: exercise.id,
+          movement: String(value("movement", movement)),
+          sets: value("sets", override.sets ?? exercise.sets) as string | null,
+          reps: value("reps", override.reps ?? exercise.reps) as string | null,
+          target: value("target", override.target ?? exercise.target) as string | null,
+          intensity: value("intensity", override.intensity ?? exercise.intensity) as string | null,
+          intensityDescription: value("intensityDescription", override.intensityDescription ?? exercise.intensityDescription) as string | null,
+          rest: value("rest", override.rest ?? exercise.rest) as string | null,
+          cues: value("cues", override.cues ?? exercise.cues) as string | null,
+          intent: value("intent", override.intent ?? exercise.intent) as string | null,
+          videoUrl: value("videoUrl", override.videoUrl ?? exercise.videoUrl ?? resolvedLib?.videoUrl ?? null) as string | null,
+          section: classifySection(movement, idx, resolvedLib?.role),
+        };
+      }),
+      }));
+    };
+
+    const sessionsFor = (row:FullAssignment, plannedMovement?:(exerciseId:string,week:number,loggedAt:Date)=>string|undefined): ClientSavedSession[] => row.workoutSessions.map((workout) => ({
+      id: workout.id,
+      templateId: workout.assignedWorkoutTemplateId || workout.workoutTemplateId || "",
+      weekNumber: workout.weekNumber,
+      status: workout.status,
+      startedAt: workout.startedAt?.toISOString() || null,
+      completedAt: workout.completedAt?.toISOString() || null,
+      painLevel: workout.painLevel,
+      notes: workout.notes || "",
+      results: workout.results.map((result) => ({
+        exerciseId: result.assignedWorkoutExerciseId || result.workoutExerciseId || "",
+        completed: result.completed,
+        actualSets: result.actualSets || "",
+        actualReps: result.actualReps || "",
+        plannedMovement: plannedMovement?.(result.assignedWorkoutExerciseId || result.workoutExerciseId || "", workout.weekNumber, result.updatedAt),
+        load: result.load || "",
+        rpe: result.rpe?.toString() || "",
+        rir: result.rir?.toString() || "",
+        notes: result.notes || "",
+        setLogs: parseSetLogs(result.setLogs),
+      })),
+    }));
+
+
+  // A mixed week may contain rows from different plans with different source
+  // weeks and week anchors. Construct each owner's seven days independently,
+  // then select only its effective calendar date. Session/template IDs stay
+  // tied to their original assignment; no logs, moves or templates are copied.
+  const slotCache = new Map<string,WeekDaySlot[]>();
+  const blankSlots = (start:string) => buildWeekSlots({assignmentId:"",startsOn:new Date(start+"T12:00:00Z"),weekNumber:1,sundayBased:isoDayOfWeek(start)===7,todayKey,templates:[],sessions:[]});
+  const slotForDate = (day:string):WeekDaySlot|null => {
+    const row = loadedAssignment("WORKOUT",day);
+    if(!row) return null;
+    const week=pillarWeek(row,day);
+    const key=row.id+":"+week;
+    let slots=slotCache.get(key);
+    if(!slots) {
+      slots=buildWeekSlots({
+        assignmentId:row.id,
+        startsOn:new Date(addDays(assignmentDay(row.startsOn),-row.weekOffset*7)+"T12:00:00Z"),
+        weekNumber:week,sundayBased:sundayBasedAssignment(row),todayKey,
+        templates:buildTemplates(row,week),sessions:sessionsFor(row),
+        dayMoves:row.coachingDayMoves.filter(move=>move.weekNumber===week),
+      });
+      slotCache.set(key,slots);
+    }
+    return slots.find(slot=>slot.dateKey===day)??null;
+  };
+  const projectWeek=(start:string)=>blankSlots(start).map(slot=>slotForDate(slot.dateKey)??slot);
+  const calendarStart=assignment ? assignmentWeekStart(todayKey,sundayBasedAssignment(assignment)) : currentWeekSunday;
+  const calendarSlots=projectWeek(calendarStart);
+  const requestedStart=assignment && requestedWeek!==currentWeek
+    ? addDays(assignmentWeekStart(assignmentDay(assignment.startsOn),sundayBasedAssignment(assignment)),(requestedWeek-assignment.weekOffset-1)*7)
+    : calendarStart;
+  const requestedCalendarSlots=requestedStart===calendarStart ? calendarSlots : projectWeek(requestedStart);
+  const workoutPreviewRow=args.workoutPreviewDate ? loadedAssignment("WORKOUT",args.workoutPreviewDate) : null;
+  const workoutPreview=workoutPreviewRow && args.workoutPreviewDate
+    ? {slot:slotForDate(args.workoutPreviewDate),programName:workoutSourceFor(workoutPreviewRow).name,
+       phaseName:selectWorkoutWeek(workoutPreviewRow,pillarWeek(workoutPreviewRow,args.workoutPreviewDate))?.phaseName||"Client program"}
+    : null;
 
   let programData: {
     assignmentId: string;
@@ -465,40 +628,8 @@ export async function getClientWorkspaceData(args: {
   if (assignment) {
 
 
-    const buildTemplates = (week:number): ClientWorkoutTemplate[] => {
-      const workoutOverrides = resolvedOverrides(assignment.overrides, "WORKOUT", week);
-      return (selectWorkoutWeek(week)?.templates || []).map((template) => ({
-      id: template.id,
-      name: template.name,
-      dayLabel: template.dayLabel,
-      scheduledDays: template.scheduledDays,
-      sessionFocus: template.sessionFocus,
-      bodyFocus: template.bodyFocus,
-      purpose: template.purpose,
-      exercises: template.exercises.filter(e=>!("active" in e)||e.active).map((exercise, idx) => {
-        const lib = libraryByName.get(exercise.movement.trim().toLowerCase());
-        const override = resolveWeekOverride<ExerciseWeekOverride>(exercise.weekOverrides, week);
-        const movement = override.movement || exercise.movement;
-        const resolvedLib = libraryByName.get(movement.trim().toLowerCase()) || lib;
-        const value = (field: string, fallback: unknown) => workoutOverrides.has(`${exercise.id}:${field}`) ? workoutOverrides.get(`${exercise.id}:${field}`) : fallback;
-        return {
-          id: exercise.id,
-          movement: String(value("movement", movement)),
-          sets: value("sets", override.sets ?? exercise.sets) as string | null,
-          reps: value("reps", override.reps ?? exercise.reps) as string | null,
-          target: value("target", override.target ?? exercise.target) as string | null,
-          intensity: value("intensity", override.intensity ?? exercise.intensity) as string | null,
-          intensityDescription: value("intensityDescription", override.intensityDescription ?? exercise.intensityDescription) as string | null,
-          rest: value("rest", override.rest ?? exercise.rest) as string | null,
-          cues: value("cues", override.cues ?? exercise.cues) as string | null,
-          intent: value("intent", override.intent ?? exercise.intent) as string | null,
-          videoUrl: value("videoUrl", override.videoUrl ?? exercise.videoUrl ?? resolvedLib?.videoUrl ?? null) as string | null,
-          section: classifySection(movement, idx, resolvedLib?.role),
-        };
-      }),
-      }));
-    };
-    const templates = buildTemplates(requestedWeek);
+    const templates = workoutAssignment ? buildTemplates(workoutAssignment,requestedWeek) : [];
+
 
     // Same-template workout history: resolve the movement prescribed for that
     // specific week, so a later movement override is not given the old load.
@@ -542,51 +673,12 @@ export async function getClientWorkspaceData(args: {
       }
     }
 
-    const sessions: ClientSavedSession[] = assignment.workoutSessions.map((workout) => ({
-      id: workout.id,
-      templateId: workout.assignedWorkoutTemplateId || workout.workoutTemplateId || "",
-      weekNumber: workout.weekNumber,
-      status: workout.status,
-      startedAt: workout.startedAt?.toISOString() || null,
-      completedAt: workout.completedAt?.toISOString() || null,
-      painLevel: workout.painLevel,
-      notes: workout.notes || "",
-      results: workout.results.map((result) => ({
-        exerciseId: result.assignedWorkoutExerciseId || result.workoutExerciseId || "",
-        completed: result.completed,
-        actualSets: result.actualSets || "",
-        actualReps: result.actualReps || "",
-        plannedMovement: plannedMovement(result.assignedWorkoutExerciseId || result.workoutExerciseId || "", workout.weekNumber, result.updatedAt),
-        load: result.load || "",
-        rpe: result.rpe?.toString() || "",
-        rir: result.rir?.toString() || "",
-        notes: result.notes || "",
-        setLogs: parseSetLogs(result.setLogs),
-      })),
-    }));
-
-    const workoutSlots = (slots: WeekDaySlot[]) => slots.map(slot => {
-      if (!workoutAssignment || effectivePillar(assignmentIdentities,"WORKOUT",slot.dateKey,todayKey)?.id === workoutAssignment.id) return slot;
-      return { ...slot, workouts: [], sourceDayNumber: null, template: null, session: null, status: "REST" as const };
-    });
-    const currentWeekSlots = workoutSlots(buildWeekSlots({
-      startsOn: new Date(addDays(assignmentDay(assignment.startsOn), -assignment.weekOffset * 7) + "T12:00:00Z"),
-      weekNumber: currentWeek,
-      sundayBased: sundayBasedAssignment(assignment),
-      todayKey,
-      templates: requestedWeek===currentWeek ? templates : buildTemplates(currentWeek),
-      sessions,
-      dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === currentWeek),
-    }));
-
-    const requestedWeekSlots = requestedWeek === currentWeek ? currentWeekSlots : workoutSlots(buildWeekSlots({
-      startsOn: new Date(addDays(assignmentDay(assignment.startsOn), -assignment.weekOffset * 7) + "T12:00:00Z"), weekNumber: requestedWeek, sundayBased: sundayBasedAssignment(assignment), todayKey, templates, sessions,
-      dayMoves: assignment.coachingDayMoves.filter((move) => move.weekNumber === requestedWeek),
-    }));
+    const sessions = workoutAssignment ? sessionsFor(workoutAssignment,plannedMovement) : [];
+    const currentWeekSlots = calendarSlots;
+    const requestedWeekSlots = requestedCalendarSlots;
 
     // Resolve routines against their own assignment and calendar week. Source IDs
     // keep daily logs and reminder completion joined to the correct record.
-    type FullAssignment = NonNullable<typeof assignment>;
     const routineCache = new Map<string, ReturnType<typeof resolveAssignedRoutines>>();
     const routinesFor = (row: FullAssignment) => {
       const existing = routineCache.get(row.id);
@@ -626,12 +718,6 @@ export async function getClientWorkspaceData(args: {
         return routineItems(item,pillar,slot.dateKey);
       })];
     })]));
-    const nutritionForDay = (day: string) => {
-      const selected = nutritionOwner(assignmentIdentities,day,todayKey);
-      const row = selected ? allAssignments.find(item => item.id === selected.id) ?? null : null;
-      const defaults = row ? nutritionAssignmentDefaults(parseAssignmentSnapshot(row.templateSnapshot),row.nutritionProgram) : null;
-      return resolvedNutritionTargets(defaults,client.nutritionPlan,row?.overrides ?? [],day,row ? pillarWeek(row,day) : 1);
-    };
     const habitSchedule = args.includeHabitSchedule ? groupHabitSchedule(allAssignments.flatMap(row => routinesFor(row).flatMap(routine => {
       const { week, day, date } = datesForRoutine(row,routine.dayOffset);
       const selected = effectivePillar(assignmentIdentities,"HABIT",date,todayKey);
@@ -678,5 +764,20 @@ export async function getClientWorkspaceData(args: {
     };
   }
 
-  return { organization, todayKey, currentWeekMonday, client, programData };
+  const workoutCalendar=workoutAssignment || calendarSlots.some(slot=>slot.workouts.length) || requestedCalendarSlots.some(slot=>slot.workouts.length)
+    ? {currentWeek:workoutAssignment?currentWeek:1,requestedWeek:workoutAssignment?requestedWeek:1,durationWeeks:workoutAssignment?durationWeeks:1,
+       programName:workoutAssignment?programData?.programName||"Training":"This week's training",
+       phaseName:workoutAssignment?programData?.phaseName||"Client program":"Calendar week",
+       phaseOverview:workoutAssignment?programData?.phaseOverview||null:null,phaseGoal:workoutAssignment?programData?.phaseGoal||null:null,
+       currentWeekSlots:calendarSlots,requestedWeekSlots:workoutAssignment?requestedCalendarSlots:calendarSlots,workoutAssignmentId:workoutAssignment?.id??null}
+    : null;
+  // Standalone personal nutrition and between-program weeks still have a
+  // real Sunday-through-Saturday calendar, not a blanket copy of today's values.
+  const nutritionWeekTargets = args.includeNutritionHistory
+    ? programData?.nutritionTargetsByDate ?? Object.fromEntries(Array.from({ length: 7 }, (_, i) => {
+        const day = addDays(currentWeekSunday,i);
+        return [day,nutritionForDay(day)];
+      }))
+    : null;
+  return { organization, todayKey, currentWeekMonday, client, programData,workoutCalendar,workoutPreview,nutritionWeekTargets };
 }

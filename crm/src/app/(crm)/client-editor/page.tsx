@@ -13,7 +13,7 @@ import {
   zonedDateKey,
   addDays, isoDayOfWeek,
 } from "@/lib/client-experience";
-import { pillarWeek, pillarDuration, assignmentDay } from "@/lib/effective-assignments";
+import { pillarWeek, pillarDuration, assignmentDisplayState } from "@/lib/effective-assignments";
 
 export default async function ClientEditorPage({
   searchParams,
@@ -24,6 +24,7 @@ export default async function ClientEditorPage({
   if (!session?.user) redirect("/login");
   if (session.user.role === "CLIENT") redirect("/dashboard");
   const organizationId = session.user.organizationId;
+  const canManagePrograms = ["OWNER","ADMIN","TRAINER"].includes(session.user.role);
   const { testAccount } = await searchParams;
   let fixture: Awaited<ReturnType<typeof availableTestAthletes>>[number] | null = null;
   if (testAccount !== undefined) {
@@ -48,6 +49,7 @@ export default async function ClientEditorPage({
         id: true,
         name: true,
         kind: true,
+        durationWeeks: true,
         nutritionDefaults: true,
         workoutRevisions: {
           where: { active: true },
@@ -125,7 +127,7 @@ export default async function ClientEditorPage({
         </span>
         <Link href="/test-accounts" className="font-semibold text-field-forest underline">Back to test accounts</Link>
       </div>}
-      <ClientProgramForm
+      {canManagePrograms && <ClientProgramForm
         defaultClientId={fixture?.id}
         testAccountId={fixture?.id}
         clients={clients.map((client) => ({
@@ -138,18 +140,18 @@ export default async function ClientEditorPage({
               (revision) => revision.templates.length > 0,
             ),
           )
-          .map(({ id, name }) => ({ id, name }))}
+          .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         nutritionPrograms={programs
           .filter(
             (program) =>
               program.kind === "NUTRITION",
           )
-          .map(({ id, name }) => ({ id, name }))}
+          .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         habitPrograms={programs
           .filter((program) => program.kind === "HABIT")
-          .map(({ id, name }) => ({ id, name }))}
+          .map(({ id, name, durationWeeks }) => ({ id, name, durationWeeks }))}
         today={addDays(todayKey,-(isoDayOfWeek(todayKey)%7))}
-      />
+      />}
       <div className="overflow-x-auto border-y border-field-line">
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead>
@@ -181,6 +183,7 @@ export default async function ClientEditorPage({
               ].filter(Boolean);
               const currentWeek = Math.max(1,pillarWeek(assignment,todayKey));
               const duration = Math.max(...([assignment.workoutEnabled ? "WORKOUT" : null, assignment.nutritionProgramId ? "NUTRITION" : null, assignment.habitProgramId ? "HABIT" : null] as const).flatMap(kind=>kind ? [pillarDuration(assignment,kind)] : []),1);
+              const display = assignmentDisplayState(assignment,assignments.filter(row=>row.clientId===assignment.clientId),todayKey);
               return (
                 <tr
                   key={assignment.id}
@@ -195,16 +198,12 @@ export default async function ClientEditorPage({
                     </Link>}
                   </td>
                   <td className="py-3 pr-4">
-                    <strong>{assignment.status}</strong>
-                    <small className="block text-field-muted">
-                      {assignment.endsOn
-                        ? `Ended ${assignment.endsOn.toLocaleDateString()}`
-                        : assignmentDay(assignment.startsOn)>todayKey ? "Upcoming" : "Assigned"}
-                    </small>
-                    <ClientProgramStatusButton
+                    <strong>{display.label}</strong>
+                    <small className="block text-field-muted">{display.detail}</small>
+                    {canManagePrograms && <ClientProgramStatusButton
                       assignmentId={assignment.id}
                       active={assignment.status === "ACTIVE"}
-                    />
+                    />}
                   </td>
                   <td className="py-3 pr-4">
                     <strong>{sources.join(" + ")}</strong>
@@ -238,7 +237,7 @@ export default async function ClientEditorPage({
                     {assignment._count.workoutSessions} logs
                   </td>
                   <td className="py-3 text-right">
-                    {!fixture && <Link href={`/clients/${assignment.client.id}#client-management`} className="mb-2 block font-bold underline">Assign another program / coach</Link>}
+                    {canManagePrograms && !fixture && <Link href={`/clients/${assignment.client.id}#client-management`} className="mb-2 block font-bold underline">Assign another program / coach</Link>}
                     <Link
                       href={`/clients/${assignment.client.id}/programs/${assignment.id}`}
                       className="rounded-lg bg-field-forest px-3 py-2 font-bold text-white"

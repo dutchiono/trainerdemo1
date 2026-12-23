@@ -20,7 +20,7 @@ import { ClientProgramForm } from "@/components/WorkoutAssignmentForm";
 import { ClientProgramStatusButton } from "@/components/ClientProgramStatusButton";
 import { zonedDateKey, addDays, isoDayOfWeek } from "@/lib/client-experience";
 import { availableTestAthletes, isMarkedTestAthlete, mayManageTestAthletes } from "@/lib/test-athlete-access";
-import { assignmentDay, assignmentPillars, effectivePillar, includesPillar, pillarEnd } from "@/lib/effective-assignments";
+import { assignmentDay, assignmentPillars, effectivePillar, includesPillar, pillarEnd, assignmentDisplayState } from "@/lib/effective-assignments";
 
 function date(value: Date | null | undefined) {
   return value
@@ -102,7 +102,7 @@ export default async function ClientPage({
   const today = zonedDateKey(new Date(),client.organization.timezone);
   const weekSunday = addDays(today, -(isoDayOfWeek(today) % 7));
   const canAssignPrograms = ["OWNER","ADMIN","TRAINER"].includes(session.user.role) && (!marker || (await mayManageTestAthletes(session.user) && (await availableTestAthletes(prisma,session.user.organizationId,client.id)).length > 0)) && (session.user.role !== "TRAINER" || client.assignedTrainerId === session.user.id);
-  const templates = canAssignPrograms ? await prisma.program.findMany({ where: {organizationId:session.user.organizationId,status:"ACTIVE"}, select: {id:true,name:true,kind:true,workoutRevisions:{where:{active:true},select:{templates:{select:{id:true},take:1}}}},orderBy:{name:"asc"} }) : [];
+  const templates = canAssignPrograms ? await prisma.program.findMany({ where: {organizationId:session.user.organizationId,status:"ACTIVE"}, select: {id:true,name:true,kind:true,durationWeeks:true,workoutRevisions:{where:{active:true},select:{templates:{select:{id:true},take:1}}}},orderBy:{name:"asc"} }) : [];
   const assignedCoachName = client.assignedTrainer?.organizationId === session.user.organizationId ? client.assignedTrainer.name : null;
   const availableCoaches = canAssignCoach ? await prisma.user.findMany({
     where: { organizationId: session.user.organizationId, isActive: true, role: { in: [...coachAssignmentRoles] } },
@@ -271,10 +271,9 @@ export default async function ClientPage({
                           .join(" + ")}
                       </strong>
                       <span className="text-sm text-field-muted">
-                        {assignment.status} · {date(assignment.startsOn)}
-                        {assignment.endsOn
-                          ? ` – ${date(assignment.endsOn)}`
-                          : assignmentDay(assignment.startsOn) > today ? " – upcoming" : " – assigned"}{" "}
+                        <strong>{assignmentDisplayState(assignment,client.programAssignments,today).label}</strong> · {date(assignment.startsOn)}
+                        {assignment.endsOn ? ` – ${date(assignment.endsOn)}` : ""}{" "}
+                        <span>· {assignmentDisplayState(assignment,client.programAssignments,today).detail}</span>{" "}
                         · {assignment._count.workoutSessions} logged workouts
                       </span>
                     </div>

@@ -70,7 +70,8 @@ export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionC
     if (fromDate < earliestDate) throw new TemplateAdditionError(`Choose ${earliestDate} or later. Today and past days are protected.`, 400);
 
     const snapshot = parseAssignmentSnapshot(assignment.templateSnapshot);
-    const monday = assignmentWeekStart(startsOn, snapshot?.weekStartsSunday);
+    // Keep stored day offsets in the source program, not relative to the enrollment date.
+    const monday = assignmentWeekStart(addDays(startsOn, -assignment.weekOffset * 7), snapshot?.weekStartsSunday);
     const siblings=await tx.programAssignment.findMany({
       where:{clientId:assignment.clientId,client:{organizationId:input.organizationId}},
       select:effectiveAssignmentSelect,
@@ -83,10 +84,10 @@ export async function syncTemplateAdditionsInTransaction(tx: Prisma.TransactionC
     const oldRules = sources.flatMap((source) => Array.isArray(source.frozen?.routines) ? source.frozen.routines : []);
     const fallbackWouldChange = !assignment.assignedRoutines.some((row) => row.active) &&
       oldRules.some((row) => !routineRepeat(row.notes) && row.items?.length);
-    const legacy = !snapshot || assignment.weekOffset !== 0 || fallbackWouldChange || sources.some((source) =>
+    const legacy = !snapshot || !Number.isInteger(assignment.weekOffset) || assignment.weekOffset < 0 || fallbackWouldChange || sources.some((source) =>
       source.id && (!source.frozen || source.frozen.id !== source.id || !Array.isArray(source.frozen.routines) || !limit(source.frozen.durationWeeks)));
     if (legacy) {
-      if (input.previewToken) throw new TemplateAdditionError("This older or offset program cannot safely receive automatic additions", 409);
+      if (input.previewToken) throw new TemplateAdditionError("This older program cannot safely receive automatic additions", 409);
       return { previewToken: "", fromDate, earliestDate, additions: [], skips: [{ reason: "legacyAssignment", count: 1 }] };
     }
     if (fromDate > endsOn) {

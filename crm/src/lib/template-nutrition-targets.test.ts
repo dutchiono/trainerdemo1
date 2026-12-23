@@ -85,3 +85,6 @@ test("Sunday start is week one through Saturday, then rolls Sunday, while Monday
   assert.equal(nutritionWeek("2026-12-21","2026-12-27",0,true),2);
   assert.equal(nutritionWeek("2026-12-20","2026-12-21",0),2);
 });
+
+// Included in the existing pilot macro checks without another workflow entry.
+import "./historical-nutrition.test";

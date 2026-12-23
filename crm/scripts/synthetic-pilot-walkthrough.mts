@@ -96,6 +96,12 @@ try {
       await verifyClientLifecycle({origin,prisma,org,admin:insightsAdmin,adminContext:iv,athlete:lifecycleAthlete,athleteContext:lifecycleContext,timezone,loginAthlete:()=>login(lifecycleContext,lifecycleAthlete.email,"client")});
       pass("Existing client lifecycle: direct roster and client-program entry, coach assignment, independent templates, future rollover and correct log lineage");
     } finally { await lifecycleContext.close(); await prisma.user.delete({where:{id:lifecycleAthlete.id}}); }
+    const moveAthlete = await createUser("move-athlete@example.test","CLIENT");
+    const moveContext = await browser.newContext(phone), movePreview = await browser.newContext(phone);
+    try {
+      const {verifyCoachingDayMoves}=await import("./coaching-day-move-browser.mjs");
+      await verifyCoachingDayMoves({origin,prisma,org,admin:insightsAdmin,adminContext:iv,athlete:moveAthlete,athleteContext:moveContext,unauthorizedContexts:[iv,tc,ia,oc],otherAthleteContext:bc,previewContext:movePreview,timezone,loginAthlete:()=>login(moveContext,moveAthlete.email,"client"),loginPreview:()=>login(movePreview,insightsAdmin.email),trainer,trainerContext:tc,assistantContext:ia,outsideContext:oc});
+    } finally { await Promise.all([moveContext.close(),movePreview.close()]); await prisma.user.delete({where:{id:moveAthlete.id}}); }
     const { verifyInsightsSql } = await import("./insights-sql-browser.mjs");
     await verifyInsightsSql({ origin, prisma, org, outsiderOrg, owner, outsideOwner: outsider, trainer, admin: insightsAdmin, coach: cp, adminBrowser: iv, assistantBrowser: ia, trainerBrowser: tc, outsideBrowser: oc, athleteBrowser: bc, browser });
     const { verifyReminderInsightsBrowser } = await import("./reminder-insights-browser.mjs");
@@ -559,7 +565,11 @@ try {
     assert.deepEqual(indexed("HABIT"), Array.from({ length: 84 }, (_, day) => [day, day === 42 ? "9000 steps" : day >= 42 ? "8000 steps" : "6000 steps"]));
     assert.deepEqual(indexed("NUTRITION"), Array.from({ length: 63 }, (_, day) => [day, day >= 42 && day % 7 === 2 ? "80 oz" : "64 oz"]));
     // Removing a source entry after assignment must not remove the athlete's snapshot.
-    await checked(await cp.request.post(origin + "/api/program-routines", { data: { action: "deleteRoutine", id: raised } }), 200);
+    const blockedDelete=await cp.request.post(origin + "/api/program-routines", { data: { action: "deleteRoutine", id: raised } });
+    assert.equal(blockedDelete.status(),409);
+    assert(await prisma.routine.findUnique({where:{id:String(raised)}}),"Legacy source edit was blocked");
+    // Simulate a pre-review legacy template deletion only in this disposable fixture.
+    await prisma.routine.delete({where:{id:String(raised)}});
     await login(recurringContext, recurrenceUser.email, "client");
     const view = await recurringContext.newPage();
     await view.goto(origin + "/coaching?section=habits");
@@ -698,9 +708,12 @@ try {
         action: "createRoutine", programId, type, name, week: 7, day: 1, everyWeek: true, daily: true,
       } }), 200);
     };
-    const addNew = async (routineId: unknown, type: "HABIT" | "NUTRITION", title: string, target: string) => checked(await cp.request.post(origin + "/api/program-routines", { data: {
-      action: "addItem", routineId, type, title, target,
-    } }), 200);
+    // Deliberately create historical unsynced source drift to exercise explicit
+    // backfill. Production legacy writers are blocked by the linked-plan guard.
+    const addNew = async (routineId: unknown, type: "HABIT" | "NUTRITION", title: string, target: string) => {
+      const last=await prisma.routineItem.findFirst({where:{routineId:String(routineId)},orderBy:{sortOrder:"desc"}});
+      return prisma.routineItem.create({data:{routineId:String(routineId),type,title,target,sortOrder:(last?.sortOrder||0)+1}});
+    };
     const newHabitRule = await createRule(habitProgramId, "HABIT", "QA template additions");
     const walk = await addNew(newHabitRule.id, "HABIT", "New water walk", "10 minutes");
     await addNew(newHabitRule.id, "HABIT", "Sunlight", "20 minutes");
@@ -737,7 +750,7 @@ try {
     assert.deepEqual((await prisma.programAssignment.findUniqueOrThrow({ where: { id: String(id) } })).templateSnapshot, frozenBefore);
     assert.equal((await prisma.assignedRoutineItem.findFirstOrThrow({ where: { assignedRoutineId: manualDay.id } })).active, false);
     assert.deepEqual((await checked(await requestAddition({ action: "preview" }), 200)).additions, []);
-    await prisma.programAssignment.update({ where: { id: String(targetAssignment.id) }, data: { weekOffset: 1 } });
+    await prisma.programAssignment.update({ where: { id: String(targetAssignment.id) }, data: { templateSnapshot: {version:0} } });
     const legacy = await checked(await cp.request.post(origin + "/api/program-assignments/" + targetAssignment.id + "/template-additions", {
       headers, data: { action: "preview" },
     }), 200);
