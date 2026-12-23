@@ -21,8 +21,15 @@ export async function verifyFieldTheme({ browser, phone, origin, engine, coachCo
     assert.equal(await help.innerText(), "Help");
     assert((await help.boundingBox()).height >= 44);
     assert.equal(await page.locator(".workspace-guide-fab").count(), 0);
-    await help.scrollIntoViewIfNeeded();
-    // A real browser hit test, including the sticky preview and fixed nav.
+    // First-run guides are modal by design; dismiss one if it is open.
+    const skip = page.getByRole("button", { name: "Skip guide" });
+    if (await skip.isVisible()) await skip.click();
+    // Scroll a normal-flow control into the usable area above fixed navigation.
+    await help.evaluate(el => el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+    await help.click();
+    await page.getByRole("dialog").waitFor();
+    await skip.click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label")?.startsWith("Help: restart "));
     assert(await help.evaluate(el => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
